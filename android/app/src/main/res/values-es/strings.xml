@@ -63,7 +63,7 @@
     <string name="es_edition_help">CH, LL y RR son fichas únicas. La edición internacional no tiene K ni W; la norteamericana las añade pero no tiene ficha de CH. La clasificación en línea usa siempre la edición internacional.</string>
     <string name="unplayable_kw">Está en la lista, pero no se puede colocar con las fichas internacionales: no hay K ni W y el comodín no puede representarlas.</string>
     <string name="privacy_title">Privacidad</string>
-    <string name="privacy_body">Sin publicidad. El historial local y las preferencias quedan en este dispositivo. Un perfil anónimo cuenta las palabras comprobadas, las encontradas y las partidas para las clasificaciones. Las palabras, los atriles y las puntuaciones correspondientes se envían a s.pfa87.cc.\n\nGoogle permite recuperar tu actividad en la web y el teléfono; tu nombre y foto acompañan entonces tu perfil. Las definiciones pasan por s.pfa87.cc hacia Wikcionario.</string>
+    <string name="privacy_body">Sin publicidad. El historial local y las preferencias quedan en este dispositivo. Un perfil anónimo cuenta las palabras comprobadas, las encontradas y las partidas para las clasificaciones. Las palabras, los atriles y las puntuaciones correspondientes se envían a s.hackdict.com.\n\nGoogle permite recuperar tu actividad en la web y el teléfono; tu nombre y foto acompañan entonces tu perfil. Las definiciones pasan por s.hackdict.com hacia Wikcionario.</string>
     <string name="hint_prefix">Palabras de la lista que empiezan así.</string>
     <string name="hint_suffix">Palabras de la lista que terminan así.</string>
     <string name="hint_has">Palabras de la lista que contienen estas letras.</string>
@@ -116,7 +116,7 @@
     <string name="word_count_n">%1$d palabra%2$s</string>
     <string name="word_count_label">%1$s palabra%2$s</string>
     <string name="signed_in">Sesión iniciada · %1$s</string>
-    <string name="sign_in_hint">Usa el mismo perfil y las mismas clasificaciones en la web y en la aplicación. Puedes seguir jugando sin cuenta.</string>
+    <string name="sign_in_hint">Con Google, recupera tu nombre, tu perfil y tus clasificaciones en la web y en la aplicación. Tu nombre de jugador basta para jugar.</string>
     <string name="google_account">Cuenta de Google</string>
     <string name="sign_in_google">Iniciar sesión con Google</string>
     <string name="sign_out">Cerrar sesión</string>
@@ -153,9 +153,9 @@
     <string name="google_bad_token">Token de Google no válido</string>
     <string name="score_ranked">Puntuación clasificada</string>
     <string name="already_ranked">Ya estás en la clasificación de esta semana</string>
-    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* está en %5$s\n%2$d letras · %3$d ptos\n%4$shttps://s.pfa87.cc/?w=%1$s</string>
-    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* no está en %2$s\nhttps://s.pfa87.cc/?w=%1$s</string>
-    <string name="share_game">Verimots — Reto\n\nEncuentra la palabra de mayor valor con:\n%1$s\n%2$shttps://s.pfa87.cc/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
+    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* está en %5$s\n%2$d letras · %3$d ptos\n%4$shttps://s.hackdict.com/?w=%1$s</string>
+    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* no está en %2$s\nhttps://s.hackdict.com/?w=%1$s</string>
+    <string name="share_game">Verimots — Reto\n\nEncuentra la palabra de mayor valor con:\n%1$s\n%2$shttps://s.hackdict.com/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
     <string name="share_game_score">He conseguido %1$d %%.\n</string>
     <string name="board_unavailable">Clasificación no disponible</string>
     <string name="trail_unavailable">Reto no disponible</string>
@@ -182,7 +182,7 @@
     <string name="share_study_twos">2 letras</string>
     <string name="share_study_daily">Verimots — Palabras Cortas · %1$s</string>
     <string name="share_study_list">Verimots — palabras de %1$d letras (%2$d)\n\n%3$s\n</string>
-    <string name="share_study_word_body">Verimots\n\n*%1$s* está en la lista\n%2$d letras · %3$d ptos\n%4$s\nhttps://s.pfa87.cc/?w=%1$s</string>
+    <string name="share_study_word_body">Verimots\n\n*%1$s* está en la lista\n%2$d letras · %3$d ptos\n%4$s\nhttps://s.hackdict.com/?w=%1$s</string>
     <string name="hist_open">Historial</string>
     <string name="hist_clear">Borrar historial</string>
     <string name="hist_clear_confirm">¿Borrar todo el historial?</string>

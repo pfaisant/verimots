@@ -63,7 +63,7 @@
     <string name="es_edition_help">CH, LL i RR són fitxes úniques. L’edició internacional no té K ni W; la nord-americana les afegeix però no té fitxa de CH. La classificació en línia sempre fa servir l’edició internacional.</string>
     <string name="unplayable_kw">És a la llista, però no es pot col·locar amb les fitxes internacionals: no hi ha K ni W i l’escarràs no les pot representar.</string>
     <string name="privacy_title">Privadesa</string>
-    <string name="privacy_body">Sense publicitat. L’historial local i les preferències queden en aquest dispositiu. Un perfil anònim compta les paraules comprovades, les trobades i les partides per a les classificacions. Les paraules, els faristols i les puntuacions corresponents s’envien a s.pfa87.cc.\n\nGoogle permet recuperar la teva activitat al web i al telèfon; el teu nom i la foto acompanyen aleshores el teu perfil. Les definicions passen per s.pfa87.cc cap al Viccionari.</string>
+    <string name="privacy_body">Sense publicitat. L’historial local i les preferències queden en aquest dispositiu. Un perfil anònim compta les paraules comprovades, les trobades i les partides per a les classificacions. Les paraules, els faristols i les puntuacions corresponents s’envien a s.hackdict.com.\n\nGoogle permet recuperar la teva activitat al web i al telèfon; el teu nom i la foto acompanyen aleshores el teu perfil. Les definicions passen per s.hackdict.com cap al Viccionari.</string>
     <string name="hint_prefix">Paraules de la llista que comencen així.</string>
     <string name="hint_suffix">Paraules de la llista que acaben així.</string>
     <string name="hint_has">Paraules de la llista que contenen aquestes lletres.</string>
@@ -118,7 +118,7 @@
     <string name="word_count_n">%1$d paraul%2$s</string>
     <string name="word_count_label">%1$s paraul%2$s</string>
     <string name="signed_in">Sessió iniciada · %1$s</string>
-    <string name="sign_in_hint">Fes servir el mateix perfil i les mateixes classificacions al web i a l’aplicació. Pots continuar jugant sense compte.</string>
+    <string name="sign_in_hint">Amb Google, recupera el nom, el perfil i les classificacions al web i a l’aplicació. El teu nom de jugador és suficient per jugar.</string>
     <string name="google_account">Compte de Google</string>
     <string name="sign_in_google">Inicia la sessió amb Google</string>
     <string name="sign_out">Tanca la sessió</string>
@@ -155,9 +155,9 @@
     <string name="google_bad_token">Testimoni de Google no vàlid</string>
     <string name="score_ranked">Puntuació classificada</string>
     <string name="already_ranked">Ja ets a la classificació d’aquesta setmana</string>
-    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* és a %5$s\n%2$d fitxes · %3$d punts\n%4$shttps://s.pfa87.cc/?w=%1$s</string>
-    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* no és a %2$s\nhttps://s.pfa87.cc/?w=%1$s</string>
-    <string name="share_game">Verimots — Repte\n\nTroba la paraula de més valor amb:\n%1$s\n%2$shttps://s.pfa87.cc/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
+    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* és a %5$s\n%2$d fitxes · %3$d punts\n%4$shttps://s.hackdict.com/?w=%1$s</string>
+    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* no és a %2$s\nhttps://s.hackdict.com/?w=%1$s</string>
+    <string name="share_game">Verimots — Repte\n\nTroba la paraula de més valor amb:\n%1$s\n%2$shttps://s.hackdict.com/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
     <string name="share_game_score">He aconseguit %1$d %%.\n</string>
     <string name="board_unavailable">Classificació no disponible</string>
     <string name="trail_unavailable">Repte no disponible</string>
@@ -184,7 +184,7 @@
     <string name="share_study_twos">2 fitxes</string>
     <string name="share_study_daily">Verimots — Paraules Curtes · %1$s</string>
     <string name="share_study_list">Verimots — paraules de %1$d fitxes (%2$d)\n\n%3$s\n</string>
-    <string name="share_study_word_body">Verimots\n\n*%1$s* és a la llista\n%2$d fitxes · %3$d punts\n%4$s\nhttps://s.pfa87.cc/?w=%1$s</string>
+    <string name="share_study_word_body">Verimots\n\n*%1$s* és a la llista\n%2$d fitxes · %3$d punts\n%4$s\nhttps://s.hackdict.com/?w=%1$s</string>
     <string name="hist_open">Historial</string>
     <string name="hist_clear">Esborra l’historial</string>
     <string name="hist_clear_confirm">Vols esborrar tot l’historial?</string>

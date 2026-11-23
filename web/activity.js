@@ -1,4 +1,4 @@
-import { ensureGuestSession, getCurrentUser } from './competitive.js?v=163'
+import { ensurePlayer, getCurrentUser } from './competitive.js?v=164'
 
 export const activityId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
 const KEY = 'verimots-activity-queue-v1'
@@ -6,9 +6,10 @@ const MAX_EVENTS = 200
 const MAX_AGE = 7 * 86400_000
 
 // Events belong to the identity that played them. Offline events with no known
-// identity cannot safely be assigned to whichever account signs in later.
+// identity cannot safely be assigned to whichever account signs in later, and a
+// device with no player yet records nothing: ensurePlayer asks for a name.
 export function createActivityRecorder({
-  getUser = getCurrentUser, ensureUser = ensureGuestSession,
+  getUser = getCurrentUser, ensureUser = ensurePlayer,
   request = (...args) => fetch(...args), now = () => Date.now(),
   storage = () => globalThis.localStorage,
   online = () => globalThis.navigator?.onLine !== false,

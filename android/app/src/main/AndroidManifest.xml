@@ -41,7 +41,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="s.pfa87.cc" android:path="/" />
+                <data android:scheme="https" android:host="s.hackdict.com" android:path="/" />
                 <data android:path="/index.html" />
                 <data android:path="/auth-android-done.html" />
             </intent-filter>

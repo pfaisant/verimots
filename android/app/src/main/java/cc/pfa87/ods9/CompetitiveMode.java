@@ -102,7 +102,7 @@ final class CompetitiveMode {
         return Session.loggedIn(activity);
     }
 
-    /** Guest or Google — either identity can be ranked. */
+    /** Guest or Google — either identity is counted. */
     boolean ranked() {
         return Session.hasSession(activity);
     }
@@ -111,25 +111,43 @@ final class CompetitiveMode {
         return Session.isGuest(activity);
     }
 
-    private boolean guestInFlight;
+    /** A player the boards can show: a Google account, or a guest with a chosen name. */
+    boolean named() {
+        return Session.hasSession(activity) && !Session.needsName(activity);
+    }
+
     private boolean sessionRefreshing;
     private boolean sessionOffline;
     private long sessionCheckedAt;
     private Runnable sessionChanged;
+    private Runnable nameNeeded;
 
     void setSessionChanged(Runnable callback) { sessionChanged = callback; }
+    /** Called when the server has just said this device has no named player. */
+    void setNameNeeded(Runnable callback) { nameNeeded = callback; }
     boolean sessionOffline() { return sessionOffline; }
 
     private void notifySessionChanged() {
         if (active() && sessionChanged != null) sessionChanged.run();
     }
 
+    private void askForName() {
+        if (active() && !signInPending && nameNeeded != null) nameNeeded.run();
+    }
+
     /** Confirm saved identity without turning a network failure into a sign-out. */
     void refreshSession() {
-        if (!active() || sessionRefreshing || System.currentTimeMillis() - sessionCheckedAt < 30_000) return;
+        refreshSession(false);
+    }
+
+    /** now: skip the 30-second rest between checks (after a sign-out, or a tap that needs a player).
+     *  A device without a session asks too: the answer "none" is what opens the name dialog,
+     *  and no answer leaves the app as it is, offline. Nothing is created here any more. */
+    void refreshSession(boolean now) {
+        if (!active() || sessionRefreshing) return;
+        if (!now && System.currentTimeMillis() - sessionCheckedAt < 30_000) return;
         final int generation = authGeneration;
         final String requestedToken = Session.token(activity);
-        if (requestedToken.isEmpty()) { ensureGuest(null); return; }
         sessionRefreshing = true;
         RemoteApi.fetchMe(requestedToken, new RemoteApi.AuthCb() {
             @Override public void ok(JSONObject user, String token) {
@@ -139,21 +157,24 @@ final class CompetitiveMode {
                 sessionOffline = false;
                 Session.save(activity, token, user);
                 notifySessionChanged();
+                if (Session.needsName(activity)) askForName();
             }
             @Override public void error(String message) {
                 sessionRefreshing = false;
                 if (!currentAuth(generation) || !requestedToken.equals(Session.token(activity))) return;
                 sessionCheckedAt = System.currentTimeMillis();
-                DiagLog.w("session", "saved session check failed: " + message);
+                if (!requestedToken.isEmpty()) DiagLog.w("session", "saved session check failed: " + message);
                 if ("not_logged_in".equals(message) && signInPending) {
                     // Closing the Google sheet resumes the activity and runs this
                     // check; a full sign-out here would cancel the attempt in flight.
                     Session.clear(activity);
                     notifySessionChanged();
                 } else if ("not_logged_in".equals(message)) {
-                    signOut();
+                    if (!requestedToken.isEmpty()) signOut();
+                    sessionCheckedAt = System.currentTimeMillis();
+                    sessionOffline = false;
                     notifySessionChanged();
-                    ensureGuest(null);
+                    askForName();
                 } else {
                     sessionOffline = true;
                     notifySessionChanged();
@@ -162,39 +183,31 @@ final class CompetitiveMode {
         });
     }
 
-
-    /** Make sure the device holds some server identity: keep the Google or
-     *  guest session it has, otherwise mint a "user100001" guest. onReady
-     *  runs only once a session exists. */
-    void ensureGuest(Runnable onReady) {
+    /** Run onReady when the device holds a server identity. Without one the
+     *  server is asked (at most every 30 seconds): when it knows none, the name
+     *  dialog opens and what was about to be recorded is dropped, as on the web. */
+    void ensurePlayer(Runnable onReady) {
         if (!active()) return;
         if (ranked()) {
             if (onReady != null) onReady.run();
             return;
         }
-        if (guestInFlight) return;
-        guestInFlight = true;
-        final int generation = authGeneration;
-        RemoteApi.guest(new RemoteApi.AuthCb() {
-            @Override
-            public void ok(JSONObject user, String sessionToken) {
-                guestInFlight = false;
-                if (!currentAuth(generation) || ranked()) return;
-                sessionOffline = false;
-                Session.save(activity, sessionToken, user);
-                notifySessionChanged();
-                if (onReady != null) onReady.run();
-            }
+        refreshSession();
+    }
 
-            @Override
-            public void error(String message) {
-                guestInFlight = false;
-                DiagLog.w("session", "guest identity failed: " + message);
-                if (!currentAuth(generation)) return;
-                sessionOffline = true;
-                notifySessionChanged();
-            }
-        });
+    /** The name dialog has named this device's player (a new one, or the guest it had). */
+    void playerNamed(JSONObject user, String sessionToken) {
+        if (!active()) return;
+        authGeneration++;
+        sessionOffline = false;
+        sessionCheckedAt = System.currentTimeMillis();
+        Session.save(activity, sessionToken, user);
+        notifySessionChanged();
+    }
+
+    /** What a numbered guest has played so far (0 when unknown). */
+    int waitingActivities() {
+        return Session.needsName(activity) ? Session.activities(activity) : 0;
     }
 
     String userName() {
@@ -234,6 +247,9 @@ final class CompetitiveMode {
         signInTrouble = true;
         DiagLog.w("auth", why);
         notifySessionChanged();
+        // Google was chosen from the name dialog and did not finish: a device
+        // still without a named player is asked again.
+        if (!named()) refreshSession(true);
     }
 
     private void ignored(String step) {
@@ -394,7 +410,6 @@ final class CompetitiveMode {
      *  without a highlighted line until the next sign-in. */
     void signOut() {
         authGeneration++;
-        guestInFlight = false;
         signInPending = false;
         signInTrouble = false;
         if (credentialCancellation != null) credentialCancellation.cancel();
@@ -864,7 +879,7 @@ final class CompetitiveMode {
                     if ("not_logged_in".equals(message)) {
                         signOut();
                         notifySessionChanged();
-                        ensureGuest(null);
+                        refreshSession(true);
                     }
                     Toast.makeText(activity, activity.getString(R.string.score_local_only), Toast.LENGTH_SHORT).show();
                 }

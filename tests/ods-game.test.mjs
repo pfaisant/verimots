@@ -47,7 +47,7 @@ import { loadHistory, rememberWord, historyLabel, historyDayLabel, clearHistory 
 import { kidsWords, kidsLong } from '../web/kids.js'
 import { tileCount, encodeTiles, decodeRack } from '../web/tiles.js'
 import { competeAccepted, fetchLeaderboard } from '../web/competitive.js'
-import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=163'
+import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=164'
 
 test('rack tile usage assigns unmatched letters to blanks', () => {
   assert.deepEqual([...usedTiles('A?O', 'AÑO')].sort((a, b) => a - b), [0, 1, 2])
@@ -1372,8 +1372,12 @@ test('guest identities: incremental userNNNNNN pseudo, board row, idempotent ses
   const { plays } = await officialPlays(trail.trailId)
   const ok = await postCompete(cookie, { percent: 50, word: plays[0].word, lang: 'fr' })
   assert.equal(ok.ok, true)
+  // A numbered guest is ranked under its number, and is known to need a name.
   const board = await apiRequest('GET', `/api/game/board?lang=fr`, cookie)
   assert.equal(board.body.me?.pseudo, first.body.user.name, 'the guest is on the board under its pseudo')
+  assert.equal(board.body.viewer, 'unnamed')
+  assert.equal(board.body.needsName, undefined, 'its row is published')
+  assert.equal(me.body.user.needsName, true)
 
   // Google sign-in from the guest device adopts the row and the stats.
   await mergeGoogleUserForTests('google-42', 'Ada', '')

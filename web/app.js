@@ -1,13 +1,14 @@
-import { mountLeaderboard } from './leaderboard.js?v=20261013-v1'
-import { polishIcons, icon } from './icons.js?v=163'
-import { activityId, recordActivity } from './activity.js?v=163'
-import { initGame, parseRack, linkifyDef, backBtn, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=163'
-import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=163'
-import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=163'
-import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=163'
-import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=163'
-import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=163'
-import { initReviews } from './review.js?v=163'
+import { mountLeaderboard } from './leaderboard.js?v=20261112-v1'
+import { polishIcons, icon } from './icons.js?v=164'
+import { activityId, recordActivity } from './activity.js?v=164'
+import { initGame, parseRack, linkifyDef, backBtn, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=164'
+import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=164'
+import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=164'
+import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, needsPlayerName, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=164'
+import { openNameDialog, watchPlayerName, nameTile } from './player.js?v=164'
+import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=164'
+import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=164'
+import { initReviews } from './review.js?v=164'
 
 function letterValues() {
   return tileValues(getLang())
@@ -67,7 +68,7 @@ const multiInfinitives = document.getElementById('find-infinitives')
 const multiHideInflections = document.getElementById('find-hide-inflections')
 
 const inApp = new URLSearchParams(location.search).get('app') === '1'
-const worker = new Worker('worker.js?v=163', { type: 'module' })
+const worker = new Worker('worker.js?v=164', { type: 'module' })
 let seq = 0
 const pending = new Map()
 let ready = false
@@ -501,7 +502,7 @@ function recordWords(entries) {
   if (histSheet && !histSheet.hidden) renderHistory()
   const owner = getCurrentUser()?.sub
   if (owner) {
-    import('./competitive.js?v=163').then(({ saveHistoryWord }) => {
+    import('./competitive.js?v=164').then(({ saveHistoryWord }) => {
       if (getCurrentUser()?.sub !== owner || clearingHistory) return
       for (const entry of entries) if (entry?.word) saveHistoryWord(entry, { owner })
     }).catch(() => {})
@@ -516,7 +517,7 @@ async function syncCloudHistory() {
   const owner = getCurrentUser().sub
   const revision = historyRevision
   try {
-    const { fetchHistory } = await import('./competitive.js?v=163')
+    const { fetchHistory } = await import('./competitive.js?v=164')
     const remote = await fetchHistory()
     if (!remote.ok || revision !== historyRevision || getCurrentUser()?.sub !== owner) return
     mergeHistory(remote.history)
@@ -761,6 +762,7 @@ function mountBoardPage(on) {
     boardLanguage = getLang()
     boardInstance = mountLeaderboard(boardPageEl, {
       lang: boardLanguage,
+      onName: openPlayerDialog,
       onPlay: async ({ lang, play, view }) => {
         if (LANGS.includes(lang) && lang !== getLang()) await switchLang(lang)
         if (['bingo', 'kids', 'find', 'training', 'revisions'].includes(play)) linkedGame = play
@@ -780,19 +782,20 @@ function isAccountLinked() {
 // Header account button. Strings stay here rather than in i18n.js so the
 // shared module graph keeps its version.
 const ACCOUNT_BUTTON = {
-  fr: { in: 'Se connecter', you: 'Mon compte' },
-  en: { in: 'Sign in', you: 'My account' },
-  es: { in: 'Iniciar sesión', you: 'Mi cuenta' },
-  ca: { in: 'Inicia la sessió', you: 'El meu compte' },
+  fr: { in: 'Se connecter', you: 'Mon compte', edit: 'Modifier' },
+  en: { in: 'Sign in', you: 'My account', edit: 'Edit' },
+  es: { in: 'Iniciar sesión', you: 'Mi cuenta', edit: 'Editar' },
+  ca: { in: 'Inicia la sessió', you: 'El meu compte', edit: 'Edita' },
 }
 const accountBtn = document.getElementById('acct-btn')
 
 function paintAccountButton() {
   if (!accountBtn) return
   const user = getCurrentUser()
+  const named = !!user && !user.needsName
   const linked = !!user && !user.guest
   const words = ACCOUNT_BUTTON[getLang()] || ACCOUNT_BUTTON.en
-  const label = linked ? `${words.you}${user.name ? ` · ${user.name}` : ''}` : words.in
+  const label = named ? `${words.you}${user.name ? ` · ${user.name}` : ''}` : words.in
   accountBtn.setAttribute('aria-label', label)
   accountBtn.title = label
   accountBtn.classList.toggle('is-linked', linked)
@@ -803,23 +806,40 @@ function paintAccountButton() {
     else pic.removeAttribute('src')
   }
   pic.hidden = !photo
-  accountBtn.querySelector('svg').style.display = photo ? 'none' : ''
+  // No photo: the player's own letter, as on the board.
+  const tile = accountBtn.querySelector('.acct-tile')
+  const letter = named && !photo ? nameTile(user.name, getLang()) : null
+  if (tile) {
+    tile.hidden = !letter
+    tile.textContent = letter ? letter.letter : ''
+  }
+  accountBtn.querySelector('svg').style.display = photo || letter ? 'none' : ''
+  const rename = document.getElementById('user-rename')
+  if (rename) rename.textContent = words.edit
 }
 
 accountBtn?.querySelector('.acct-pic')?.addEventListener('error', (event) => {
   event.currentTarget.hidden = true
   accountBtn.querySelector('svg').style.display = ''
 })
-accountBtn?.addEventListener('click', () => {
+
+// One dialog for the player: a name to choose when there is none, otherwise
+// rename, link Google or sign out. With no answer from the server yet (offline),
+// the Options card and its Google button remain the way in.
+function openPlayerDialog() {
+  if (needsPlayerName()) return openNameDialog({ mode: 'gate', lang: getLang() })
+  if (getCurrentUser()) return openNameDialog({ mode: 'account', lang: getLang() })
   setNav('info')
-  // The sign-in card mounts its Google button on the Options panel; once it is
-  // painted, bring the card (or the account card when signed in) into view.
   requestAnimationFrame(() => {
     const prompt = document.getElementById('login-prompt')
     const target = prompt && !prompt.hidden ? prompt : document.getElementById('game-user')
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   })
-})
+  void refreshAccount()
+  return null
+}
+accountBtn?.addEventListener('click', openPlayerDialog)
+document.getElementById('user-rename')?.addEventListener('click', openPlayerDialog)
 
 function paintLoginTab() {
   paintAccountButton()
@@ -1794,7 +1814,7 @@ document.getElementById('hist-clear')?.addEventListener('click', async () => {
   if (error) error.hidden = true
   try {
     if (owner) {
-      const { clearCloudHistory } = await import('./competitive.js?v=163')
+      const { clearCloudHistory } = await import('./competitive.js?v=164')
       if (getCurrentUser()?.sub !== owner) return
       const result = await clearCloudHistory({ owner })
       if (!result?.ok || getCurrentUser()?.sub !== owner) throw new Error('clear_failed')
@@ -2157,6 +2177,9 @@ async function boot() {
   paintHistBtn()
   showPanel(nav)
   if (nav === 'game') enterGame()
+  // A player is a name or a Google account. The dialog appears once the server
+  // has said this device has neither; offline, the app stays usable as it is.
+  if (!inApp) watchPlayerName({ lang: getLang })
   void refreshAccount()
   try {
     await loadMeta()
@@ -2210,14 +2233,24 @@ document.getElementById('logout-btn')?.addEventListener('click', async () => {
   }
   const error = document.getElementById('account-error')
   if (error) error.hidden = true
+  // The device has no player any more: 'verimots-session' brings the name
+  // dialog back (player.js), and the next player starts from a fresh round.
   game.setUser(null)
-  // Continue solo with an anonymous account after signing out.
   await game.switchMode(isKids() ? 'kids' : isCompetitive() ? 'competitive' : 'defi', { force: true })
   if (histSheet && !histSheet.hidden) renderHistory()
 })
 
 document.addEventListener('verimots-auth', () => {
   syncCloudHistory()
+  // A player has just been named or linked: the boards beside the game were
+  // read without it.
+  if (nav === 'game') void game.showBoard().catch(() => {})
+})
+// Signed out from the player dialog: same reset as the Options button.
+document.addEventListener('verimots-signed-out', async () => {
+  game.setUser(null)
+  await game.switchMode(isKids() ? 'kids' : isCompetitive() ? 'competitive' : 'defi', { force: true })
+  if (histSheet && !histSheet.hidden) renderHistory()
 })
 
 boot()

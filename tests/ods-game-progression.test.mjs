@@ -23,7 +23,7 @@ function setup({ user = { sub: 'alice' }, mode = 'competitive', submit, trail = 
   const body = element('body')
   const competitive = {
     getCurrentUser: () => user,
-    checkSession: async () => user, ensureGuestSession: async () => user,
+    checkSession: async () => user, ensurePlayer: async () => user,
     fetchDailyTrail: async () => trail,
     fetchLeaderboard: async () => ({ ok: true, lang: 'fr', top: [] }),
     getTrailData: () => null,

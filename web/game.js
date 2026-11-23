@@ -1,9 +1,9 @@
-import { activityId, recordActivity } from './activity.js?v=163'
-import { getCurrentUser } from './competitive.js?v=163'
-import { t, getLang, getDict, getEsEdition, dictLabel, LANGS } from './i18n.js?v=163'
-import { flagSvg } from './flags.js?v=163'
-import { favButtonHtml, paintFavStar } from './favorites.js?v=163'
-import { tileSpec, encodeTiles, decodeRack, tileTokens, tileCount, usesHardTiles, blankTargets, isBlankTile, tileGlyph } from './tiles.js?v=163'
+import { activityId, recordActivity } from './activity.js?v=164'
+import { getCurrentUser } from './competitive.js?v=164'
+import { t, getLang, getDict, getEsEdition, dictLabel, LANGS } from './i18n.js?v=164'
+import { flagSvg } from './flags.js?v=164'
+import { favButtonHtml, paintFavStar } from './favorites.js?v=164'
+import { tileSpec, encodeTiles, decodeRack, tileTokens, tileCount, usesHardTiles, blankTargets, isBlankTile, tileGlyph } from './tiles.js?v=164'
 
 const CAT_KEYS = new Set(['bingo', 'long', 'hard'])
 
@@ -1991,7 +1991,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     if (pending) return pending
     const promise = (async () => {
       const { submitCompete, fetchLeaderboard, getTrailData, competeAccepted } =
-        await import('./competitive.js?v=163')
+        await import('./competitive.js?v=164')
       if (!context.official) return false
       // Finish this one submission even when the player has already moved
       // on. Next never waits for it or retries an uncertain network write.
@@ -2448,7 +2448,8 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   // The account card lives on the Infos page; it mirrors the session state.
   function paintUserCard(user) {
     lastUser = user || null
-    if (userEl) userEl.hidden = !user || !!user.guest
+    // A numbered guest from an older version has no card yet: it is asked for a name.
+    if (userEl) userEl.hidden = !user || !!user.needsName
     document.dispatchEvent(new CustomEvent('verimots-account'))
     if (!user) return
     const pic = document.getElementById('user-pic')
@@ -2464,8 +2465,8 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
       else pic.removeAttribute('src')
     }
     if (name) name.textContent = user.name || t('user_fallback')
-    // Guests: no sign-out (it would orphan their standing) — a Google button
-    // to claim the account instead.
+    // Guests: no sign-out (it would orphan their standing) — the sign-in card
+    // below links a Google account instead.
     const logout = document.getElementById('logout-btn')
     if (logout) logout.hidden = !!user.guest
     const signin = document.getElementById('user-signin')
@@ -2505,7 +2506,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     if (retry) retry.hidden = true
     if (account) container.setAttribute('aria-busy', 'true')
     try {
-      const { initGoogleSignIn, handleGoogleCallback } = await import('./competitive.js?v=163')
+      const { initGoogleSignIn, handleGoogleCallback } = await import('./competitive.js?v=164')
       await initGoogleSignIn()
       if (!window.google?.accounts?.id) throw new Error('Sign-in unavailable')
       window.google.accounts.id.initialize({
@@ -2543,14 +2544,15 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function initRanked(kids, requestId = modeSeq) {
-    const { checkSession, ensureGuestSession, fetchDailyTrail, fetchLeaderboard } = await import('./competitive.js?v=163')
+    const { ensurePlayer, fetchDailyTrail, fetchLeaderboard } = await import('./competitive.js?v=164')
     const lang = getLang()
     const current = () => requestId === modeSeq && activeMode === (kids ? 'kids' : 'competitive') && lang === getLang()
     setAuthGate(false)
     // The local dictionary is enough to play. Session setup and board reads
     // are independent extras, including when cookies or Google are blocked.
     void (async () => {
-      const user = await checkSession() || await ensureGuestSession()
+      // No player on this device: ensurePlayer has asked for a name (player.js).
+      const user = await ensurePlayer()
       if (!current()) return
       paintUserCard(user)
       if (user) document.dispatchEvent(new CustomEvent('verimots-auth', { detail: user }))
@@ -2676,7 +2678,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function loadScopedBoard(kids, scope) {
-    const { fetchLeaderboard } = await import('./competitive.js?v=163')
+    const { fetchLeaderboard } = await import('./competitive.js?v=164')
     const requestedLang = boardRequestLang()
     const data = await fetchLeaderboard(null, requestedLang, { kids, scope })
     if (boardRequestLang() !== requestedLang || data.lang !== requestedLang) return null
@@ -2685,7 +2687,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function refreshBoardPage() {
-    const { fetchLeaderboard } = await import('./competitive.js?v=163')
+    const { fetchLeaderboard } = await import('./competitive.js?v=164')
     const requestedLang = boardRequestLang()
     const [week, kidsWeek] = await Promise.all([
       fetchLeaderboard(null, requestedLang),

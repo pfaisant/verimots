@@ -11,14 +11,15 @@
   <meta name="apple-mobile-web-app-title" content="Verimots" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="canonical" href="https://s.pfa87.cc/" />
-  <link rel="icon" href="favicon.svg?v=163" type="image/svg+xml" />
+  <link rel="icon" href="favicon.svg?v=164" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="manifest" href="manifest.webmanifest?v=163" />
+  <link rel="manifest" href="manifest.webmanifest?v=164" />
   <meta property="og:title" content="Verimots — Vérificateur de mots" />
   <meta property="og:description" content="Liste de mots maintenue par la communauté. Vérifiez un mot, cherchez dans le tiroir, jouez au défi." />
   <meta property="og:url" content="https://s.pfa87.cc/" />
   <meta property="og:type" content="website" />
-  <link rel="stylesheet" href="app.css?v=20261013-v1" />
+  <link rel="stylesheet" href="app.css?v=20261112-v1" />
+  <link rel="stylesheet" href="board.css?v=20261112-v1" />
 </head>
 <body class="simple view-game">
   <a class="skip" href="#main" data-i18n="skip">Aller au contenu</a>
@@ -26,7 +27,7 @@
   <header class="top">
     <div class="brand">
       <a class="brand-home" id="brand-home" href="https://verimots.pfa87.cc/?lang=fr" data-i18n-aria="home" aria-label="Accueil">
-        <img class="mark" src="favicon.svg?v=163" width="44" height="44" alt="" />
+        <img class="mark" src="favicon.svg?v=164" width="44" height="44" alt="" />
         <h1>Verimots</h1>
       </a>
     </div>
@@ -35,11 +36,13 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13 3a9 9 0 1 0 8.5 12h-2.1A7 7 0 1 1 13 5v4.6l3.4 2-1 1.7L11 10.2V3h2z"/></svg>
         <span class="hist-count" id="hist-count" hidden>0</span>
       </button>
-      <!-- Account: person icon when signed out (opens the sign-in card), the
-           Google photo when signed in (opens the account card). app.js paints it. -->
+      <!-- Account: person icon while the session is unknown, the player's letter
+           tile once named, the Google photo when signed in. It opens the player
+           dialog (player.js): rename, link Google, sign out. app.js paints it. -->
       <button type="button" class="hist-btn acct-btn" id="acct-btn" aria-label="Se connecter" title="Se connecter">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20.2c.9-3.9 3.7-5.9 7.2-5.9s6.3 2 7.2 5.9"/></svg>
         <img class="acct-pic" alt="" width="40" height="40" referrerpolicy="no-referrer" hidden />
+        <span class="name-tile acct-tile" aria-hidden="true" hidden></span>
       </button>
     </div>
   </header>
@@ -230,6 +233,7 @@
               <span class="user-who">
                 <span id="user-name" class="user-name"></span>
               </span>
+              <button type="button" id="user-rename" class="logout-btn user-rename" aria-haspopup="dialog">Modifier</button>
               <button type="button" id="user-info" class="user-info" aria-haspopup="dialog" data-i18n-aria="user_stats_title" aria-label="Mes statistiques">i</button>
               <button type="button" id="logout-btn" class="logout-btn" data-i18n="sign_out">Se déconnecter</button>
             </div>
@@ -265,7 +269,7 @@
         </div>
         <div class="login-action">
           <div id="account-signin-btn" class="google-signin-area"></div>
-          <p class="login-note" data-i18n="login_note">Sans compte, vous pouvez toujours vérifier et jouer.</p>
+          <p class="login-note" data-i18n="login_note">Votre nom de joueur suffit pour jouer. Avec Google, il vous suit sur tous vos appareils.</p>
           <p class="fine login-error" id="login-error" data-i18n="login_unavailable" hidden>Connexion indisponible pour le moment.</p>
           <button type="button" id="login-retry" data-i18n="login_retry" hidden>Réessayer</button>
         </div>
@@ -601,7 +605,7 @@
   <!-- Visitors for this site, same shape as games.pfa87.cc (site-status.js). -->
   <footer class="site-status" id="site-status" aria-label="Visites de Verimots">
     <div class="site-status-inner">
-      <span class="site-status-brand"><img src="favicon.svg?v=163" alt="" width="16" height="16" />Verimots</span>
+      <span class="site-status-brand"><img src="favicon.svg?v=164" alt="" width="16" height="16" />Verimots</span>
       <div class="site-status-periods" role="group" aria-label="Période">
         <button type="button" data-period="1d" aria-pressed="true">1J</button>
         <button type="button" data-period="7d" aria-pressed="false">7J</button>
@@ -626,9 +630,9 @@
     </div>
   </aside>
 
-  <script src="analytics.js?v=163"></script>
+  <script src="analytics.js?v=164"></script>
   <script src="site-status.js?v=2" defer></script>
-  <script src="app.js?v=20261013-v1" type="module"></script>
+  <script src="app.js?v=20261112-v1" type="module"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>

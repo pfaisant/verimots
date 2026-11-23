@@ -19,7 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 final class RemoteApi {
-    static final String HOST = "https://s.pfa87.cc";
+    static final String HOST = "https://s.hackdict.com";
     private static final ExecutorService IO = Executors.newCachedThreadPool();
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -70,6 +70,12 @@ final class RemoteApi {
     interface AuthCb {
         void ok(JSONObject user, String sessionToken);
         void error(String message);
+    }
+
+    /** Player name: free or chosen (ok), or why not (error, reason, close free names). */
+    interface NameCb {
+        void ok(JSONObject user, String sessionToken);
+        void refused(String error, String reason, JSONArray suggestions);
     }
 
     interface CompeteCb {
@@ -433,30 +439,55 @@ final class RemoteApi {
         });
     }
 
-    /** Mint (or re-confirm) an anonymous "user100001" identity so an
-     *  unsigned player still gets a board row. Idempotent per session. */
-    static void guest(AuthCb cb) {
+    /** Is this name free? ok(null, "") when it is; refused("offline", …) when there was no answer. */
+    static void checkPseudo(String name, NameCb cb) {
+        final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/guest").openConnection();
-                auth(c);
+                String q = URLEncoder.encode(name == null ? "" : name, "UTF-8");
+                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/pseudo?name=" + q).openConnection();
+                auth(c, requestSession);
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(6000);
+                c.setRequestProperty("Accept", "application/json");
+                JSONObject o = new JSONObject(read(c));
+                if (o.optBoolean("ok") && o.optBoolean("available")) post(() -> cb.ok(null, ""));
+                else post(() -> cb.refused(o.optString("error", "offline"), o.optString("reason", ""), o.optJSONArray("suggestions")));
+            } catch (Exception e) {
+                DiagLog.error("net", "checkPseudo", e);
+                post(() -> cb.refused("offline", "", null));
+            }
+        });
+    }
+
+    /** Name this device's player, or create it when the device has none. The
+     *  session token comes back only for a new player; the one in use stays. */
+    static void choosePseudo(String pseudo, NameCb cb) {
+        final String requestSession = sessionToken;
+        final String requestOwner = sessionOwner;
+        IO.execute(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/pseudo").openConnection();
+                auth(c, requestSession);
                 c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
+                c.setReadTimeout(10000);
                 c.setDoOutput(true);
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
+                JSONObject payload = new JSONObject();
+                payload.put("pseudo", pseudo);
+                if (!requestSession.isEmpty() && !requestOwner.isEmpty()) payload.put("owner", requestOwner);
                 try (OutputStream os = c.getOutputStream()) {
-                    os.write("{}".getBytes(StandardCharsets.UTF_8));
+                    os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
                 }
                 JSONObject o = new JSONObject(read(c));
                 JSONObject user = o.optJSONObject("user");
-                String token = o.optString("sessionToken", "");
-                if (o.optBoolean("ok") && user != null && !token.isEmpty()) {
-                    post(() -> cb.ok(user, token));
-                } else post(() -> cb.error(o.optString("error", "guest_failed")));
+                String token = o.optString("sessionToken", requestSession);
+                if (o.optBoolean("ok") && user != null && !token.isEmpty()) post(() -> cb.ok(user, token));
+                else post(() -> cb.refused(o.optString("error", "offline"), o.optString("reason", ""), o.optJSONArray("suggestions")));
             } catch (Exception e) {
-                DiagLog.error("net", "guest", e);
-                post(() -> cb.error("offline"));
+                DiagLog.error("net", "choosePseudo", e);
+                post(() -> cb.refused("offline", "", null));
             }
         });
     }

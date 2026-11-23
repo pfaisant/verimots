@@ -214,6 +214,7 @@ public class MainActivity extends Activity {
     private View gameOptions;
     private PopupWindow gameActionPopup;
     private LeaderboardDialog boardDialog;
+    private PlayerNameDialog nameDialog;
     private String activityRoundId = java.util.UUID.randomUUID().toString();
     private Dialog statsDialog;
     private LinearLayout statsBody;
@@ -355,12 +356,14 @@ public class MainActivity extends Activity {
             }
         });
         competitiveMode.setSessionChanged(this::paintAuth);
+        competitiveMode.setNameNeeded(() -> showNameDialog(true));
         paintAuth();
         paintHistory();
         if (competitiveMode.loggedIn()) syncHistory();
-        // Unsigned players still get a board row: mint the guest identity up
-        // front so the first ranked deal is already official.
-        competitiveMode.ensureGuest(() -> {
+        // A player is a name or a Google account. With neither, the server is
+        // asked (onResume): its "none" opens the name dialog; offline, the
+        // checker and the solo games stay as they are.
+        competitiveMode.ensurePlayer(() -> {
             paintAuth();
             ActivityStore.flush(this);
         });
@@ -430,12 +433,12 @@ public class MainActivity extends Activity {
         if (intent == null || intent.getData() == null) return;
         Uri u = intent.getData();
         if (!u.isHierarchical()) return;
-        Uri authParams = u.getFragment() == null ? u : Uri.parse("https://s.pfa87.cc/?" + u.getFragment());
+        Uri authParams = u.getFragment() == null ? u : Uri.parse(RemoteApi.HOST + "/?" + u.getFragment());
         String token = authParams.getQueryParameter("token");
         if (token == null || token.isEmpty()) token = authParams.getQueryParameter("app_auth");
         String path = u.getPath() == null ? "" : u.getPath();
         boolean appAuth = ("verimots".equals(u.getScheme()) && "auth".equals(u.getHost()))
-                || ("https".equals(u.getScheme()) && "s.pfa87.cc".equals(u.getHost())
+                || ("https".equals(u.getScheme()) && Uri.parse(RemoteApi.HOST).getHost().equals(u.getHost())
                     && "/auth-android-done.html".equals(path));
         if (appAuth && token != null && !token.isEmpty()) {
             intent.setData(null);
@@ -1443,13 +1446,34 @@ public class MainActivity extends Activity {
         rebuildRanked();
     }
 
+    /** The player's name: a gate when the device has no named player (first), otherwise a rename. */
+    private void showNameDialog(boolean first) {
+        if (isFinishing() || isDestroyed()) return;
+        if (nameDialog != null && nameDialog.isShowing()) return;
+        if (first && competitiveMode.named()) return;
+        nameDialog = new PlayerNameDialog(this, first, true, competitiveMode.userName(),
+                competitiveMode.waitingActivities(), competitiveMode.loggedIn(), new PlayerNameDialog.Listener() {
+            @Override public void named(org.json.JSONObject user, String sessionToken) {
+                competitiveMode.playerNamed(user, sessionToken);
+                ActivityStore.flush(MainActivity.this);
+                paintAuth();
+                refreshBoards();
+                // A new player starts on an official draw; a rename keeps the round in play.
+                if (first) rebuildRanked();
+            }
+
+            @Override public void google() {
+                competitiveMode.signIn(MainActivity.this::onSignedIn);
+            }
+        });
+        nameDialog.show();
+    }
+
     private void signOutAndRebuild() {
         historyGeneration++;
         competitiveMode.signOut();
-        competitiveMode.ensureGuest(() -> {
-            paintAuth();
-            ActivityStore.flush(this);
-        });
+        // No player on this device any more: the server's "none" brings the name dialog.
+        competitiveMode.refreshSession(true);
         statStreak = 0;
         statBest = 0;
         statWords = 0;
@@ -1527,13 +1551,17 @@ public class MainActivity extends Activity {
         View aboutLogs = findViewById(R.id.about_logs);
         if (aboutLogs != null) aboutLogs.setOnClickListener(v -> showDiagDialog());
         if (authLogout != null) authLogout.setOnClickListener(v -> signOutAndRebuild());
+        if (authName != null) {
+            authName.setContentDescription(getString(R.string.pn_edit));
+            authName.setOnClickListener(v -> showNameDialog(false));
+        }
         histOpen = findViewById(R.id.hist_open);
         if (histOpen != null) histOpen.setOnClickListener(v -> showHistoryDialog());
         TextView favOpen = findViewById(R.id.fav_open);
         if (favOpen != null) favOpen.setOnClickListener(v -> showFavoritesDialog());
         if (gameMode != null) gameMode.setOnClickListener(v -> {
             if (!isCompetitiveMode && !competitiveMode.ranked()) {
-                competitiveMode.ensureGuest(this::paintAuth);
+                competitiveMode.ensurePlayer(this::paintAuth);
             }
             isCompetitiveMode = !isCompetitiveMode;
             if (isCompetitiveMode) {
@@ -1694,12 +1722,14 @@ public class MainActivity extends Activity {
 
     private void paintAuth() {
         boolean on = competitiveMode.loggedIn();
+        // A guest with a chosen name has an account row too: the name, and Google below to keep it everywhere.
+        boolean named = competitiveMode.named();
         tabAbout.setText(R.string.options_title);
         tabAbout.setContentDescription(getString(R.string.options_title));
         tabAbout.setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.ic_tab_about, 0, 0);
         styleTab(tabAbout, tab == 2 && (boardDialog == null || !boardDialog.isShowing()));
         TextView authTitle = findViewById(R.id.auth_title);
-        if (authTitle != null) authTitle.setText(on ? R.string.google_account : R.string.login_title);
+        if (authTitle != null) authTitle.setText(on ? R.string.google_account : named ? R.string.player_account : R.string.login_title);
         if (gameAuthWarn != null) {
             gameAuthWarn.setVisibility(View.GONE); // Account choices live in Options; play stays open.
         }
@@ -1712,11 +1742,16 @@ public class MainActivity extends Activity {
         }
         if (authGoogle != null) authGoogle.setVisibility(on ? View.GONE : View.VISIBLE);
         if (authHelpRow != null) authHelpRow.setVisibility(trouble ? View.VISIBLE : View.GONE);
-        if (authUserRow != null) authUserRow.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (on) {
+        if (authUserRow != null) authUserRow.setVisibility(named ? View.VISIBLE : View.GONE);
+        // Signing a guest out would orphan its standing: only a Google account can leave and come back.
+        if (authLogout != null) authLogout.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (named) {
             String name = displayName();
-            if (authName != null) authName.setText(name);
-            paintAvatar(authPic, authPicFallback, name, competitiveMode.userPicture());
+            if (authName != null) {
+                authName.setText(name);
+                authName.setContentDescription(getString(R.string.pn_edit) + " : " + name);
+            }
+            paintAvatar(authPic, authPicFallback, name, on ? competitiveMode.userPicture() : "");
         }
         if (gameMode != null) {
             gameMode.setText(isCompetitiveMode ? R.string.competition_on : R.string.competition);
@@ -2687,12 +2722,9 @@ public class MainActivity extends Activity {
 
     private void recordActivity(String category, String word, String rack, String roundId) {
         ActivityStore.record(this, category, word, rack, roundId);
-        // An installation first opened offline still joins the board when a
-        // later lookup succeeds online. Share the existing guest request lock.
-        if (!competitiveMode.ranked()) competitiveMode.ensureGuest(() -> {
-            paintAuth();
-            ActivityStore.flush(this);
-        });
+        // An installation first opened offline is asked for its player name
+        // when a later lookup finds the server (at most one check every 30 s).
+        if (!competitiveMode.ranked()) competitiveMode.ensurePlayer(null);
     }
 
     private void recordCheckedActivity(String word) {
@@ -4356,9 +4388,10 @@ public class MainActivity extends Activity {
         studyDefSeq++;
         trainingDefSeq++;
         defSeq++;
-        for (Dialog dialog : new Dialog[]{boardDialog, historyDialog, favoritesDialog, statsDialog}) {
+        for (Dialog dialog : new Dialog[]{boardDialog, historyDialog, favoritesDialog, statsDialog, nameDialog}) {
             if (dialog != null && dialog.isShowing()) dialog.dismiss();
         }
+        nameDialog = null;
         boardDialog = null;
         historyDialog = null;
         favoritesDialog = null;

@@ -22,6 +22,7 @@ function setup() {
     syncCloudHistory: () => { calls.push(['history']); return state.history() },
     getCurrentUser: () => state.user,
     game: { setUser: user => { calls.push(['account', user]); state.user = user } },
+    inApp: false, watchPlayerName: options => calls.push(['name-gate', options.lang()]),
     console,
   })
   const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
@@ -43,7 +44,17 @@ test('local UI and dictionary boot while session lookup remains unresolved', asy
   assert.equal(ui.context.ready, true)
   assert.ok(ui.calls.find(call => call[0] === 'lexicon'))
   assert.ok(ui.calls.findIndex(call => call[0] === 'panel') < ui.calls.findIndex(call => call[0] === 'session'))
+  // The name gate listens before the session answer can arrive, in the app's language.
+  assert.deepEqual(ui.calls.filter(call => call[0] === 'name-gate'), [['name-gate', 'fr']])
+  assert.ok(ui.calls.findIndex(call => call[0] === 'name-gate') < ui.calls.findIndex(call => call[0] === 'session'))
   await boot
+})
+
+test('a page embedded in the app never opens the name gate', async () => {
+  const ui = setup()
+  ui.context.inApp = true
+  await ui.api.boot()
+  assert.equal(ui.calls.filter(call => call[0] === 'name-gate').length, 0)
 })
 
 test('cloud history cannot delay startup or block later session checks', async () => {

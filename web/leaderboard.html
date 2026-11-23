@@ -6,48 +6,57 @@
   <title>Classement complet — Verimots</title>
   <meta name="description" content="Classement complet de Verimots : du jour, de la semaine et général, dans toutes les langues — français, anglais, espagnol et catalan." />
   <meta name="theme-color" content="#141e19" />
+  <meta name="color-scheme" content="dark" />
   <link rel="canonical" href="https://s.pfa87.cc/leaderboard.html" />
-  <link rel="icon" href="favicon.svg?v=163" type="image/svg+xml" />
-  <link rel="stylesheet" href="app.css?v=20261013-v1" />
-
+  <link rel="icon" href="favicon.svg?v=164" type="image/svg+xml" />
+  <script>
+    // Ask for the board while the stylesheet and modules are still on their
+    // way. leaderboard.js picks the same filters (URL, then this device's last
+    // ones, then the defaults) and takes this answer when the keys match.
+    (function () {
+      try {
+        var url = new URLSearchParams(location.search), saved = {}
+        try { saved = JSON.parse(localStorage.getItem('verimots-lb') || '{}') || {} } catch (e) {}
+        var pick = function (key, choices, fallback) {
+          return choices.indexOf(url.get(key)) >= 0 ? url.get(key) : choices.indexOf(saved[key]) >= 0 ? saved[key] : fallback
+        }
+        var category = pick('category', ['combined', 'checks', 'bingo', 'kids', 'find', 'training'], 'combined')
+        var scope = pick('scope', ['day', '3d', 'week', '7d', '30d', 'all'], '7d')
+        var board = pick('board', ['any', 'fr', 'en', 'es', 'ca'], 'any')
+        window.__verimotsBoard = {
+          key: category + '|' + scope + '|' + board,
+          data: fetch('/api/game/board?' + new URLSearchParams({ category: category, scope: scope, lang: board }), { credentials: 'include', headers: { Accept: 'application/json' } })
+            .then(function (res) { return res.ok ? res.json() : null })
+            .catch(function () { return null }),
+        }
+      } catch (e) {}
+    })()
+  </script>
+  <link rel="stylesheet" href="board.css?v=20261112-v1" />
+  <link rel="modulepreload" href="leaderboard.js?v=20261112-v1" />
+  <link rel="modulepreload" href="flags.js?v=164" />
+  <link rel="modulepreload" href="icons.js?v=164" />
+  <link rel="modulepreload" href="tiles.js?v=164" />
+  <link rel="preload" href="fonts/verimots-tiles.woff2" as="font" type="font/woff2" crossorigin />
 </head>
-<body class="simple legal leaderboard-page">
-  <header class="top">
-    <div class="brand">
-      <a href="/" class="brand-home">
-        <img class="mark" src="favicon.svg?v=163" width="44" height="44" alt="" />
-        <h1>Verimots</h1>
-      </a>
-      <span class="legal-kicker" id="lb-kicker">Classement</span>
-    </div>
-    <a class="menu-back" href="/">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 6.4 10.8 11l4.6 4.6L14 17l-6-6 6-6z"/></svg>
-      <span id="lb-back">Retour</span>
+<body class="leaderboard-page lb-standalone">
+  <header class="lb-top">
+    <a href="/" class="brand-home lb-brand">
+      <img src="favicon.svg?v=164" width="36" height="36" alt="" />
+      <span>Verimots</span>
     </a>
+    <a class="menu-back lb-cta" href="/" id="lb-back">Jouer à Verimots</a>
   </header>
   <main>
-    <article class="info">
+    <article class="lb">
       <div class="lb-head">
-        <h2 id="lb-title">Classement complet</h2>
-        <button type="button" class="lb-refresh" id="lb-refresh"><span aria-hidden="true">↻</span><span id="lb-refresh-label">Actualiser</span></button>
+        <div class="lb-heading">
+          <h2 id="lb-title">Classement complet</h2>
+          <p class="lb-sub">Chargement…</p>
+        </div>
       </div>
-      <div class="lb-filters">
-        <label class="lb-filter lb-filter-category"><span>Catégorie</span><select aria-label="Catégorie"><option>Toutes les activités</option></select></label>
-        <label class="lb-filter"><span>Langue</span><select aria-label="Langue"><option>Toutes les langues</option></select></label>
-        <label class="lb-filter"><span>Période</span><select aria-label="Période"><option>7 derniers jours</option></select></label>
-      </div>
-      <p class="board-rule" id="lb-rule"></p>
-      <div class="lb-sections" id="lb-sections" aria-live="polite" aria-busy="true">
-        <p class="lb-loading" id="lb-loading">Chargement…</p>
-      </div>
-      <p class="fine lb-footer">
-        <a href="/" id="lb-play">Jouer à Verimots</a> ·
-        <a href="/support.html" id="lb-help">Aide</a> ·
-        <a href="/confidentialite.html" id="lb-privacy">Confidentialité</a>
-      </p>
     </article>
   </main>
-  <script type="module" src="leaderboard.js?v=20261013-v1"></script>
-
+  <script type="module" src="leaderboard.js?v=20261112-v1"></script>
 </body>
 </html>

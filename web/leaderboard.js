@@ -1,5 +1,6 @@
-import { flagSvg } from './flags.js?v=163'
-import { icon } from './icons.js?v=163'
+import { flagSvg } from './flags.js?v=164'
+import { icon } from './icons.js?v=164'
+import { tileSpec } from './tiles.js?v=164'
 const LANGS = ['fr', 'en', 'es', 'ca']
 const SECTIONS = ['any', ...LANGS]
 const SCOPES = ['day', '3d', 'week', '7d', '30d', 'all']
@@ -105,30 +106,59 @@ const MORE = {
   ca: { combined: 'Totes les activitats', activity: 'activitat', activities: 'activitats', combined_rule: '1 activitat per mot verificat, trobat o partida de Bingo.', checks_rule: 'Mots vàlids verificats després d’escriure.', games_rule: 'Mots trobats un cop per faristol, sense respostes revelades.', previous: 'Pàgina anterior', next: 'Pàgina següent', checks_short: 'Verificats', find_short: 'Trobats', training_short: 'Combinacions', bingo_short: 'Bingo', kids_short: 'Principiant' },
 }
 
+// 12 Nov 2026: podium, player tiles, "your place" and the name call-out.
+const BOARD = {
+  fr: { heading: 'Classement', you: 'Vous', more: (n) => `Afficher ${n} de plus`, updated: 'À jour', rows: (n) => (n === 1 ? '1 joueur classé' : `${n} joueurs classés`), any_rows: (n) => (n === 1 ? '1 position' : `${n} positions`), podium: 'Podium', others: 'Suite du classement', filters: 'Filtres du classement', name_title: 'Vous n’êtes pas encore au classement', name_text: 'Choisissez un nom de joueur, ou connectez-vous avec Google, pour y apparaître.', name_waiting: 'Vos parties sont comptées : elles apparaîtront dès que vous aurez choisi un nom.', numbered_title: 'Vous apparaissez sous un numéro', numbered_text: 'Choisissez le nom de joueur que les autres verront au classement.', name_btn: 'Choisir mon nom', empty_title: 'Personne ici pour l’instant', empty_text: 'Le premier score de cette période prend la tête.', error_text: 'Vérifiez la connexion, puis réessayez.', leader: 'En tête', rank: (n) => `Rang ${n}` },
+  en: { heading: 'Leaderboard', you: 'You', more: (n) => `Show ${n} more`, updated: 'Up to date', rows: (n) => (n === 1 ? '1 ranked player' : `${n} ranked players`), any_rows: (n) => (n === 1 ? '1 standing' : `${n} standings`), podium: 'Podium', others: 'Rest of the board', filters: 'Leaderboard filters', name_title: 'You are not on the board yet', name_text: 'Choose a player name, or sign in with Google, to appear here.', name_waiting: 'Your games are counted: they will appear as soon as you choose a name.', numbered_title: 'You appear under a number', numbered_text: 'Choose the player name others will see on the board.', name_btn: 'Choose my name', empty_title: 'Nobody here yet', empty_text: 'The first score of this period takes the lead.', error_text: 'Check your connection, then try again.', leader: 'In the lead', rank: (n) => `Rank ${n}` },
+  es: { heading: 'Clasificación', you: 'Tú', more: (n) => `Mostrar ${n} más`, updated: 'Al día', rows: (n) => (n === 1 ? '1 jugador clasificado' : `${n} jugadores clasificados`), any_rows: (n) => (n === 1 ? '1 posición' : `${n} posiciones`), podium: 'Podio', others: 'Resto de la clasificación', filters: 'Filtros de la clasificación', name_title: 'Aún no estás en la clasificación', name_text: 'Elige un nombre de jugador, o inicia sesión con Google, para aparecer aquí.', name_waiting: 'Tus partidas cuentan: aparecerán en cuanto elijas un nombre.', numbered_title: 'Apareces con un número', numbered_text: 'Elige el nombre de jugador que los demás verán en la clasificación.', name_btn: 'Elegir mi nombre', empty_title: 'Aún no hay nadie', empty_text: 'La primera puntuación de este periodo se pone en cabeza.', error_text: 'Revisa la conexión y vuelve a intentarlo.', leader: 'En cabeza', rank: (n) => `Puesto ${n}` },
+  ca: { heading: 'Classificació', you: 'Tu', more: (n) => `Mostra’n ${n} més`, updated: 'Al dia', rows: (n) => (n === 1 ? '1 jugador classificat' : `${n} jugadors classificats`), any_rows: (n) => (n === 1 ? '1 posició' : `${n} posicions`), podium: 'Podi', others: 'Resta de la classificació', filters: 'Filtres de la classificació', name_title: 'Encara no ets a la classificació', name_text: 'Tria un nom de jugador, o inicia la sessió amb Google, per sortir-hi.', name_waiting: 'Les teves partides compten: sortiran tan bon punt triïs un nom.', numbered_title: 'Surts amb un número', numbered_text: 'Tria el nom de jugador que els altres veuran a la classificació.', name_btn: 'Tria el meu nom', empty_title: 'Encara no hi ha ningú', empty_text: 'La primera puntuació d’aquest període es posa al capdavant.', error_text: 'Revisa la connexió i torna-ho a provar.', leader: 'Al capdavant', rank: (n) => `Posició ${n}` },
+}
+
+const CATEGORY_ICON = { combined: 'grid', checks: 'check', bingo: 'trophy', kids: 'star', find: 'search', training: 'book' }
+const REFRESH_ICON = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg>'
+
+// One answer per filter set, shared by the tab and the page: going back to a
+// filter shows what was last seen at once and refreshes it behind.
+const FRESH_MS = 20_000
+const boardCache = new Map()
+
+function boardKey(category, scope, board) {
+  return `${category}|${scope}|${board}`
+}
+
+/** Forget every stored board, e.g. after the viewer took a name. */
+export function forgetBoards() {
+  boardCache.clear()
+}
+
 // Both the app tab and the standalone page use this renderer directly. Keeping
 // the board in the document avoids framing restrictions and nested scrolling.
-export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}) {
+export function mountLeaderboard(root, { lang, standalone = false, onPlay, onName } = {}) {
   const params = standalone ? new URLSearchParams(location.search) : new URLSearchParams()
   const askedLang = lang || params.get('lang')
   const navLang = String(navigator.language || 'fr').slice(0, 2).toLowerCase()
   const ui = I18N[askedLang] ? askedLang : I18N[navLang] ? navLang : 'fr'
-  const t = { ...I18N[ui], ...EXTRA[ui], ...MORE[ui] }
+  const t = { ...I18N[ui], ...EXTRA[ui], ...MORE[ui], ...BOARD[ui] }
   const events = new AbortController()
   const media = window.matchMedia('(max-width: 599px)')
   root.classList.add('leaderboard-page')
-  root.innerHTML = `<article class="info">
+  root.innerHTML = `<article class="lb">
     <div class="lb-head">
-      <h2 id="lb-title"></h2>
-      <button type="button" class="lb-refresh" id="lb-refresh"><span aria-hidden="true">↻</span><span id="lb-refresh-label"></span></button>
+      <div class="lb-heading">
+        <h2 id="lb-title"></h2>
+        <p class="lb-sub" id="lb-sub"></p>
+      </div>
+      <button type="button" class="lb-refresh" id="lb-refresh">${REFRESH_ICON}<span id="lb-refresh-label"></span></button>
     </div>
-    <div class="lb-filters">
-      <label class="lb-filter lb-filter-category"><span id="lb-category-label"></span><select id="lb-category-select"></select></label>
-      <label class="lb-filter"><span id="lb-board-label"></span><select id="lb-board-select"></select></label>
-      <label class="lb-filter"><span id="lb-scope-label"></span><select id="lb-scope-select"></select></label>
+    <div class="lb-filters" id="lb-filters" role="group">
+      <label class="lb-filter lb-filter-category"><span class="lb-filter-icon" id="lb-category-icon" aria-hidden="true"></span><span class="lb-filter-label" id="lb-category-label"></span><select id="lb-category-select"></select></label>
+      <label class="lb-filter"><span class="lb-filter-icon" id="lb-board-icon" aria-hidden="true"></span><span class="lb-filter-label" id="lb-board-label"></span><select id="lb-board-select"></select></label>
+      <label class="lb-filter"><span class="lb-filter-label" id="lb-scope-label"></span><select id="lb-scope-select"></select></label>
     </div>
-    <p class="board-rule" id="lb-rule"></p>
+    <div class="lb-callout" id="lb-callout" hidden></div>
     <div class="lb-sections" id="lb-sections" aria-live="polite" aria-busy="true"></div>
-    ${standalone ? '<p class="fine lb-footer"><a href="/" id="lb-play"></a> · <a href="/support.html" id="lb-help"></a> · <a id="lb-privacy"></a></p>' : ''}
+    <p class="lb-rule" id="lb-rule"></p>
+    ${standalone ? '<p class="lb-footer"><a href="/" id="lb-play"></a> · <a href="/support.html" id="lb-help"></a> · <a id="lb-privacy"></a></p>' : ''}
   </article>`
   const find = id => root.querySelector(`#${id}`)
   const nf = new Intl.NumberFormat(ui)
@@ -142,10 +172,12 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
   let board = pick('board', SECTIONS, 'any')
   let request = 0
   let controller
-  let page = 0
+  let deadline = 0
+  let shown = 0
   let currentData = null
-  // Fill the phone screen instead of a fixed three rows (~64 px per row).
-  const pageSize = () => media.matches ? Math.max(3, Math.min(8, Math.floor((innerHeight - 470) / 64))) : 6
+  let currentAt = 0
+  // The podium takes three; the list then fills about one screen.
+  const firstRows = () => media.matches ? 10 : 15
   const countMode = () => ['checks', 'find', 'training', 'combined'].includes(category)
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   const num = n => Math.max(0, Math.round(Number(n) || 0))
@@ -153,10 +185,20 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
   const same = (a, b) => a && b && Number(a.rank) === Number(b.rank) && (a.lang || '') === (b.lang || '')
   const unit = n => category === 'combined' ? (n === 1 ? t.activity : t.activities) : countMode() ? (n === 1 ? t.word : t.words) : 'pts'
   const playUrl = () => `/?${new URLSearchParams({lang: board === 'any' ? ui : board, vue: category === 'checks' ? 'check' : 'jeu', ...(['checks','combined'].includes(category) ? {} : {play: category})})}`
+  // A player's tile: the first letter of the name, worth what it is worth in
+  // the row's own language.
+  const tile = (name, rowLang) => {
+    const letter = [...String(name ?? '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()].find(ch => /[A-Z0-9]/.test(ch)) || '?'
+    const points = tileSpec(LANGS.includes(rowLang) ? rowLang : ui).values[letter]
+    return `<span class="name-tile" aria-hidden="true">${esc(letter)}<small>${Number.isFinite(points) ? points : ''}</small></span>`
+  }
 
-  for (const [id, text] of Object.entries({ 'lb-title': t.title, 'lb-play': t.play, 'lb-help': t.help, 'lb-privacy': t.privacy, 'lb-refresh-label': t.refresh })) {
+  for (const [id, text] of Object.entries({ 'lb-title': standalone ? t.title : t.heading, 'lb-play': t.play, 'lb-help': t.help, 'lb-privacy': t.privacy, 'lb-refresh-label': t.refresh })) {
     if (find(id)) find(id).textContent = text
   }
+  find('lb-refresh').setAttribute('aria-label', t.refresh)
+  find('lb-refresh').title = t.refresh
+  find('lb-filters').setAttribute('aria-label', t.filters)
   for (const [id, label] of Object.entries({ 'board': t.lang_filter, 'category': t.categories, 'scope': t.scope_filter })) {
     find(`lb-${id}-label`).textContent = label
     find(`lb-${id}-select`).setAttribute('aria-label', label)
@@ -164,8 +206,8 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
   if (standalone) {
     document.documentElement.lang = ui
     document.title = `${t.title} — Verimots`
-    document.getElementById('lb-kicker').textContent = t.kicker
-    document.getElementById('lb-back').textContent = t.back
+    const play = document.getElementById('lb-back')
+    if (play) play.textContent = t.play
     find('lb-privacy').href = t.privacy_href
     document.querySelectorAll('.brand-home, .menu-back').forEach(a => { a.href = `/?lang=${ui}` })
   }
@@ -178,8 +220,14 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
   }
   function paintControls() {
     // Reuse the controls so keyboard focus survives filter changes.
+    // On a phone the language shares its row with the period: "All", beside
+    // the globe, where "All languages" would be cut.
     const languages = find('lb-board-select')
-    if (!languages.children.length) languages.innerHTML = SECTIONS.map(value => `<option value="${value}">${esc(t[value])}</option>`).join('')
+    const anyLabel = media.matches ? t.any_short : t.any
+    if (!languages.children.length || languages.dataset.any !== anyLabel) {
+      languages.dataset.any = anyLabel
+      languages.innerHTML = SECTIONS.map(value => `<option value="${value}">${esc(value === 'any' ? anyLabel : t[value])}</option>`).join('')
+    }
     languages.value = board
     const cats = find('lb-category-select')
     if (!cats.children.length) cats.innerHTML = CATEGORIES.map(c => `<option value="${c}">${esc(t[c])}</option>`).join('')
@@ -187,66 +235,151 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
     const periods = find('lb-scope-select')
     if (!periods.children.length) periods.innerHTML = SCOPES.map(s => `<option value="${s}">${esc(t[s])}</option>`).join('')
     periods.value = scope
+    find('lb-category-icon').innerHTML = icon(CATEGORY_ICON[category])
+    find('lb-board-icon').innerHTML = flagSvg(board)
     find('lb-rule').textContent = category === 'combined' ? t.combined_rule : countMode() ? t[category === 'checks' ? 'checks_rule' : 'games_rule'] : t[`rule_${scope}`]
     if (find('lb-play')) find('lb-play').href = playUrl()
   }
-  function rowHtml(e, mine, lead) {
-    const lang = LANGS.includes(e.lang) ? e.lang : 'fr'
+  function scoreHtml(e) {
     const score = value(e)
-    const detail = countMode() ? '' : `<small>${num(e.percent)} % · ${esc(t.plays(Math.max(1,num(e.plays))))}</small>`
-    const breakdown = category === 'combined' ? ['checks','find','training','bingo','kids'].filter(k => num(e.breakdown?.[k]) > 0).map(k => `${t[k + '_short']} ${nf.format(num(e.breakdown[k]))}`).join(' · ') : ''
-    return `<div role="listitem" data-rank="${num(e.rank)}" class="board-row${mine.some(m => same(e,m)) ? ' is-me' : ''}">
-      <span class="board-rank">${num(e.rank)}</span>
-      ${board === 'any' ? `<span class="board-flag" role="img" aria-label="${esc(t[lang])}" title="${esc(t[lang])}">${flagSvg(lang)}</span>` : ''}
-      <span class="lb-player"><span class="board-name" title="${esc(e.pseudo)}">${esc(e.pseudo)}</span></span>
-      <span class="board-percent"><span class="lb-score">${nf.format(score)}<em>${esc(unit(score))}</em></span>${detail}</span>
-      ${breakdown ? `<span class="lb-breakdown">${esc(breakdown)}</span>` : ''}
-      <span class="board-bar" aria-hidden="true" style="--w:${Math.min(100,100 * score / lead)}%"></span>
-    </div>`
+    return `<span class="lb-score"><b>${nf.format(score)}</b><em>${esc(unit(score))}</em></span>`
+  }
+  function detailHtml(e) {
+    if (category === 'combined') {
+      const parts = ['checks','find','training','bingo','kids'].filter(k => num(e.breakdown?.[k]) > 0).map(k => `${t[k + '_short']} ${nf.format(num(e.breakdown[k]))}`)
+      return parts.length ? `<span class="lb-breakdown">${esc(parts.join(' · '))}</span>` : ''
+    }
+    return countMode() ? '' : `<span class="lb-breakdown">${num(e.percent)} % · ${esc(t.plays(Math.max(1,num(e.plays))))}</span>`
+  }
+  function nameHtml(e, mine) {
+    const lang = LANGS.includes(e.lang) ? e.lang : ''
+    const flag = board === 'any' && lang ? `<span class="lb-flag" role="img" aria-label="${esc(t[lang])}" title="${esc(t[lang])}">${flagSvg(lang)}</span>` : ''
+    const you = mine.some(m => same(e,m)) ? `<span class="lb-you">${esc(t.you)}</span>` : ''
+    return `<span class="lb-who"><span class="lb-name" title="${esc(e.pseudo)}">${esc(e.pseudo)}</span>${flag}${you}</span>`
+  }
+  function podiumHtml(e, mine) {
+    const rank = num(e.rank)
+    return `<li class="lb-step${mine.some(m => same(e,m)) ? ' is-me' : ''}" data-rank="${rank}">
+      <span class="lb-medal" aria-label="${esc(t.rank(rank))}">${rank}</span>
+      ${tile(e.pseudo, e.lang)}
+      ${nameHtml(e, mine)}
+      ${scoreHtml(e)}
+      ${detailHtml(e)}
+    </li>`
+  }
+  function rowHtml(e, mine, lead) {
+    const score = value(e)
+    return `<li data-rank="${num(e.rank)}" class="lb-row${mine.some(m => same(e,m)) ? ' is-me' : ''}">
+      <span class="lb-rank">${num(e.rank)}</span>
+      ${tile(e.pseudo, e.lang)}
+      <span class="lb-player">${nameHtml(e, mine)}${detailHtml(e)}</span>
+      ${scoreHtml(e)}
+      <span class="lb-bar" aria-hidden="true" style="--w:${Math.max(2, Math.min(100, 100 * score / lead)).toFixed(1)}%"></span>
+    </li>`
+  }
+  function calloutHtml(data) {
+    if (!onName || data.viewer === 'named' || !['none', 'unnamed'].includes(data.viewer)) return ''
+    // A numbered guest is either listed under its number, or (ODS9_HIDE_UNNAMED) waiting for a name.
+    const numbered = data.viewer === 'unnamed' && !data.needsName
+    const text = numbered ? t.numbered_text : data.viewer === 'unnamed' ? t.name_waiting : t.name_text
+    return `<span class="name-tile lb-callout-tile" aria-hidden="true">?</span>
+      <span class="lb-callout-copy"><strong>${esc(numbered ? t.numbered_title : t.name_title)}</strong><span>${esc(text)}</span></span>
+      <button type="button" class="lb-cta" id="lb-name">${esc(t.name_btn)}</button>`
+  }
+  function summary(data) {
+    const total = Number.isFinite(data.total) ? data.total : (data.top || []).length
+    const parts = [board === 'any' ? t.any_rows(total) : t.rows(total), t[scope]]
+    if (data.date) parts.push(data.date)
+    return parts.join(' · ')
   }
   function render(data) {
     const top = Array.isArray(data.top) ? data.top : []
     const mine = data.mine?.length ? data.mine : data.me ? [data.me] : []
+    if (!top.length) {
+      return `<section class="lb-section"><div class="lb-empty">${icon(countMode() ? 'search' : 'trophy')}<strong>${esc(t.empty_title)}</strong><p>${esc(t.empty_text)}</p><a class="lb-cta lb-play-link" href="${esc(playUrl())}">${esc(t.empty_play)}</a></div></section>`
+    }
     const lead = Math.max(1,...top.map(value))
-    const pages = Math.max(1, Math.ceil(top.length / pageSize()))
-    page = Math.max(0, Math.min(page, pages - 1))
-    const shown = top.slice(page * pageSize(), (page + 1) * pageSize())
-    const own = mine.filter(m => !top.some(e => same(e,m)))
-    const total = Number.isFinite(data.total) ? data.total : top.length
-    const context = [t[category], t[scope], `${nf.format(total)} ${board === 'any' ? t.positions : t.published}`]
-    if (data.date) context.push(data.date)
-    let html = `<section class="lb-section"><p class="lb-summary">${flagSvg(board)}<b>${esc(t[board])}</b>${context.map(p=>`<span class="lb-dot">·</span><span>${esc(p)}</span>`).join('')}</p>`
-    if (!top.length) return html + `<div class="lb-empty">${icon(countMode() ? 'search' : 'trophy')}<p>${esc(t.empty)}</p><a class="lb-play-link" href="${esc(playUrl())}">${esc(t.empty_play)} →</a></div></section>`
-    html += `<div role="list" class="board-list${board === 'any' ? ' is-any' : ''}">${[...shown,...own].map(e => rowHtml(e,mine,lead)).join('')}</div>`
-    if (pages > 1) html += `<nav class="lb-pagination" aria-label="${esc(t.title)}"><button type="button" data-page="prev" aria-label="${esc(t.previous)}"${page === 0 ? ' disabled' : ''}>‹</button><span>${page + 1} / ${pages}</span><button type="button" data-page="next" aria-label="${esc(t.next)}"${page === pages - 1 ? ' disabled' : ''}>›</button></nav>`
-    if (mine[0]) html += `<p class="lb-me">${esc(t.place)} : <b>#${num(mine[0].rank)}</b> · ${nf.format(value(mine[0]))} ${esc(unit(value(mine[0])))}</p>`
+    const podium = top.slice(0, 3)
+    const rest = top.slice(3)
+    shown = Math.max(Math.min(rest.length, firstRows() - 3), Math.min(shown, rest.length))
+    const visible = rest.slice(0, shown)
+    // The viewer's own rows stay in sight when they are further down.
+    const own = mine.filter(m => ![...podium, ...visible].some(e => same(e,m)))
+    let html = `<section class="lb-section"><ol class="lb-podium" data-count="${podium.length}" aria-label="${esc(t.podium)}">${podium.map(e => podiumHtml(e,mine)).join('')}</ol>`
+    if (visible.length) html += `<ol class="lb-list${board === 'any' ? ' is-any' : ''}" start="4" aria-label="${esc(t.others)}">${visible.map(e => rowHtml(e,mine,lead)).join('')}</ol>`
+    const left = rest.length - shown
+    if (left > 0) html += `<button type="button" class="lb-more" data-more="1">${esc(t.more(Math.min(20, left)))}</button>`
+    if (own.length) html += `<ol class="lb-list lb-own${board === 'any' ? ' is-any' : ''}" aria-label="${esc(t.place)}">${own.map(e => rowHtml(e,mine,lead)).join('')}</ol>`
     return html + '</section>'
   }
-  async function paint() {
+  function skeleton() {
+    const row = '<li class="lb-row lb-ghost" aria-hidden="true"><span></span><span></span><span></span><span></span></li>'
+    return `<section class="lb-section" aria-label="${esc(t.loading)}"><ol class="lb-podium lb-ghosts" data-count="3" aria-hidden="true"><li class="lb-step" data-rank="1"></li><li class="lb-step" data-rank="2"></li><li class="lb-step" data-rank="3"></li></ol><ol class="lb-list">${row.repeat(4)}</ol><p class="lb-sr lb-loading">${esc(t.loading)}</p></section>`
+  }
+  function show(data, at) {
+    currentData = data
+    currentAt = at
+    const box = find('lb-sections')
+    box.innerHTML = render(data)
+    find('lb-sub').textContent = summary(data)
+    const callout = find('lb-callout')
+    callout.innerHTML = calloutHtml(data)
+    callout.hidden = !callout.innerHTML
+  }
+  async function load(key) {
+    // The standalone page starts this request before its modules arrive.
+    const early = globalThis.__verimotsBoard
+    if (early?.key === key) {
+      globalThis.__verimotsBoard = null
+      const data = await early.data
+      if (data?.ok) return data
+    }
+    const p = new URLSearchParams({category,scope,lang:board})
+    const res = await fetch(`/api/game/board?${p}`, {credentials:'include',headers:{Accept:'application/json'},signal:controller.signal})
+    const data = await res.json()
+    if (!res.ok || !data?.ok) throw new Error('unavailable')
+    return data
+  }
+  // force: ask the server even when the stored answer is recent.
+  async function paint({ force = false } = {}) {
     paintControls()
-    currentData = null
     const ticket = ++request
     controller?.abort()
+    clearTimeout(deadline)
     controller = new AbortController()
     const active = controller
-    const timeout = setTimeout(() => active.abort(), 15000)
+    const key = boardKey(category, scope, board)
     const box = find('lb-sections')
+    const stored = boardCache.get(key)
+    if (stored) {
+      show(stored.data, stored.at)
+      if (!force && Date.now() - stored.at < FRESH_MS) { box.setAttribute('aria-busy', 'false'); return }
+    } else {
+      currentData = null
+      find('lb-sub').textContent = t[scope]
+      box.innerHTML = skeleton()
+    }
     box.setAttribute('aria-busy', 'true')
-    box.innerHTML = `<p class="lb-loading">${esc(t.loading)}</p>`
+    root.classList.add('is-loading')
+    const timeout = deadline = setTimeout(() => active.abort(), 15000)
     try {
-      const p = new URLSearchParams({category,scope,lang:board})
-      const res = await fetch(`/api/game/board?${p}`, {credentials:'include',headers:{Accept:'application/json'},signal:active.signal})
-      const data = await res.json()
-      if (!res.ok || !data?.ok) throw new Error('unavailable')
+      const data = await load(key)
       if (ticket !== request) return
-      currentData = data
-      box.innerHTML = render(data)
+      boardCache.set(key, { data, at: Date.now() })
+      show(data, Date.now())
     } catch {
       if (ticket !== request) return
-      box.innerHTML = `<div class="lb-empty"><p>${esc(t.unavailable)}</p><button type="button" id="lb-retry">${esc(t.retry)}</button></div>`
+      // What was on screen stays: a failed refresh is not an empty board.
+      if (!stored) {
+        find('lb-callout').hidden = true
+        box.innerHTML = `<div class="lb-empty lb-error">${icon('info')}<strong>${esc(t.unavailable)}</strong><p>${esc(t.error_text)}</p><button type="button" class="lb-cta" id="lb-retry">${esc(t.retry)}</button></div>`
+      }
     } finally {
       clearTimeout(timeout)
-      if (ticket === request) box.setAttribute('aria-busy','false')
+      if (ticket === request) {
+        box.setAttribute('aria-busy','false')
+        root.classList.remove('is-loading')
+      }
     }
   }
   for (const attr of ['board', 'category', 'scope']) {
@@ -257,25 +390,38 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
       if (attr === 'board') board = value
       else if (attr === 'category') category = value
       else scope = value
-      page = 0
+      shown = 0
       syncUrl(); paint()
     }, { signal: events.signal })
   }
-  find('lb-refresh').addEventListener('click', paint, { signal: events.signal })
+  find('lb-refresh').addEventListener('click', () => paint({ force: true }), { signal: events.signal })
   find('lb-sections').addEventListener('click', e => {
-    if (e.target.closest('#lb-retry')) { paint(); return }
-    const button = e.target.closest('button[data-page]')
+    if (e.target.closest('#lb-retry')) { paint({ force: true }); return }
+    const button = e.target.closest('button[data-more]')
     if (!button || !currentData) return
-    const direction = button.dataset.page
-    page += direction === 'next' ? 1 : -1
+    const from = shown
+    shown += 20
     const box = find('lb-sections')
     box.innerHTML = render(currentData)
-    const nextFocus = box.querySelector(`button[data-page="${direction}"]:not(:disabled)`) || box.querySelector('button[data-page]:not(:disabled)')
-    nextFocus?.focus({preventScroll: true})
+    // Keyboard and screen-reader users continue from the first new row.
+    const next = box.querySelectorAll('.lb-list:not(.lb-own) > li')[from]
+    if (next) { next.setAttribute('tabindex', '-1'); next.focus({preventScroll: true}) }
+  }, { signal: events.signal })
+  find('lb-callout').addEventListener('click', e => {
+    if (e.target.closest('#lb-name')) onName?.()
   }, { signal: events.signal })
   media.addEventListener('change', () => {
+    paintControls()
     if (currentData) find('lb-sections').innerHTML = render(currentData)
   }, { signal: events.signal })
+  // Coming back to the page after a while shows the board as it is now.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && currentData && Date.now() - currentAt > 60_000 && root.isConnected && !root.closest('[hidden]')) paint()
+  }, { signal: events.signal })
+  // A name taken, an account linked or left: the viewer's rows have changed.
+  for (const type of ['verimots-auth', 'verimots-signed-out']) {
+    document.addEventListener(type, () => { forgetBoards(); if (!root.closest('[hidden]')) paint({ force: true }) }, { signal: events.signal })
+  }
   if (onPlay) root.addEventListener('click', e => {
     const link = e.target.closest('a[href]')
     if (!link) return
@@ -287,10 +433,12 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
   const ready = paint()
   return {
     ready,
-    refresh: paint,
+    refresh: () => paint(),
+    reload: () => paint({ force: true }),
     dispose() {
       request++
       controller?.abort()
+      clearTimeout(deadline)
       events.abort()
     },
   }
@@ -299,5 +447,13 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay } = {}
 // Importing from app.js only exposes the mount function; a direct page visit
 // initializes its own board and owns its URL, title and standalone navigation.
 if (typeof document !== 'undefined' && document.body.classList.contains('leaderboard-page')) {
-  mountLeaderboard(document.querySelector('main'), { standalone: true })
+  // The name dialog (and the session code behind it) loads only when asked for.
+  // Reading the board asks nothing of a visitor, so this one can be closed.
+  mountLeaderboard(document.querySelector('main'), {
+    standalone: true,
+    onName: async () => {
+      const { openNameDialog } = await import('./player.js?v=164')
+      openNameDialog({ mode: 'gate', lang: document.documentElement.lang, dismissable: true })
+    },
+  })
 }

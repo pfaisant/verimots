@@ -111,6 +111,95 @@
                 android:textColor="@color/ink"
                 android:textSize="15sp" />
 
+            <!-- A named player: avatar (gold ring) · name (opens the rename dialog) · i · Se déconnecter (Google only).
+                 It comes first; the Google button below it is how a guest keeps the name on other devices. -->
+            <LinearLayout
+                android:id="@+id/auth_user_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_panel14"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="32dp"
+                    android:layout_height="32dp">
+
+                    <TextView
+                        android:id="@+id/auth_pic_fallback"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_avatar_fallback"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/tile_ink"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/auth_pic"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_avatar_ring"
+                        android:contentDescription="@null"
+                        android:padding="2dp"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <!-- The name is the rename control: it opens PlayerNameDialog. -->
+                <TextView
+                    android:id="@+id/auth_name"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:drawableEnd="@drawable/ic_edit"
+                    android:drawablePadding="8dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp" />
+
+                <!-- Round "i": opens the "Mes statistiques" dialog -->
+                <ImageButton
+                    android:id="@+id/auth_stats"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_action"
+                    android:clickable="true"
+                    android:contentDescription="@string/user_stats_title"
+                    android:focusable="true"
+            style="@style/IconAction"
+            android:src="@drawable/ic_tab_about"
+            android:padding="12dp" />
+
+                <ImageButton
+                    android:id="@+id/auth_logout"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_action"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+            style="@style/IconAction"
+            android:src="@drawable/ic_logout"
+            android:padding="12dp"
+            android:contentDescription="@string/sign_out" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/auth_status"
                 android:layout_width="match_parent"
@@ -177,85 +266,6 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- Signed in: avatar (gold ring) · name · i · Se déconnecter -->
-            <LinearLayout
-                android:id="@+id/auth_user_row"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_panel14"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp"
-                android:visibility="gone">
-
-                <FrameLayout
-                    android:layout_width="32dp"
-                    android:layout_height="32dp">
-
-                    <TextView
-                        android:id="@+id/auth_pic_fallback"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_avatar_fallback"
-                        android:fontFamily="sans-serif"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:textColor="@color/tile_ink"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <ImageView
-                        android:id="@+id/auth_pic"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_avatar_ring"
-                        android:contentDescription="@null"
-                        android:padding="2dp"
-                        android:scaleType="centerCrop"
-                        android:visibility="gone" />
-                </FrameLayout>
-
-                <TextView
-                    android:id="@+id/auth_name"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
-                    android:maxLines="1"
-                    android:textColor="@color/ink"
-                    android:textSize="13sp" />
-
-                <!-- Round "i": opens the "Mes statistiques" dialog -->
-                <ImageButton
-                    android:id="@+id/auth_stats"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_icon_action"
-                    android:clickable="true"
-                    android:contentDescription="@string/user_stats_title"
-                    android:focusable="true"
-            style="@style/IconAction"
-            android:src="@drawable/ic_tab_about"
-            android:padding="12dp" />
-
-                <ImageButton
-                    android:id="@+id/auth_logout"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_icon_action"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-            style="@style/IconAction"
-            android:src="@drawable/ic_logout"
-            android:padding="12dp"
-            android:contentDescription="@string/sign_out" />
-            </LinearLayout>
         </LinearLayout>
 
         <!-- Options -->

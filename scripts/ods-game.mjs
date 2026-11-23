@@ -9,6 +9,9 @@
 //   GET|POST|DELETE /api/game/history — synced word history
 //   GET|POST /api/game/reviews — Révisions (missed draws), Google accounts only
 //   POST /api/auth/google — Google Sign-In
+//   GET|POST /api/auth/pseudo — is a player name free; choose one (creates the
+//     player on a device without a session).
+//   POST /api/auth/guest — numbered guest, for clients older than 12 Nov 2026
 //   GET /api/auth/me — current session
 //   POST /api/auth/logout — end session
 //
@@ -1152,17 +1155,20 @@ async function getLeaderboard(trailId, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const board = Object.hasOwn(leaderboards, trailId) ? leaderboards[trailId] : null
+    const hidden = await unpublishedSubs()
+    const waiting = pendingName(hidden, sessionSub)
     if (!board || !board.entries.length) {
-      return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: 0, top: [], me: null }
+      return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: 0, top: [], me: null, ...waiting }
     }
     sortBoard(board)
-    const top = board.entries.slice(0, 50).map((e, i) => publicEntry(e, i + 1))
+    const entries = board.entries.filter((e) => !hidden.has(e.sub))
+    const top = entries.slice(0, 50).map((e, i) => publicEntry(e, i + 1))
     let me = null
     if (sessionSub) {
-      const idx = board.entries.findIndex((e) => e.sub === sessionSub)
-      if (idx !== -1) me = publicEntry(board.entries[idx], idx + 1)
+      const idx = entries.findIndex((e) => e.sub === sessionSub)
+      if (idx !== -1) me = publicEntry(entries[idx], idx + 1)
     }
-    return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: board.entries.length, top, me }
+    return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: entries.length, top, me, ...waiting }
   })
 }
 
@@ -1232,8 +1238,10 @@ async function getDayBoard(lang, kids, sessionSub = null) {
     await loadLeaderboards()
     const day = parisDateString()
     const trailId = todayTrailId(lang, kids)
+    const hidden = await unpublishedSubs()
     const entries = []
     for (const entry of leaderboards[trailId]?.entries || []) {
+      if (hidden.has(entry.sub)) continue
       const slice = daySlice(entry, day)
       if (slice) entries.push(slice)
     }
@@ -1245,7 +1253,7 @@ async function getDayBoard(lang, kids, sessionSub = null) {
       const idx = board.entries.findIndex((e) => e.sub === sessionSub)
       if (idx !== -1) me = publicEntry(board.entries[idx], idx + 1)
     }
-    return { ok: true, trailId, scope: 'day', lang, total: board.entries.length, top, me, date: day }
+    return { ok: true, trailId, scope: 'day', lang, total: board.entries.length, top, me, date: day, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1253,11 +1261,13 @@ async function getAnyDayBoard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const day = parisDateString()
+    const hidden = await unpublishedSubs()
     const entries = []
     for (const lang of BOARD_LANGS) {
       const source = leaderboards[todayTrailId(lang, kids)]
       if (!source?.entries?.length) continue
       for (const entry of source.entries) {
+        if (hidden.has(entry.sub)) continue
         const slice = daySlice(entry, day)
         if (slice) entries.push({ ...slice, lang })
       }
@@ -1281,6 +1291,7 @@ async function getAnyDayBoard(kids, sessionSub = null) {
       me: mine[0] || null,
       mine,
       date: day,
+      ...pendingName(hidden, sessionSub),
     }
   })
 }
@@ -1290,11 +1301,12 @@ async function getAnyDayBoard(kids, sessionSub = null) {
 async function getAnyLeaderboard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const hidden = await unpublishedSubs()
     const entries = []
     for (const lang of BOARD_LANGS) {
       const board = leaderboards[todayTrailId(lang, kids)]
       if (!board?.entries?.length) continue
-      for (const entry of board.entries) entries.push({ ...entry, lang })
+      for (const entry of board.entries) if (!hidden.has(entry.sub)) entries.push({ ...entry, lang })
     }
     const board = { entries }
     sortBoard(board)
@@ -1305,7 +1317,7 @@ async function getAnyLeaderboard(kids, sessionSub = null) {
         .filter(({ entry }) => entry.sub === sessionSub)
         .map(({ entry, index }) => anyPublicEntry(entry, index + 1))
       : []
-    return { ok: true, trailId: 'any', scope: 'week', lang: 'any', total: board.entries.length, top, me: mine[0] || null, mine }
+    return { ok: true, trailId: 'any', scope: 'week', lang: 'any', total: board.entries.length, top, me: mine[0] || null, mine, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1314,6 +1326,7 @@ async function getAnyLeaderboard(kids, sessionSub = null) {
 async function getGeneralBoard(lang, kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const hidden = await unpublishedSubs()
     const agg = new Map()
     let weeks = 0
     for (const [id, board] of Object.entries(leaderboards)) {
@@ -1321,7 +1334,7 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
       if (!board?.entries?.length) continue
       weeks++
       for (const e of board.entries) {
-        if (!e?.sub) continue
+        if (!e?.sub || hidden.has(e.sub)) continue
         const plays = Math.max(1, Number(e.plays) || 1)
         const sum = Number.isFinite(Number(e.sumPercent)) ? Number(e.sumPercent) : (Number(e.percent) || 0) * plays
         const row = agg.get(e.sub) || { sub: e.sub, pseudo: e.pseudo, plays: 0, sumPercent: 0, word: null, pts: 0, timestamp: null, weeks: 0 }
@@ -1348,7 +1361,7 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
       const idx = board.entries.findIndex((e) => e.sub === sessionSub)
       if (idx !== -1) me = pub(board.entries[idx], idx)
     }
-    return { ok: true, trailId: 'all', scope: 'all', lang, total: board.entries.length, top, me, weeks }
+    return { ok: true, trailId: 'all', scope: 'all', lang, total: board.entries.length, top, me, weeks, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1357,6 +1370,7 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
 async function getAnyGeneralBoard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const hidden = await unpublishedSubs()
     const agg = new Map()
     const periods = new Set()
     for (const [id, source] of Object.entries(leaderboards)) {
@@ -1365,7 +1379,7 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
       if (!source?.entries?.length) continue
       periods.add(trailPeriod(id))
       for (const entry of source.entries) {
-        if (!entry?.sub) continue
+        if (!entry?.sub || hidden.has(entry.sub)) continue
         const key = `${lang}\u0000${entry.sub}`
         const plays = Math.max(1, Number(entry.plays) || 1)
         const sum = Number.isFinite(Number(entry.sumPercent))
@@ -1416,6 +1430,7 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
       me: mine[0] || null,
       mine,
       weeks: periods.size,
+      ...pendingName(hidden, sessionSub),
     }
   })
 }
@@ -1563,13 +1578,14 @@ async function getRollingBoard(lang, kids, scope, sessionSub) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const range = boardDateRange(scope)
+    const hidden = await unpublishedSubs()
     const rows = new Map()
     for (const [id, source] of Object.entries(leaderboards)) {
       const rowLang = trailLang(id), period = trailPeriod(id)
       if (!BOARD_LANGS.includes(rowLang) || trailKids(id) !== !!kids || (lang !== 'any' && rowLang !== lang)) continue
       if (!isWeekPeriod(id) && !/^\d{4}-\d{2}-\d{2}$/.test(period)) continue
       for (const entry of source?.entries || []) {
-        if (!entry.sub) continue
+        if (!entry.sub || hidden.has(entry.sub)) continue
         for (const slice of rangeSlices(entry, period, range)) {
           const key = `${rowLang}\0${entry.sub}`
           const row = rows.get(key) || { sub: entry.sub, pseudo: entry.pseudo, lang: rowLang, plays: 0, sumPercent: 0, timestamp: null }
@@ -1589,7 +1605,7 @@ async function getRollingBoard(lang, kids, scope, sessionSub) {
     const entries = [...rows.values()].sort(compareBoardEntries)
     const publish = (entry, index) => anyPublicEntry(entry, index + 1)
     const mine = entries.flatMap((entry, index) => entry.sub === sessionSub ? [publish(entry, index)] : [])
-    return { ok: true, trailId: scope, scope, lang, kids, total: entries.length, top: entries.slice(0, 100).map(publish), me: mine[0] || null, mine, ...range }
+    return { ok: true, trailId: scope, scope, lang, kids, total: entries.length, top: entries.slice(0, 100).map(publish), me: mine[0] || null, mine, ...range, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1617,16 +1633,17 @@ async function getActivityBoard(category, lang, scope, sessionSub) {
     let trackingSince = null
     for (const [sub, user] of Object.entries(authDb.users)) {
       if (user.activity?.startedAt && (!trackingSince || user.activity.startedAt < trackingSince)) trackingSince = user.activity.startedAt
+      if (unpublished(user)) continue
       for (const rowLang of lang === 'any' ? BOARD_LANGS : [lang]) {
         const row = activitySlice(user.activity, category, rowLang, scope)
         if (row?.count > 0) entries.push({ sub, pseudo: user.name || 'Anonyme', lang: rowLang, count: row.count, timestamp: row.timestamp })
       }
     }
-    return publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince })
+    return publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, needsName: unpublished(authDb.users[sessionSub]) })
   })
 }
 
-function publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, unit = 'words' }) {
+function publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, unit = 'words', needsName: waiting = false }) {
   entries.sort((a, b) => b.count - a.count || new Date(a.timestamp || 0) - new Date(b.timestamp || 0) || a.pseudo.localeCompare(b.pseudo))
   const publish = ({ sub, ...row }, index) => ({ ...row, rank: index + 1, unit })
   const mine = entries.map((entry, index) => ({ entry, index }))
@@ -1638,6 +1655,7 @@ function publishCountBoard(entries, { category, lang, scope, sessionSub, trackin
     date: scope === 'day' ? parisDateString() : null,
     total: entries.length, trackingSince,
     top: entries.slice(0, 100).map(publish), me: mine[0] || null, mine,
+    ...(waiting ? { needsName: true } : {}),
   }
 }
 
@@ -1656,6 +1674,7 @@ async function getCombinedBoard(lang, scope, sessionSub) {
     const week = todayTrailId()
     function add(sub, rowLang, category, count, timestamp, pseudo) {
       if (!sub || !(count > 0) || !Number.isFinite(count) || (lang !== 'any' && rowLang !== lang)) return
+      if (unpublished(authDb.users[sub])) return
       const key = `${sub}\0${rowLang}`
       const row = entries.get(key) || {
         sub, lang: rowLang, pseudo: authDb.users[sub]?.name || pseudo || 'Anonyme',
@@ -1705,6 +1724,7 @@ async function getCombinedBoard(lang, scope, sessionSub) {
     }
     return publishCountBoard([...entries.values()], {
       category: 'combined', unit: 'activities', lang, scope, sessionSub, trackingSince,
+      needsName: unpublished(authDb.users[sessionSub]),
     })
   }))
 }
@@ -1844,9 +1864,9 @@ async function handleGoogleAuth(idToken) {
     const payload = ticket.getPayload()
     if (!payload || typeof payload.sub !== 'string' || !payload.sub) return { ok: false, error: 'invalid_token' }
     const { sub, name, picture } = payload
-    await mergeGoogleUser(sub, name, picture)
+    const user = await mergeGoogleUser(sub, name, picture)
     const sessionToken = signSession(sub)
-    return { ok: true, sessionToken, user: { sub, name, picture } }
+    return { ok: true, sessionToken, user: { sub, name: user.name, picture } }
   } catch (err) {
     return { ok: false, error: 'invalid_token' }
   }
@@ -1858,11 +1878,13 @@ async function mergeGoogleUser(sub, name, picture) {
     const previous = authDb.users[sub] || {}
     const user = {
       ...previous,
-      name,
+      // A name chosen in Verimots outlives the Google profile's.
+      name: previous.named && previous.name ? previous.name : name,
       picture,
       updatedAt: new Date().toISOString(),
     }
     authDb.users[sub] = user
+    nameIndex = null
     await saveAuthDb()
     return user
   })
@@ -1969,21 +1991,28 @@ function rememberUserWord(user, entry) {
   return user.history
 }
 
+function publicUser(sub, user) {
+  return { sub, name: user.name, picture: user.picture || '', guest: !!user.guest, needsName: needsName(user) }
+}
+
 async function getMe(sub) {
   if (!sub) return null
   return withAuthLock(async () => {
     await loadAuthDb()
     const user = authDb.users[sub]
     if (!user) return null
-    return { sub, name: user.name, picture: user.picture, guest: !!user.guest, stats: publicStats(user) }
+    return { ...publicUser(sub, user), stats: publicStats(user) }
   })
 }
 
 // ========== Guest identities ==========
-// A player who never signs in still gets a board row: "user100001",
-// "user100002"… minted from a persisted counter. The sub is random so the
-// pseudo cannot be guessed into someone else's session; the session token is
-// the same HMAC cookie a Google account gets.
+// A device that never signs in with Google plays as a guest. The sub is random
+// so a name cannot be guessed into someone else's session; the session token is
+// the same HMAC cookie a Google account gets. Since 12 Nov 2026 a guest is
+// created with the name its player chose (POST /api/auth/pseudo). Clients from
+// before that date still call /api/auth/guest and get "user100001",
+// "user100002"… from a persisted counter, and are asked for a name when they
+// reach a client that can (see "Player names").
 const GUEST_PREFIX = 'guest:'
 const GUEST_BASE = 100000
 
@@ -1991,18 +2020,194 @@ export function isGuestSub(sub) {
   return typeof sub === 'string' && sub.startsWith(GUEST_PREFIX)
 }
 
+// Call with the auth lock held and the account file loaded.
+function addGuest(pseudo = '') {
+  const sub = GUEST_PREFIX + randomBytes(9).toString('base64url')
+  const stamp = new Date().toISOString()
+  const user = { name: pseudo, picture: '', guest: true, history: [], plays: 0, sumPercent: 0, createdAt: stamp, updatedAt: stamp }
+  if (pseudo) {
+    user.named = true
+    user.namedAt = stamp
+  } else {
+    const seq = (Number(authDb.guestSeq) || 0) + 1
+    authDb.guestSeq = seq
+    user.name = `user${GUEST_BASE + seq}`
+  }
+  authDb.users[sub] = user
+  nameIndex = null
+  return sub
+}
+
 async function createGuest() {
   return withAuthLock(async () => {
     await loadAuthDb()
-    const seq = (Number(authDb.guestSeq) || 0) + 1
-    authDb.guestSeq = seq
-    const sub = GUEST_PREFIX + randomBytes(9).toString('base64url')
-    const name = `user${GUEST_BASE + seq}`
-    const stamp = new Date().toISOString()
-    authDb.users[sub] = { name, picture: '', guest: true, history: [], plays: 0, sumPercent: 0, createdAt: stamp, updatedAt: stamp }
+    const sub = addGuest()
     await saveAuthDb()
-    return { sub, name, picture: '', guest: true }
+    return publicUser(sub, authDb.users[sub])
   })
+}
+
+// ========== Player names ==========
+// A player is a name of its own choosing, or a Google account. A guest still
+// called "userNNNNNN" is asked for one on its next visit to the web app.
+// Its rows stay on the boards meanwhile (Paul, 12 Nov 2026: the Android app
+// 5.1.1 cannot ask for a name before 5.2.0 is published, and its players would
+// vanish). ODS9_HIDE_UNNAMED=1 leaves numbered guests out of every board until
+// they choose a name; their counts are kept and appear with it.
+let hideUnnamed = process.env.ODS9_HIDE_UNNAMED === '1'
+
+export function hideUnnamedForTests(on) {
+  hideUnnamed = !!on
+}
+export const PSEUDO_MIN = 3
+export const PSEUDO_MAX = 20
+const allowPseudoCheckRate = createRateLimiter(90, 60_000)
+const allowPseudoCreateRate = createRateLimiter(8, 10 * 60_000)
+const allowPseudoRenameRate = createRateLimiter(6, 60 * 60_000)
+
+function needsName(user) {
+  return !!user?.guest && !user.named
+}
+
+// One spelling per name: case, accents, spaces and punctuation do not make a
+// different player ("Éloïse B." is "eloiseb").
+export function foldPseudo(value) {
+  return String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+// Names that would read as the app, its staff or an unnamed player.
+const RESERVED_PSEUDO = /^(?:user|utilisateur|usuario|usuari|guest|invite|invitado|convidat|joueur|joueuse|player|jugador|jugadora|anonym\p{L}*|anonim\p{L}*|admin\p{L}*|moderat\p{L}*|verimots\p{L}*|support|system|systeme|sistema|google|null|undefined|test)\d*$/u
+// Kept short on purpose: unmistakable insults only. Longer ones are matched
+// anywhere in the name, the short ones only as the whole name or a whole word
+// ("dispute", "computadora" and "unique" are fine).
+const RUDE_ANYWHERE = ['fuck', 'shit', 'bitch', 'nigger', 'nigga', 'faggot', 'whore', 'asshole', 'hitler', 'porno', 'putain', 'salope', 'connard', 'connasse', 'encule', 'merde', 'mierda', 'merda', 'cabron', 'gilipollas', 'maricon', 'pendejo', 'joder', 'hijodeputa', 'hijoputa', 'filldeputa', 'niquetamere', 'bougnoule', 'pedophile', 'pedofil']
+const RUDE_WORD = new Set(['pute', 'putes', 'puta', 'putas', 'puto', 'putos', 'bite', 'nique', 'ntm', 'fdp', 'pd', 'pede', 'cunt', 'slut', 'nazi', 'sex', 'sexe', 'sexo', 'penis', 'vagin', 'vagina', 'anus', 'viol', 'rape', 'kkk'])
+const unleet = (text) => text.replace(/[013457]/g, (digit) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[digit])
+
+function rudePseudo(pseudo) {
+  const whole = unleet(foldPseudo(pseudo))
+  if (RUDE_WORD.has(whole) || RUDE_ANYWHERE.some((word) => whole.includes(word))) return true
+  return pseudo.split(/[ ._'·-]+/u).some((part) => RUDE_WORD.has(unleet(foldPseudo(part))))
+}
+
+// { ok, pseudo } with the name as it will be shown, or why it cannot be one:
+// invalid_pseudo (reason: empty, short, long, chars, letters) or pseudo_reserved.
+export function cleanPseudo(raw) {
+  if (typeof raw !== 'string') return { ok: false, error: 'invalid_pseudo', reason: 'empty' }
+  // Zero-width and direction marks would let two names look the same.
+  const pseudo = raw.slice(0, 200).normalize('NFC').replace(/[‘’ʼ]/g, "'").replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/gu, ' ').trim()
+  const length = [...pseudo].length
+  if (!length) return { ok: false, error: 'invalid_pseudo', reason: 'empty' }
+  if (length < PSEUDO_MIN) return { ok: false, error: 'invalid_pseudo', reason: 'short' }
+  if (length > PSEUDO_MAX) return { ok: false, error: 'invalid_pseudo', reason: 'long' }
+  // The four languages are written in Latin letters; other scripts would
+  // allow look-alike names (Cyrillic "а" for "a").
+  if (!/^[\p{Script=Latin}\p{Nd}](?:[\p{Script=Latin}\p{Nd} ._'·-]*[\p{Script=Latin}\p{Nd}])?$/u.test(pseudo)) return { ok: false, error: 'invalid_pseudo', reason: 'chars' }
+  if (!/\p{L}/u.test(pseudo) || foldPseudo(pseudo).length < 2) return { ok: false, error: 'invalid_pseudo', reason: 'letters' }
+  if (RESERVED_PSEUDO.test(foldPseudo(pseudo)) || rudePseudo(pseudo)) return { ok: false, error: 'pseudo_reserved' }
+  return { ok: true, pseudo }
+}
+
+// Folded name -> the accounts using it. Rebuilt after any name or account
+// change (nameIndex = null); call with the auth lock held.
+let nameIndex = null
+function namesInUse() {
+  if (nameIndex?.users === authDb.users) return nameIndex.names
+  const names = new Map()
+  for (const [sub, user] of Object.entries(authDb.users)) {
+    const key = foldPseudo(user?.name)
+    if (!key) continue
+    if (names.has(key)) names.get(key).push(sub)
+    else names.set(key, [sub])
+  }
+  nameIndex = { users: authDb.users, names }
+  return names
+}
+
+function pseudoTaken(pseudo, exceptSub = null) {
+  return (namesInUse().get(foldPseudo(pseudo)) || []).some((sub) => sub !== exceptSub)
+}
+
+// Free names close to a taken one: the same name with a number.
+function suggestPseudos(pseudo, exceptSub = null, random = Math.random) {
+  const stem = [...pseudo].slice(0, PSEUDO_MAX - 2).join('').replace(/[ ._'·-]+$/u, '')
+  const out = []
+  for (let tries = 0; tries < 40 && out.length < 3; tries++) {
+    const candidate = `${stem}${2 + Math.floor(random() * 98)}`
+    if (out.includes(candidate) || !cleanPseudo(candidate).ok || pseudoTaken(candidate, exceptSub)) continue
+    out.push(candidate)
+  }
+  return out
+}
+
+export async function checkPseudo(raw, sessionSub = null) {
+  const cleaned = cleanPseudo(raw)
+  if (!cleaned.ok) return { ok: true, available: false, error: cleaned.error, reason: cleaned.reason }
+  return withAuthLock(async () => {
+    await loadAuthDb()
+    if (!pseudoTaken(cleaned.pseudo, sessionSub)) return { ok: true, available: true, pseudo: cleaned.pseudo }
+    return { ok: true, available: false, error: 'pseudo_taken', pseudo: cleaned.pseudo, suggestions: suggestPseudos(cleaned.pseudo, sessionSub) }
+  })
+}
+
+// Name the session's player, or create the player when the device has none.
+// Board rows written under the old name follow, in the ranked-write lock order.
+export async function setPseudo(raw, sessionSub = null) {
+  const cleaned = cleanPseudo(raw)
+  if (!cleaned.ok) return cleaned
+  return withBoardLock(() => withAuthLock(async () => {
+    await loadLeaderboards()
+    await loadAuthDb()
+    const existing = sessionSub ? authDb.users[sessionSub] : null
+    const sub = existing ? sessionSub : null
+    if (pseudoTaken(cleaned.pseudo, sub)) {
+      return { ok: false, error: 'pseudo_taken', suggestions: suggestPseudos(cleaned.pseudo, sub) }
+    }
+    if (!existing) {
+      const created = addGuest(cleaned.pseudo)
+      await saveAuthDb()
+      return { ok: true, created: true, user: { ...publicUser(created, authDb.users[created]), stats: publicStats(authDb.users[created]) } }
+    }
+    const stamp = new Date().toISOString()
+    existing.name = cleaned.pseudo
+    existing.named = true
+    existing.namedAt = stamp
+    existing.updatedAt = stamp
+    nameIndex = null
+    let changed = false
+    for (const board of Object.values(leaderboards)) {
+      for (const entry of board?.entries || []) {
+        if (entry.sub !== sub || entry.pseudo === cleaned.pseudo) continue
+        entry.pseudo = cleaned.pseudo
+        changed = true
+      }
+    }
+    if (changed) await saveLeaderboards()
+    await saveAuthDb()
+    return { ok: true, created: false, user: { ...publicUser(sub, existing), stats: publicStats(existing) } }
+  }))
+}
+
+function unpublished(user) {
+  return hideUnnamed && needsName(user)
+}
+
+// The accounts whose rows stay off the boards (none unless ODS9_HIDE_UNNAMED).
+// Take it inside the board lock when both are held (ranked writes lock boards
+// first, then accounts).
+async function unpublishedSubs() {
+  if (!hideUnnamed) return new Set()
+  return withAuthLock(async () => {
+    await loadAuthDb()
+    const hidden = new Set()
+    for (const [sub, user] of Object.entries(authDb.users)) if (needsName(user)) hidden.add(sub)
+    return hidden
+  })
+}
+
+// Tells the session's own client why it is missing from the board it asked for.
+function pendingName(hidden, sessionSub) {
+  return sessionSub && hidden.has(sessionSub) ? { needsName: true } : {}
 }
 
 function mergeCountedPlays(a, b) {
@@ -2027,6 +2232,15 @@ async function adoptGuest(guestSub, sub, name) {
     const guest = authDb.users[guestSub]
     const user = authDb.users[sub]
     if (!guest || !user) return false
+    // The player's own choice wins over the Google profile name, unless the
+    // account already carries a chosen name of its own.
+    if (guest.named && guest.name && !user.named) {
+      user.name = guest.name
+      user.named = true
+      user.namedAt = guest.namedAt || new Date().toISOString()
+    }
+    name = user.name || name
+    nameIndex = null
     let changed = false
     for (const board of Object.values(leaderboards)) {
       const gi = (board?.entries || []).findIndex((entry) => entry.sub === guestSub)
@@ -2057,6 +2271,14 @@ async function adoptGuest(guestSub, sub, name) {
     mergeGuestActivity(user, guest)
     user.updatedAt = new Date().toISOString()
     delete authDb.users[guestSub]
+    // Rows this account wrote before under its Google name take the chosen one.
+    for (const board of Object.values(leaderboards)) {
+      for (const entry of board?.entries || []) {
+        if (entry.sub !== sub || !name || entry.pseudo === name) continue
+        entry.pseudo = name
+        changed = true
+      }
+    }
     if (changed) await saveLeaderboards()
     await saveAuthDb()
     return true
@@ -2071,6 +2293,7 @@ export function seedUserForTests(sub, user = {}) {
   cachedSessionSecret = process.env.SESSION_SECRET || 'test-session-secret'
   authDbLoaded = true
   authDb.users[sub] = { name: 'Test', picture: '', history: [], plays: 0, sumPercent: 0, ...user }
+  nameIndex = null
 }
 
 export function seedLeaderboardForTests(trailId, entries = []) {
@@ -2323,20 +2546,23 @@ export async function handleOdsGame(req, res, url, helpers) {
     const kids = category === 'kids' || (!category && url.searchParams.get('kids') === '1')
     const sessionSub = await getSessionFromRequest(req)
     const scope = String(url.searchParams.get('scope') || '').toLowerCase()
+    // `viewer` lets a page that only shows the board offer the right next step:
+    // 'none' (no player on this device), 'unnamed' (a numbered guest, not
+    // published) or 'named'.
+    const me = sessionSub ? await getMe(sessionSub) : null
+    const viewer = !me ? 'none' : me.needsName ? 'unnamed' : 'named'
+    const send = (board) => json(res, 200, { ...board, viewer }, { 'Cache-Control': 'no-store' }, req.method)
     if (category === 'combined') {
-      const board = await getCombinedBoard(lang, ['all', 'day', '3d', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub)
-      json(res, 200, board, { 'Cache-Control': 'no-store' }, req.method)
+      send(await getCombinedBoard(lang, ['all', 'day', '3d', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub))
       return true
     }
     if (ACTIVITY_CATEGORIES.includes(category)) {
-      const board = await getActivityBoard(category, lang, ['all', 'day', '3d', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub)
-      json(res, 200, board, { 'Cache-Control': 'no-store' }, req.method)
+      send(await getActivityBoard(category, lang, ['all', 'day', '3d', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub))
       return true
     }
     const describe = (board) => Object.assign(board, { category: board.kids ? 'kids' : 'bingo', unit: 'points' })
     if (boardDateRange(scope)) {
-      const board = await getRollingBoard(lang, kids, scope, sessionSub)
-      json(res, 200, describe(board), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(await getRollingBoard(lang, kids, scope, sessionSub)))
       return true
     }
     if (scope === 'all') {
@@ -2344,7 +2570,7 @@ export async function handleOdsGame(req, res, url, helpers) {
         ? await getAnyGeneralBoard(kids, sessionSub)
         : await getGeneralBoard(lang, kids, sessionSub)
       general.kids = kids
-      json(res, 200, describe(general), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(general))
       return true
     }
     if (scope === 'day') {
@@ -2352,19 +2578,19 @@ export async function handleOdsGame(req, res, url, helpers) {
         ? await getAnyDayBoard(kids, sessionSub)
         : await getDayBoard(lang, kids, sessionSub)
       daily.kids = kids
-      json(res, 200, describe(daily), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(daily))
       return true
     }
     if (anyLanguage) {
       const board = await getAnyLeaderboard(kids, sessionSub)
       board.kids = kids
-      json(res, 200, describe(board), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(board))
       return true
     }
     const trailId = normalizeTrailId(url.searchParams.get('trailId'), lang, kids)
     const board = await getLeaderboard(trailId, sessionSub)
     board.kids = kids || trailKids(trailId)
-    json(res, 200, describe(board), { 'Cache-Control': 'no-store' }, req.method)
+    send(describe(board))
     return true
   }
 
@@ -2497,10 +2723,12 @@ export async function handleOdsGame(req, res, url, helpers) {
       if (result.ok) {
         const secure = secureCookie(req, url)
         const cookie = `ods9_session=${result.sessionToken}; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax${secure}`
+        // The stored account: a name chosen as a guest follows the player here.
+        const me = await getMe(result.user.sub)
         json(
           res,
           200,
-          { ok: true, user: result.user, sessionToken: result.sessionToken },
+          { ok: true, user: me || result.user, sessionToken: result.sessionToken },
           { 'Set-Cookie': cookie, 'Cache-Control': 'no-store' },
           req.method
         )
@@ -2533,10 +2761,87 @@ export async function handleOdsGame(req, res, url, helpers) {
     json(
       res,
       200,
-      { ok: true, user: { sub: user.sub, name: user.name, picture: user.picture || '', guest: !!user.guest }, sessionToken },
+      { ok: true, user: { sub: user.sub, name: user.name, picture: user.picture || '', guest: !!user.guest, needsName: !!user.needsName }, sessionToken },
       { 'Set-Cookie': cookie, 'Cache-Control': 'no-store' },
       req.method
     )
+    return true
+  }
+
+  // Player name. GET ?name= says whether a name is free (while typing);
+  // POST { pseudo } names the session's player, or creates the player when
+  // this device has no session yet.
+  if (path === '/api/auth/pseudo') {
+    const noStore = { 'Cache-Control': 'no-store' }
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      if (!allowPseudoCheckRate(clientIp(req))) {
+        json(res, 429, { ok: false, error: 'too_many' }, { ...noStore, 'Retry-After': '60' }, req.method)
+        return true
+      }
+      try {
+        const sessionSub = await getSessionFromRequest(req)
+        json(res, 200, await checkPseudo(url.searchParams.get('name') ?? '', sessionSub), noStore, req.method)
+      } catch (err) {
+        console.error('Name check failed:', err?.code || err?.message || 'Error')
+        json(res, 503, { ok: false, error: 'pseudo_unavailable' }, noStore, req.method)
+      }
+      return true
+    }
+    if (req.method !== 'POST') {
+      json(res, 405, { ok: false, error: 'GET or POST' }, {}, req.method)
+      return true
+    }
+    if (!allowPseudoCheckRate(clientIp(req))) {
+      json(res, 429, { ok: false, error: 'too_many' }, { ...noStore, 'Retry-After': '60' }, req.method)
+      return true
+    }
+    let body
+    try {
+      body = await readJson(req)
+    } catch {
+      json(res, 400, { ok: false, error: 'invalid_pseudo', reason: 'empty' }, noStore, req.method)
+      return true
+    }
+    try {
+      const sessionSub = await getSessionFromRequest(req)
+      const known = sessionSub ? await getMe(sessionSub) : null
+      if (body?.owner && body.owner !== (known?.sub || '')) {
+        json(res, 409, { ok: false, error: 'session_changed' }, noStore, req.method)
+        return true
+      }
+      const asked = await checkPseudo(body?.pseudo, known?.sub || null)
+      if (!asked.available) {
+        const { available, pseudo, ...refusal } = asked
+        json(res, asked.error === 'pseudo_taken' ? 409 : 400, { ...refusal, ok: false }, noStore, req.method)
+        return true
+      }
+      const cleaned = { pseudo: asked.pseudo }
+      if (known?.name === cleaned.pseudo && !known.needsName) {
+        json(res, 200, { ok: true, user: known }, noStore, req.method)
+        return true
+      }
+      // A rename is limited per player, a new player per address. A refused
+      // name (invalid, reserved or taken) costs neither.
+      if (!(known ? allowPseudoRenameRate(known.sub) : allowPseudoCreateRate(clientIp(req)))) {
+        json(res, 429, { ok: false, error: 'too_many' }, { ...noStore, 'Retry-After': '600' }, req.method)
+        return true
+      }
+      const result = await setPseudo(cleaned.pseudo, known?.sub || null)
+      if (!result.ok) {
+        json(res, result.error === 'pseudo_taken' ? 409 : 400, result, noStore, req.method)
+        return true
+      }
+      const headers = { ...noStore }
+      const payload = { ok: true, user: result.user }
+      if (result.created) {
+        payload.sessionToken = signSession(result.user.sub)
+        headers['Set-Cookie'] = `ods9_session=${payload.sessionToken}; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax${secureCookie(req, url)}`
+      }
+      json(res, 200, payload, headers, req.method)
+    } catch (err) {
+      console.error('Name change failed:', err?.code || err?.message || 'Error')
+      json(res, 503, { ok: false, error: 'pseudo_unavailable' }, noStore, req.method)
+    }
     return true
   }
 
@@ -2820,6 +3125,10 @@ export function resetGameStatsForTests(file, saltFile = null, leaderboardFile = 
   allowAuthRate.clear()
   allowHistoryRate.clear()
   allowReviewRate.clear()
+  allowPseudoCheckRate.clear()
+  allowPseudoCreateRate.clear()
+  allowPseudoRenameRate.clear()
+  nameIndex = null
   reviewLocks.clear()
   // Tests never write the live review files.
   REVIEWS_DIR = file ? String(file).replace(/\.json$/i, '-reviews') : join(tmpdir(), `ods9-reviews-test-${process.pid}`)
@@ -2827,6 +3136,7 @@ export function resetGameStatsForTests(file, saltFile = null, leaderboardFile = 
   loadPromise = null
   trailSaltPromise = null
   skipFeedbackMail = true
+  hideUnnamed = false
   playersDb = { version: 1, since: parisDateString(), days: {} }
   if (playersTimer) clearTimeout(playersTimer)
   playersTimer = null
