@@ -11,15 +11,15 @@
   <meta name="apple-mobile-web-app-title" content="Verimots" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="canonical" href="https://s.pfa87.cc/" />
-  <link rel="icon" href="favicon.svg?v=164" type="image/svg+xml" />
+  <link rel="icon" href="favicon.svg?v=165" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="manifest" href="manifest.webmanifest?v=164" />
+  <link rel="manifest" href="manifest.webmanifest?v=165" />
   <meta property="og:title" content="Verimots — Vérificateur de mots" />
   <meta property="og:description" content="Liste de mots maintenue par la communauté. Vérifiez un mot, cherchez dans le tiroir, jouez au défi." />
   <meta property="og:url" content="https://s.pfa87.cc/" />
   <meta property="og:type" content="website" />
-  <link rel="stylesheet" href="app.css?v=20261112-v1" />
-  <link rel="stylesheet" href="board.css?v=20261112-v1" />
+  <link rel="stylesheet" href="app.css?v=20261123-v1" />
+  <link rel="stylesheet" href="board.css?v=20261123-v1" />
 </head>
 <body class="simple view-game">
   <a class="skip" href="#main" data-i18n="skip">Aller au contenu</a>
@@ -27,7 +27,7 @@
   <header class="top">
     <div class="brand">
       <a class="brand-home" id="brand-home" href="https://verimots.pfa87.cc/?lang=fr" data-i18n-aria="home" aria-label="Accueil">
-        <img class="mark" src="favicon.svg?v=164" width="44" height="44" alt="" />
+        <img class="mark" src="favicon.svg?v=165" width="44" height="44" alt="" />
         <h1>Verimots</h1>
       </a>
     </div>
@@ -206,7 +206,7 @@
           </div>
           <label class="opt-row">
             <input type="checkbox" id="opt-alpha-btn" />
-            <span data-i18n="opt_alpha_btn">Bouton A–Z sur le tirage</span>
+            <span class="adv-row-text"><span data-i18n="opt_alpha_btn">Trier les tirages A–Z</span><small data-i18n="opt_alpha_help">Ordre alphabétique dans les jeux et les révisions</small></span>
           </label>
           <button type="button" class="opt-row adv-row" id="adv-toggle" aria-pressed="false">
             <span class="adv-row-text"><span data-i18n="advanced">Mode avancé</span><small data-i18n="advanced_help">Tiroir, motifs et listes</small></span>
@@ -222,9 +222,18 @@
           <p class="fine info-note" data-i18n="about_p2">Les définitions sont extraites du Wiktionnaire (source libre, parfois fautive) et demandent une connexion Internet, comme le partage.</p>
           <p class="fine info-note" data-i18n="about_p3">Liste communautaire. Pas Larousse, ni affilié à Scrabble, Mattel, Hasbro ou une fédération.</p>
           <div class="info-actions">
-            <button type="button" class="info-action" id="about-hist" data-i18n="hist_open">Historique</button>
-            <button type="button" class="info-action" id="about-favs" data-i18n="fav_title">Favoris</button>
-            <button type="button" class="info-action" id="info-feedback" data-i18n="feedback">Avis</button>
+            <button type="button" class="info-action" id="about-hist">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-4v6l4 2"/></svg>
+              <span data-i18n="hist_open">Historique</span>
+            </button>
+            <button type="button" class="info-action" id="about-favs">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="m12 3.5 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+              <span data-i18n="fav_title">Favoris</span>
+            </button>
+            <button type="button" class="info-action" id="info-feedback">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H9.8L5 20.5V17h-.5A2.5 2.5 0 0 1 4 14.5z"/></svg>
+              <span data-i18n="feedback">Avis</span>
+            </button>
           </div>
           <div id="game-user" class="game-user" hidden>
             <p class="settings-label" data-i18n="account_title">Compte</p>
@@ -244,18 +253,6 @@
             </div>
           </div>
         </div>
-
-        <p class="fine info-legal">
-          <a class="play-link" href="https://play.google.com/store/apps/details?id=cc.pfa87.verimots" target="_blank" rel="noopener noreferrer" data-i18n="play_store">Google Play</a>
-          ·
-          <a class="legal-link" href="/dictionnaires.html" data-i18n="dictionaries">Dictionnaires</a>
-          ·
-          <a class="legal-link" href="/roadmap.html" data-i18n="roadmap">Feuille de route</a>
-          ·
-          <a class="legal-link" href="/confidentialite.html" data-i18n="privacy">Confidentialité</a>
-          ·
-          <button type="button" class="legal-link" data-cookies data-i18n="cookies">Cookies</button>
-        </p>
       </article>
       <article class="login-card" id="login-prompt" hidden>
         <div class="login-copy">
@@ -274,12 +271,29 @@
           <button type="button" id="login-retry" data-i18n="login_retry" hidden>Réessayer</button>
         </div>
       </article>
+      <p class="fine info-legal">
+        <a class="play-link" href="https://play.google.com/store/apps/details?id=cc.pfa87.verimots" target="_blank" rel="noopener noreferrer" data-i18n="play_store">Google Play</a>
+        ·
+        <a class="legal-link" href="/dictionnaires.html" data-i18n="dictionaries">Dictionnaires</a>
+        ·
+        <a class="legal-link" href="/roadmap.html" data-i18n="roadmap">Feuille de route</a>
+        ·
+        <a class="legal-link" href="/confidentialite.html" data-i18n="privacy">Confidentialité</a>
+        ·
+        <button type="button" class="legal-link" data-cookies data-i18n="cookies">Cookies</button>
+      </p>
     </section>
 
     <section class="panel" id="panel-game" data-panel="game">
       <div id="game-menu" class="game-menu" hidden>
         <div class="game-menu-bar">
-
+          <div class="level-row">
+            <span class="level-label" data-i18n="level_title">Niveau</span>
+            <div class="level-toggle" role="group" data-i18n-aria="level_title" aria-label="Niveau">
+              <button type="button" id="level-beginner" aria-pressed="false" data-i18n="level_beginner">Débutant</button>
+              <button type="button" id="level-confirmed" aria-pressed="true" data-i18n="level_confirmed">Confirmé</button>
+            </div>
+          </div>
         </div>
         <div class="game-menu-grid">
           <button type="button" class="game-menu-item" data-game="competitive">
@@ -295,7 +309,7 @@
           <button type="button" class="game-menu-item" data-game="training">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4a1 1 0 0 1 .7.3l3 3-1.4 1.4L13 7.4V14h-2V7.4L9.7 8.7 8.3 7.3l3-3A1 1 0 0 1 12 4zM5 16h2v2H5v-2zm4 0h2v2H9v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2z"/></svg>
             <strong data-i18n="menu_training">Combinaisons</strong>
-            <span class="game-menu-sub" data-i18n="training_blurb">Trouve tous les mots du tirage.</span>
+            <span class="game-menu-sub" data-i18n="training_blurb">Trouve tous les mots du tirage</span>
           </button>
           <button type="button" class="game-menu-item" data-game="study">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5.4c2-1.1 4-1.5 6-.9.8.2 1.4.6 2 1.1v13.2c-.6-.5-1.2-.9-2-1.1-2-.6-4-.2-6 .9V5.4zm16 0v13.2c-2-1.1-4-1.5-6-.9-.8.2-1.4.6-2 1.1V5.6c.6-.5 1.2-.9 2-1.1 2-.6 4-.2 6 .9z"/></svg>
@@ -308,13 +322,6 @@
             <span class="game-menu-sub" id="menu-review-sub">Les tirages que tu rates reviennent ici</span>
             <span class="review-badge" id="menu-review-badge" hidden></span>
           </button>
-        </div>
-        <div class="level-row">
-          <span class="level-label" data-i18n="level_title">Niveau</span>
-          <div class="level-toggle" role="group" data-i18n-aria="level_title" aria-label="Niveau">
-            <button type="button" id="level-beginner" aria-pressed="false" data-i18n="level_beginner">Débutant</button>
-            <button type="button" id="level-confirmed" aria-pressed="true" data-i18n="level_confirmed">Confirmé</button>
-          </div>
         </div>
       </div>
 
@@ -358,6 +365,13 @@
         </div>
       </div>
       <div class="play-table" id="play-table">
+        <div class="game-rack-tools" id="game-rack-tools">
+          <button type="button" id="game-skip" class="rack-tool" hidden data-i18n="play_skip">Passer</button>
+          <button type="button" id="game-alpha" class="rack-tool rack-alpha-btn" aria-pressed="false" data-i18n-aria="rack_alpha_aria" aria-label="Trier le tirage par ordre alphabétique">
+            <svg class="rack-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h11M3 12h8M3 18h5M18 5v14m0 0-3-3m3 3 3-3"/></svg>
+            <span data-i18n="rack_alpha">A–Z</span>
+          </button>
+        </div>
         <div id="game-rack" class="game-rack" aria-label="Lettres du tirage"></div>
         <p class="joker-note" id="joker-note" hidden></p>
         <div class="joker-pick" id="joker-pick" role="group" aria-labelledby="joker-pick-title" hidden></div>
@@ -386,10 +400,6 @@
           <div class="game-actions" id="game-actions">
             <div class="game-actions-panel" id="game-actions-panel" role="group" aria-label="Options du jeu" data-i18n-aria="game_options" hidden>
               <p class="game-actions-title" data-i18n="game_options">Options du jeu</p>
-        <div class="game-rack-tools" id="game-rack-tools">
-          <button type="button" id="game-alpha" class="rack-tool rack-tool-quiet" hidden aria-pressed="false" data-i18n="rack_alpha" data-i18n-aria="rack_alpha_aria">A–Z</button>
-          <button type="button" id="game-skip" class="rack-tool" hidden data-i18n="play_skip">Passer</button>
-        </div>
         <div class="find-tools-row" id="find-tools-row" hidden>
           <button type="button" class="find-tool find-tool-quiet" id="find-giveup" data-i18n="find_giveup">Abandonner · voir le mot</button>
         </div>
@@ -434,6 +444,10 @@
         <div class="study-card review-card" id="review-home">
           <div class="study-head">
             <h3 data-i18n="menu_review">Révisions</h3>
+            <button type="button" id="review-home-alpha" class="rack-tool rack-alpha-btn" aria-pressed="false" data-i18n-aria="rack_alpha_aria" aria-label="Trier le tirage par ordre alphabétique">
+              <svg class="rack-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h11M3 12h8M3 18h5M18 5v14m0 0-3-3m3 3 3-3"/></svg>
+              <span data-i18n="rack_alpha">A–Z</span>
+            </button>
           </div>
           <p class="fine rev-sync" id="review-sync"></p>
           <div class="rev-stats" id="review-stats"></div>
@@ -447,7 +461,13 @@
         </div>
         <div class="review-play" id="review-play" hidden>
           <div class="play-table">
-            <p class="game-kicker review-kicker" id="review-kicker"></p>
+            <div class="rev-table-head">
+              <p class="game-kicker review-kicker" id="review-kicker"></p>
+              <button type="button" id="review-alpha" class="rack-tool rack-alpha-btn" aria-pressed="false" data-i18n-aria="rack_alpha_aria" aria-label="Trier le tirage par ordre alphabétique">
+                <svg class="rack-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h11M3 12h8M3 18h5M18 5v14m0 0-3-3m3 3 3-3"/></svg>
+                <span data-i18n="rack_alpha">A–Z</span>
+              </button>
+            </div>
             <p class="review-goal" id="review-goal"></p>
             <div class="rev-slots" id="review-slots" aria-live="polite"></div>
             <div id="review-rack" class="game-rack" data-i18n-aria="rack_label" aria-label="Lettres du tirage"></div>
@@ -605,7 +625,7 @@
   <!-- Visitors for this site, same shape as games.pfa87.cc (site-status.js). -->
   <footer class="site-status" id="site-status" aria-label="Visites de Verimots">
     <div class="site-status-inner">
-      <span class="site-status-brand"><img src="favicon.svg?v=164" alt="" width="16" height="16" />Verimots</span>
+      <span class="site-status-brand"><img src="favicon.svg?v=165" alt="" width="16" height="16" />Verimots</span>
       <div class="site-status-periods" role="group" aria-label="Période">
         <button type="button" data-period="1d" aria-pressed="true">1J</button>
         <button type="button" data-period="7d" aria-pressed="false">7J</button>
@@ -630,9 +650,9 @@
     </div>
   </aside>
 
-  <script src="analytics.js?v=164"></script>
+  <script src="analytics.js?v=165"></script>
   <script src="site-status.js?v=2" defer></script>
-  <script src="app.js?v=20261112-v1" type="module"></script>
+  <script src="app.js?v=20261123-v1" type="module"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>

@@ -11,11 +11,11 @@ import {
   scoreTiles,
   unplayableWord,
 } from '../web/tiles.js'
-import { setLang, t } from '../web/i18n.js?v=164'
+import { setLang, t } from '../web/i18n.js?v=165'
 import { letterScore, playPoints, playScore, parseRack, usedTiles } from '../web/game.js'
 import { kidsAnagrams, dealKids } from '../web/kids.js'
-import { rememberWord, mergeHistory } from '../web/history.js?v=164'
-import { toggleFavorite, loadFavorites } from '../web/favorites.js?v=164'
+import { rememberWord, mergeHistory } from '../web/history.js?v=165'
+import { toggleFavorite, loadFavorites } from '../web/favorites.js?v=165'
 import { scorePlayOnRack } from '../scripts/ods-game.mjs'
 
 test('Spanish digraphs encode as single tiles', () => {

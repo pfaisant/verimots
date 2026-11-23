@@ -3,10 +3,10 @@
 // hand every missed draw to record(); this module keeps the list, deals the
 // due draws again with the missed words as the goal, and syncs the list with
 // a Google account. Schedule and merge rules live in review-core.js.
-import { t, getLang, getDict, getEsEdition, dictLabel } from './i18n.js?v=164'
-import { encodeTiles, tileTokens } from './tiles.js?v=164'
-import { playScore, playPoints, tileAssignments, defBody, extractFormOf, isInflectionDef } from './game.js?v=164'
-import { getCurrentUser } from './competitive.js?v=164'
+import { t, getLang, getDict, getEsEdition, dictLabel } from './i18n.js?v=165'
+import { encodeTiles, tileTokens } from './tiles.js?v=165'
+import { playScore, playPoints, tileAssignments, rackDisplayOrder, readRackAlpha, setRackAlpha, defBody, extractFormOf, isInflectionDef } from './game.js?v=165'
+import { getCurrentUser } from './competitive.js?v=165'
 import {
   recordMiss,
   gradeReview,
@@ -19,7 +19,7 @@ import {
   cleanReviews,
   REVIEW_STEPS,
   DAY_MS,
-} from './review-core.js?v=164'
+} from './review-core.js?v=165'
 
 const KEY = 'verimots-reviews-v1'
 
@@ -111,7 +111,26 @@ export function initReviews({ ask, normalize, escapeHtml, tilesHtml, define, onL
   const nextBtn = $('review-next')
   const menuSub = $('menu-review-sub')
   const menuBadge = $('menu-review-badge')
+  const menuCard = menuSub?.closest('.game-menu-review')
+  const alphaBtn = $('review-alpha')
+  const homeAlphaBtn = $('review-home-alpha')
   if (!view || !play || !form) return { record: () => null, open() {}, paintMenu() {}, sync() {}, leave() {} }
+
+  function paintAlphaBtn(btn) {
+    if (!btn) return
+    const on = readRackAlpha()
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
+    btn.setAttribute('aria-label', t('rack_alpha_aria'))
+    const lbl = btn.querySelector('[data-i18n="rack_alpha"]')
+    if (lbl) lbl.textContent = t('rack_alpha')
+    else btn.textContent = t('rack_alpha')
+  }
+
+  function paintAlphaButtons() {
+    if (alphaBtn) alphaBtn.hidden = !cur || cur.done
+    paintAlphaBtn(alphaBtn)
+    paintAlphaBtn(homeAlphaBtn)
+  }
 
   let session = null
   let cur = null
@@ -144,6 +163,7 @@ export function initReviews({ ask, normalize, escapeHtml, tilesHtml, define, onL
       menuBadge.hidden = !counts.due
       menuBadge.textContent = String(counts.due)
     }
+    if (menuCard) menuCard.classList.toggle('has-due', counts.due > 0)
   }
 
   // ---- saving a miss ---------------------------------------------------------
@@ -278,9 +298,10 @@ export function initReviews({ ask, normalize, escapeHtml, tilesHtml, define, onL
   function rowHtml(item, now) {
     const when = item.mastered ? t('rev_mastered_short') : whenLabel(item.due, now)
     const missed = new Date(item.missedAt).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' })
+    const order = rackDisplayOrder(item.rack, readRackAlpha())
     return `<li class="rev-row${item.mastered ? ' is-mastered' : ''}">
       <div class="rev-row-top">
-        <div class="rev-row-rack">${tilesHtml(item.rack)}</div>
+        <div class="rev-row-rack">${tilesHtml(item.rack, [], { order })}</div>
         <button type="button" class="rev-del-btn" data-rev-del="${item.id}" aria-label="${escapeHtml(t('rev_delete_aria'))}" title="${escapeHtml(t('rev_delete'))}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>
         </button>
@@ -328,6 +349,7 @@ export function initReviews({ ask, normalize, escapeHtml, tilesHtml, define, onL
     listEl.innerHTML = group('rev_stat_due', due) + group('rev_stat_later', later) + group('rev_stat_mastered', mastered, false)
       + (others ? `<p class="fine rev-others">${escapeHtml(t('rev_other_dicts', others))}</p>` : '')
     paintSyncLine()
+    paintAlphaButtons()
   }
 
   function toTop() {
@@ -446,10 +468,12 @@ export function initReviews({ ask, normalize, escapeHtml, tilesHtml, define, onL
   function paintRack() {
     if (!cur) return
     const used = new Set(tileAssignments(cur.item.rack, normalize(input.value)).keys())
-    rackEl.innerHTML = tilesHtml(cur.item.rack, [], { tap: !cur.done })
+    const order = rackDisplayOrder(cur.item.rack, readRackAlpha())
+    rackEl.innerHTML = tilesHtml(cur.item.rack, [], { tap: !cur.done, order })
     rackEl.dataset.n = String(tiles(cur.item.rack))
     rackEl.querySelectorAll('.tile').forEach((el) => el.classList.toggle('used', used.has(Number(el.dataset.rackI))))
     if (clearBtn) clearBtn.hidden = !input.value || cur.done
+    paintAlphaButtons()
   }
 
   function paintSlots() {
@@ -714,6 +738,19 @@ export function initReviews({ ask, normalize, escapeHtml, tilesHtml, define, onL
   hintBtn.addEventListener('click', () => void hint())
   showBtn.addEventListener('click', () => showAnswer())
   nextBtn.addEventListener('click', () => next())
+  const toggleAlpha = () => {
+    setRackAlpha(!readRackAlpha())
+    paintAlphaButtons()
+    if (cur) paintRack()
+    if (!view.hidden && play.hidden) paintHome()
+  }
+  alphaBtn?.addEventListener('click', toggleAlpha)
+  homeAlphaBtn?.addEventListener('click', toggleAlpha)
+  document.addEventListener('verimots-rack-alpha', () => {
+    paintAlphaButtons()
+    if (cur) paintRack()
+    if (!view.hidden && play.hidden) paintHome()
+  })
   resultEl.addEventListener('click', async (e) => {
     const chip = e.target.closest('[data-rev-def]')
     if (chip) {

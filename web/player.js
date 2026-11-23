@@ -5,8 +5,8 @@
 //   account — opened from the header: rename, link Google, sign out.
 // Strings live here (as in leaderboard.js) so the page that only shows the
 // board does not load the app's dictionary of strings.
-import { tileSpec } from './tiles.js?v=164'
-import { checkPseudo, choosePseudo, checkSession, getCurrentUser, needsPlayerName, initGoogleSignIn, handleGoogleCallback, logout } from './competitive.js?v=164'
+import { tileSpec } from './tiles.js?v=165'
+import { checkPseudo, choosePseudo, checkSession, getCurrentUser, needsPlayerName, initGoogleSignIn, handleGoogleCallback, logout } from './competitive.js?v=165'
 
 export const PSEUDO_MIN = 3
 export const PSEUDO_MAX = 20

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,7 +48,7 @@ import { loadHistory, rememberWord, historyLabel, historyDayLabel, clearHistory 
 import { kidsWords, kidsLong } from '../web/kids.js'
 import { tileCount, encodeTiles, decodeRack } from '../web/tiles.js'
 import { competeAccepted, fetchLeaderboard } from '../web/competitive.js'
-import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=164'
+import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=165'
 
 test('rack tile usage assigns unmatched letters to blanks', () => {
   assert.deepEqual([...usedTiles('A?O', 'AÑO')].sort((a, b) => a - b), [0, 1, 2])
@@ -66,6 +67,7 @@ const {
   recordPercent,
   gameStats,
   resetGameStatsForTests,
+  setSkipFeedbackMailForTests,
   handleOdsGame,
   isoWeekTrailId,
   officialPlays,
@@ -1334,6 +1336,70 @@ test('feedback endpoint stores a comment and rejects empty ones', async () => {
   const stored = await readFile(join(dir, 'feedback.jsonl'), 'utf8')
   assert.match(stored, /définitions enfants/)
   assert.doesNotMatch(stored, /spam bot/)
+})
+
+test('feedback mails through MAIL_RELAY_URL and still succeeds when the relay errors', async () => {
+  const prevUrl = process.env.MAIL_RELAY_URL
+  const prevSecret = process.env.MAIL_RELAY_SECRET
+  let relayStatus = 200
+  const received = []
+  const relay = createServer(async (req, res) => {
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    received.push({
+      method: req.method,
+      url: req.url,
+      auth: req.headers.authorization || '',
+      body: JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'),
+    })
+    res.writeHead(relayStatus, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify(relayStatus === 200 ? { ok: true } : { ok: false, error: 'method not allowed' }))
+  })
+  await new Promise((resolve) => relay.listen(0, '127.0.0.1', resolve))
+  try {
+    const { port } = relay.address()
+    process.env.MAIL_RELAY_URL = `http://127.0.0.1:${port}/send`
+    process.env.MAIL_RELAY_SECRET = 'relay-test-token'
+    resetGameStatsForTests(
+      join(dir, 'feedback-relay.json'),
+      join(dir, 'feedback-relay-salt.txt'),
+      join(dir, 'feedback-relay-board.json'),
+      join(dir, 'feedback-relay-auth.json')
+    )
+    setSkipFeedbackMailForTests(false)
+    const sent = await postFeedback({
+      message: 'Est-ce possible de ranger les lettres par ordre alphabétique ?',
+      name: 'Irène',
+      lang: 'fr',
+      source: 'android',
+    })
+    assert.equal(sent.status, 200)
+    assert.equal(sent.body.ok, true)
+    assert.equal(sent.body.mailed, true)
+    assert.equal(received.length, 1)
+    assert.equal(received[0].auth, 'Bearer relay-test-token')
+    assert.match(received[0].body.text, /ordre alphabétique/)
+
+    // A 405 from a mismatched relay still persists the feedback and replies 200.
+    relayStatus = 405
+    const degraded = await postFeedback({
+      message: 'Message envoyé pendant une coupure du relais mail.',
+      lang: 'fr',
+      source: 'web',
+    })
+    assert.equal(degraded.status, 200)
+    assert.equal(degraded.body.ok, true)
+    assert.equal(degraded.body.mailed, false)
+    const stored = await readFile(join(dir, 'feedback-relay.jsonl'), 'utf8')
+    assert.match(stored, /coupure du relais mail/)
+  } finally {
+    setSkipFeedbackMailForTests(true)
+    if (prevUrl === undefined) delete process.env.MAIL_RELAY_URL
+    else process.env.MAIL_RELAY_URL = prevUrl
+    if (prevSecret === undefined) delete process.env.MAIL_RELAY_SECRET
+    else process.env.MAIL_RELAY_SECRET = prevSecret
+    await new Promise((resolve) => relay.close(resolve))
+  }
 })
 
 test.after(async () => {

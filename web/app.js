@@ -1,14 +1,14 @@
-import { mountLeaderboard } from './leaderboard.js?v=20261112-v1'
-import { polishIcons, icon } from './icons.js?v=164'
-import { activityId, recordActivity } from './activity.js?v=164'
-import { initGame, parseRack, linkifyDef, backBtn, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=164'
-import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=164'
-import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=164'
-import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, needsPlayerName, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=164'
-import { openNameDialog, watchPlayerName, nameTile } from './player.js?v=164'
-import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=164'
-import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=164'
-import { initReviews } from './review.js?v=164'
+import { mountLeaderboard } from './leaderboard.js?v=20261123-v1'
+import { polishIcons, icon } from './icons.js?v=165'
+import { activityId, recordActivity } from './activity.js?v=165'
+import { initGame, parseRack, readRackAlpha, setRackAlpha, linkifyDef, backBtn, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=165'
+import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=165'
+import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=165'
+import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, needsPlayerName, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=165'
+import { openNameDialog, watchPlayerName, nameTile } from './player.js?v=165'
+import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=165'
+import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=165'
+import { initReviews } from './review.js?v=165'
 
 function letterValues() {
   return tileValues(getLang())
@@ -68,7 +68,7 @@ const multiInfinitives = document.getElementById('find-infinitives')
 const multiHideInflections = document.getElementById('find-hide-inflections')
 
 const inApp = new URLSearchParams(location.search).get('app') === '1'
-const worker = new Worker('worker.js?v=164', { type: 'module' })
+const worker = new Worker('worker.js?v=165', { type: 'module' })
 let seq = 0
 const pending = new Map()
 let ready = false
@@ -502,7 +502,7 @@ function recordWords(entries) {
   if (histSheet && !histSheet.hidden) renderHistory()
   const owner = getCurrentUser()?.sub
   if (owner) {
-    import('./competitive.js?v=164').then(({ saveHistoryWord }) => {
+    import('./competitive.js?v=165').then(({ saveHistoryWord }) => {
       if (getCurrentUser()?.sub !== owner || clearingHistory) return
       for (const entry of entries) if (entry?.word) saveHistoryWord(entry, { owner })
     }).catch(() => {})
@@ -517,7 +517,7 @@ async function syncCloudHistory() {
   const owner = getCurrentUser().sub
   const revision = historyRevision
   try {
-    const { fetchHistory } = await import('./competitive.js?v=164')
+    const { fetchHistory } = await import('./competitive.js?v=165')
     const remote = await fetchHistory()
     if (!remote.ok || revision !== historyRevision || getCurrentUser()?.sub !== owner) return
     mergeHistory(remote.history)
@@ -1814,7 +1814,7 @@ document.getElementById('hist-clear')?.addEventListener('click', async () => {
   if (error) error.hidden = true
   try {
     if (owner) {
-      const { clearCloudHistory } = await import('./competitive.js?v=164')
+      const { clearCloudHistory } = await import('./competitive.js?v=165')
       if (getCurrentUser()?.sub !== owner) return
       const result = await clearCloudHistory({ owner })
       if (!result?.ok || getCurrentUser()?.sub !== owner) throw new Error('clear_failed')
@@ -2142,21 +2142,12 @@ async function switchLang(next) {
 function initAlphaBtnOption() {
   const opt = document.getElementById('opt-alpha-btn')
   if (!opt) return
-  let on = false
-  try {
-    on = localStorage.getItem('verimots-alpha-btn') === '1'
-  } catch {
-    /* private mode */
-  }
-  opt.checked = on
+  opt.checked = readRackAlpha()
   opt.addEventListener('change', () => {
-    try {
-      localStorage.setItem('verimots-alpha-btn', opt.checked ? '1' : '0')
-    } catch {
-      /* private mode */
-    }
-    const alphaBtn = document.getElementById('game-alpha')
-    if (alphaBtn) alphaBtn.hidden = !opt.checked
+    setRackAlpha(opt.checked)
+  })
+  document.addEventListener('verimots-rack-alpha', (e) => {
+    opt.checked = typeof e?.detail?.alpha === 'boolean' ? e.detail.alpha : readRackAlpha()
   })
 }
 

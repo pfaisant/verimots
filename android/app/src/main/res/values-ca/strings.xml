@@ -84,11 +84,12 @@
     <string name="training_eight">8 fitxes</string>
     <string name="training_plus_one">7 + 1</string>
     <string name="training_joker">Escarràs</string>
+    <string name="joker_type_letter">Escriu la lletra que representa l’escarràs.</string>
     <string name="training_hard">Difícils</string>
     <string name="training_progress">%1$d de %2$d%3$s</string>
     <string name="training_reveal">Mostra les respostes</string>
     <string name="training_complete">Totes trobades!</string>
-    <string name="training_blurb">Troba totes les paraules del faristol.</string>
+    <string name="training_blurb">Troba totes les paraules del faristol</string>
     <string name="training_rules_title">Combinacions — les regles</string>
     <string name="training_rules_body">Troba totes les paraules del faristol. Escriu una paraula i valida-la; les fitxes usades s’apaguen.\n\n• Totes — compten totes les paraules de 2 a 7 fitxes.\n• 7 fitxes — només compten les paraules que fan servir les 7 fitxes.\n• 8 fitxes — igual, amb un faristol de 8.\n• 7 + 1 — una paraula de 7 fitxes barrejada més una fitxa extra (vora daurada): busca les paraules de 8 fitxes.\n• Escarràs — el ? val per qualsevol lletra (0 punts).\n• Difícils — el faristol conté Ç, H, J, L·L, NY, QU, X o Z.\n• Paraules curtes — un faristol curt de 3 a 5 fitxes: només compten les paraules de 2 i 3 fitxes.\n\nAl menú Opcions de baix a la dreta, «Revela una paraula» mostra una resposta en vermell.\n\n«Mostra les respostes» acaba la ronda i ensenya la llista.\n\nLes paraules que trobis sense revelar la resposta compten a la classificació Combinacions. Les estadístiques de les rondes queden en aquest dispositiu.</string>
     <string name="training_revealed">Respostes mostrades</string>
@@ -210,8 +211,8 @@
     <string name="fav_add">Afegeix als preferits</string>
     <string name="fav_remove">Treu dels preferits</string>
     <string name="fav_open">Preferits</string>
-    <string name="opt_alpha_btn">Botó A–Z al faristol</string>
-    <string name="opt_alpha_help">Mostra un botó que ordena les lletres del faristol.</string>
+    <string name="opt_alpha_btn">Ordena els faristols A–Z</string>
+    <string name="opt_alpha_help">Ordena les lletres alfabèticament als jocs i repassos.</string>
     <string name="opt_words_title">Les meves paraules</string>
     <string name="opt_words_help">Paraules comprovades i jugades, més les marcades amb estrella.</string>
     <string name="training_min_cd">Longitud mínima de les paraules: %1$d fitxes</string>

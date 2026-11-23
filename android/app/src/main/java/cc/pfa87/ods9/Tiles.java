@@ -40,7 +40,7 @@ final class Tiles {
                 boolean ba = ca == '?' || ca == '.' || ca == '*';
                 boolean bb = cb == '?' || cb == '.' || cb == '*';
                 if (ba != bb) return ba ? 1 : -1;
-                int c = col.compare(String.valueOf(ca), String.valueOf(cb));
+                int c = col.compare(Lexicon.tileGlyph(ca), Lexicon.tileGlyph(cb));
                 return c != 0 ? c : Integer.compare(a, b);
             });
         }

@@ -88,9 +88,11 @@ let SIGNUP_FILE =
   process.env.ODS9_SIGNUP_FILE ||
   join(homedir(), '.local', 'state', 'aiconglomerate', 'ods9-signup.jsonl')
 const FEEDBACK_TO = process.env.ODS9_FEEDBACK_TO || 'pfanokif@gmail.com'
-const MAIL_RELAY_URL = process.env.MAIL_RELAY_URL || 'http://127.0.0.1:8790/send'
+function mailRelayUrl() {
+  return process.env.MAIL_RELAY_URL || 'http://127.0.0.1:8790/send'
+}
 export const PLAY_TESTING_URL = 'https://play.google.com/apps/testing/cc.pfa87.verimots'
-export const PLAY_WEB_URL = 'https://s.pfa87.cc/'
+export const PLAY_WEB_URL = 'https://s.hackdict.com/'
 let skipFeedbackMail = false
 const allowFeedbackRate = createRateLimiter(8, 10 * 60_000)
 
@@ -866,7 +868,7 @@ async function mailSignup(row) {
   if (row.beta) kinds.push('Play beta')
   if (row.newsletter) kinds.push('newsletter')
   const place = row.country || row.countryName || ''
-  const res = await fetch(MAIL_RELAY_URL, {
+  const res = await fetch(mailRelayUrl(), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${secret}`,
@@ -895,7 +897,7 @@ async function mailTesterInvite(row) {
   const secret = mailRelaySecret()
   if (!secret) return { mailed: false, skipped: true }
   const invite = formatTesterInviteMail({ ...row, email })
-  const res = await fetch(MAIL_RELAY_URL, {
+  const res = await fetch(mailRelayUrl(), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${secret}`,
@@ -920,7 +922,7 @@ async function mailFeedback(row) {
   if (skipFeedbackMail) return { mailed: false, skipped: true }
   const secret = mailRelaySecret()
   if (!secret) return { mailed: false, skipped: true }
-  const res = await fetch(MAIL_RELAY_URL, {
+  const res = await fetch(mailRelayUrl(), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${secret}`,
@@ -3035,14 +3037,14 @@ export async function handleOdsGame(req, res, url, helpers) {
         ip: ctx.ip || ip,
       }
       await persistFeedback(row)
+      let mailed = false
       try {
-        await mailFeedback(row)
+        const result = await mailFeedback(row)
+        mailed = Boolean(result?.mailed)
       } catch (err) {
         console.error('feedback mail failed:', err?.message || err)
-        json(res, 502, { ok: false, error: 'mail_failed' }, { 'Cache-Control': 'no-store' }, req.method)
-        return true
       }
-      json(res, 200, { ok: true }, { 'Cache-Control': 'no-store' }, req.method)
+      json(res, 200, { ok: true, mailed }, { 'Cache-Control': 'no-store' }, req.method)
     } catch {
       json(res, 400, { ok: false, error: 'invalid' }, {}, req.method)
     }
@@ -3089,19 +3091,19 @@ export async function handleOdsGame(req, res, url, helpers) {
         ip: ctx.ip || ip,
       }
       await persistSignup(row)
+      let mailed = false
       try {
-        await mailSignup(row)
+        const result = await mailSignup(row)
+        mailed = Boolean(result?.mailed)
       } catch (err) {
         console.error('signup mail failed:', err?.message || err)
-        json(res, 502, { ok: false, error: 'mail_failed' }, { 'Cache-Control': 'no-store' }, req.method)
-        return true
       }
       try {
         await mailTesterInvite(row)
       } catch (err) {
         console.error('tester invite mail failed:', err?.message || err)
       }
-      json(res, 200, { ok: true, beta, newsletter, optin: beta ? PLAY_TESTING_URL : '' }, { 'Cache-Control': 'no-store' }, req.method)
+      json(res, 200, { ok: true, mailed, beta, newsletter, optin: beta ? PLAY_TESTING_URL : '' }, { 'Cache-Control': 'no-store' }, req.method)
     } catch {
       json(res, 400, { ok: false, error: 'invalid' }, {}, req.method)
     }
@@ -3109,6 +3111,10 @@ export async function handleOdsGame(req, res, url, helpers) {
   }
 
   return false
+}
+
+export function setSkipFeedbackMailForTests(skip = true) {
+  skipFeedbackMail = Boolean(skip)
 }
 
 export function resetGameStatsForTests(file, saltFile = null, leaderboardFile = null, authFile = null) {

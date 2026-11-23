@@ -14,7 +14,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message))
   await page.setViewport({width,height:900})
   await page.evaluateOnNewDocument(()=>localStorage.setItem('pfa87-consent','denied'))
-  await page.goto(new URL(`/?vue=jeu&lang=${lang}&d=A%3F%3FEINS`,base).href,{waitUntil:'networkidle0'})
+  await page.goto(new URL(`/?vue=jeu&lang=${lang}&d=A%3F%3FEINS&app=1`,base).href,{waitUntil:'networkidle0'})
   await page.waitForSelector('[data-rack-blank="1"]',{visible:true})
   const input=async value=>page.$eval('#game-q',(el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))},value)
   const open=async()=>{await page.click('[data-rack-blank="1"]');await page.waitForSelector('#joker-pick:not([hidden])')}

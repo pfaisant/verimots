@@ -84,11 +84,12 @@
     <string name="training_eight">8 letters</string>
     <string name="training_plus_one">7 + 1</string>
     <string name="training_joker">Blank</string>
+    <string name="joker_type_letter">Type the letter represented by the blank.</string>
     <string name="training_hard">Hard letters</string>
     <string name="training_progress">%1$d of %2$d%3$s</string>
     <string name="training_reveal">Show answers</string>
     <string name="training_complete">All found!</string>
-    <string name="training_blurb">Find every word on the rack.</string>
+    <string name="training_blurb">Find every word on the rack</string>
     <string name="training_found_left">%1$s · %2$d points · %3$d left</string>
     <string name="training_revealed">Answers shown</string>
     <string name="training_found">%1$s · %2$d points</string>
@@ -210,8 +211,8 @@
     <string name="fav_add">Add to favorites</string>
     <string name="fav_remove">Remove from favorites</string>
     <string name="fav_open">Favorites</string>
-    <string name="opt_alpha_btn">A–Z button on the rack</string>
-    <string name="opt_alpha_help">Shows a button that sorts the rack letters.</string>
+    <string name="opt_alpha_btn">Sort racks A–Z</string>
+    <string name="opt_alpha_help">Keeps letters in alphabetical order across games and reviews.</string>
     <string name="opt_words_title">My words</string>
     <string name="opt_words_help">Checked and played words, plus the ones you starred.</string>
     <string name="training_min_cd">Minimum word length: %1$d letters</string>

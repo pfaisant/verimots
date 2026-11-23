@@ -146,7 +146,8 @@ public class MainActivity extends Activity {
     private View headerBack;
     private View gameRackTools;
     private boolean rackAlpha;
-    private boolean alphaBtnOn;
+    private Switch alphaToggle;
+    private boolean syncingAlphaToggle;
     private View gameFav;
     private View checkFav;
     private String gameDefWord = "";
@@ -1283,6 +1284,7 @@ public class MainActivity extends Activity {
             @Override public Lexicon lexicon() { return lex; }
             @Override public void leave() { showGameView("menu"); }
             @Override public void hideKeyboard() { MainActivity.this.hideKeyboard(); }
+            @Override public void onAlphaChanged() { syncAlphaFromPrefs(); }
         });
         View menuReview = findViewById(R.id.menu_review);
         if (menuReview != null) menuReview.setOnClickListener(v -> pickGame("review"));
@@ -1912,20 +1914,14 @@ public class MainActivity extends Activity {
                 doCheck(false);
             });
         }
-        Switch alphaToggle = findViewById(R.id.alpha_toggle);
+        alphaToggle = findViewById(R.id.alpha_toggle);
         if (alphaToggle != null) {
-            alphaToggle.setChecked(alphaBtnOn);
+            syncingAlphaToggle = true;
+            alphaToggle.setChecked(rackAlpha);
+            syncingAlphaToggle = false;
             alphaToggle.setOnCheckedChangeListener((CompoundButton button, boolean checked) -> {
-                alphaBtnOn = checked;
-                getSharedPreferences("verimots-prefs", MODE_PRIVATE)
-                        .edit().putBoolean("alpha-btn", checked).apply();
-                if (!checked && rackAlpha) {
-                    rackAlpha = false;
-                    getSharedPreferences("verimots-prefs", MODE_PRIVATE)
-                            .edit().putBoolean("rack-alpha", false).apply();
-                }
-                paintAlphaBtn();
-                if (deal != null) paintRack();
+                if (syncingAlphaToggle) return;
+                setRackAlpha(checked);
             });
         }
         paintModes();
@@ -3013,7 +3009,6 @@ public class MainActivity extends Activity {
         gameAlpha = findViewById(R.id.game_alpha);
         gameRackTools = findViewById(R.id.game_rack_tools);
         rackAlpha = getSharedPreferences("verimots-prefs", MODE_PRIVATE).getBoolean("rack-alpha", false);
-        alphaBtnOn = getSharedPreferences("verimots-prefs", MODE_PRIVATE).getBoolean("alpha-btn", false);
         View.OnClickListener clearPlay = v -> {
             gameQ.setText("");
             gameQ.requestFocus();
@@ -3027,13 +3022,7 @@ public class MainActivity extends Activity {
         });
         if (gameAlpha != null) {
             paintAlphaBtn();
-            gameAlpha.setOnClickListener(v -> {
-                rackAlpha = !rackAlpha;
-                getSharedPreferences("verimots-prefs", MODE_PRIVATE)
-                        .edit().putBoolean("rack-alpha", rackAlpha).apply();
-                paintAlphaBtn();
-                paintRack();
-            });
+            gameAlpha.setOnClickListener(v -> setRackAlpha(!rackAlpha));
         }
         findViewById(R.id.game_go).setOnClickListener(v -> submitPlay());
         View rulesInfo = gameActionContent.findViewById(R.id.game_rules_info);
@@ -3209,7 +3198,7 @@ public class MainActivity extends Activity {
         if (deal == null) return;
         String typed = Lexicon.normalize(gameQ.getText().toString());
         syncPicks(typed);
-        if (gameRackTools != null) gameRackTools.setVisibility(closed || !alphaBtnOn ? View.GONE : View.VISIBLE);
+        if (gameRackTools != null) gameRackTools.setVisibility(closed ? View.GONE : View.VISIBLE);
         // Menu actions share the same round state in every game.
         if (gameSkip != null) gameSkip.setVisibility(closed || isTrainingMode || !isKidsMode ? View.GONE : View.VISIBLE);
         paintFindTools();
@@ -3354,15 +3343,40 @@ public class MainActivity extends Activity {
         gameQ.setSelection(shown.length());
     }
 
-    /** The A–Z pill above the rack: shown when the option is on (Réglages)
-     *  and a rack is open; lit gold while the tiles are sorted. */
+    private void setRackAlpha(boolean next) {
+        rackAlpha = next;
+        getSharedPreferences("verimots-prefs", MODE_PRIVATE)
+                .edit().putBoolean("rack-alpha", rackAlpha).apply();
+        if (alphaToggle != null) {
+            syncingAlphaToggle = true;
+            alphaToggle.setChecked(rackAlpha);
+            syncingAlphaToggle = false;
+        }
+        paintAlphaBtn();
+        if (deal != null) paintRack();
+        if (reviews != null) reviews.syncAlpha();
+    }
+
+    private void syncAlphaFromPrefs() {
+        rackAlpha = getSharedPreferences("verimots-prefs", MODE_PRIVATE).getBoolean("rack-alpha", false);
+        if (alphaToggle != null) {
+            syncingAlphaToggle = true;
+            alphaToggle.setChecked(rackAlpha);
+            syncingAlphaToggle = false;
+        }
+        paintAlphaBtn();
+        if (deal != null) paintRack();
+    }
+
+    /** The A–Z pill above the rack: always available while a rack is open;
+     *  lit gold while the tiles are sorted alphabetically. */
     private void paintAlphaBtn() {
         if (gameAlpha == null) return;
-        gameAlpha.setVisibility(alphaBtnOn ? View.VISIBLE : View.GONE);
+        gameAlpha.setVisibility(View.VISIBLE);
         gameAlpha.setBackgroundResource(rackAlpha ? R.drawable.bg_pill : R.drawable.bg_count);
         gameAlpha.setTextColor(getColor(rackAlpha ? R.color.gold : R.color.dim));
         if (gameRackTools != null) {
-            gameRackTools.setVisibility(alphaBtnOn && deal != null && !closed ? View.VISIBLE : View.GONE);
+            gameRackTools.setVisibility(deal != null && !closed ? View.VISIBLE : View.GONE);
         }
     }
 

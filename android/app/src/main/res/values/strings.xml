@@ -84,11 +84,12 @@
     <string name="training_eight">8 lettres</string>
     <string name="training_plus_one">7 + 1</string>
     <string name="training_joker">Joker</string>
+    <string name="joker_type_letter">Tapez la lettre que remplace le joker.</string>
     <string name="training_hard">Difficiles</string>
     <string name="training_progress">%1$d sur %2$d%3$s</string>
     <string name="training_reveal">Voir les réponses</string>
     <string name="training_complete">Tous trouvés !</string>
-    <string name="training_blurb">Trouve tous les mots du tirage.</string>
+    <string name="training_blurb">Trouve tous les mots du tirage</string>
     <string name="training_rules_title">Combinaisons — les règles</string>
     <string name="training_rules_body">Trouve tous les mots du tirage. Tape un mot puis valide ; les tuiles utilisées se grisent.\n\n• Tous — tous les mots de 2 à 7 lettres comptent.\n• 7 lettres — seuls les mots qui utilisent les 7 lettres comptent.\n• 8 lettres — pareil, avec un tirage de 8.\n• 7 + 1 — un mot de 7 lettres mélangé plus une lettre bonus (encadrée d’or) : cherche les mots de 8 lettres.\n• Joker — le ? remplace n’importe quelle lettre (0 point).\n• Difficiles — le tirage contient J, K, Q, W, X, Y ou Z.\n• Petits mots — un tirage court de 3 à 5 lettres : seuls les mots de 2 et 3 lettres comptent.\n\nDans le menu Options en bas à droite, « Dévoiler un mot » affiche une réponse en rouge.\n\n« Voir les réponses » termine la manche et révèle la liste.\n\nLes mots trouvés sans dévoiler la réponse comptent dans le classement Combinaisons. Les statistiques des manches restent sur cet appareil.</string>
     <string name="training_revealed">Réponses affichées</string>
@@ -210,8 +211,8 @@
     <string name="fav_add">Ajouter aux favoris</string>
     <string name="fav_remove">Retirer des favoris</string>
     <string name="fav_open">Favoris</string>
-    <string name="opt_alpha_btn">Bouton A–Z sur le tirage</string>
-    <string name="opt_alpha_help">Affiche un bouton pour trier les lettres du tirage.</string>
+    <string name="opt_alpha_btn">Trier les tirages A–Z</string>
+    <string name="opt_alpha_help">Range les lettres par ordre alphabétique dans les jeux et les révisions.</string>
     <string name="opt_words_title">Mes mots</string>
     <string name="opt_words_help">Les mots vérifiés et joués, et ceux marqués d’une étoile.</string>
     <string name="training_min_cd">Longueur minimale des mots : %1$d lettres</string>

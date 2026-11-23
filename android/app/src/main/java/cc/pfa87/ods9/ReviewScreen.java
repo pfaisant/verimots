@@ -40,6 +40,8 @@ final class ReviewScreen {
         void leave();
 
         void hideKeyboard();
+
+        void onAlphaChanged();
     }
 
     private final Activity act;
@@ -82,6 +84,8 @@ final class ReviewScreen {
     private final TextView next;
     private final TextView menuSub;
     private final TextView menuBadge;
+    private final TextView alphaBtn;
+    private final TextView homeAlphaBtn;
 
     private List<String> session;
     private int index;
@@ -143,6 +147,18 @@ final class ReviewScreen {
         next = act.findViewById(R.id.review_next);
         menuSub = act.findViewById(R.id.menu_review_sub);
         menuBadge = act.findViewById(R.id.menu_review_badge);
+        alphaBtn = act.findViewById(R.id.review_alpha);
+        homeAlphaBtn = act.findViewById(R.id.review_home_alpha);
+        View.OnClickListener toggleAlpha = v -> {
+            boolean nextAlpha = !isRackAlpha();
+            act.getSharedPreferences("verimots-prefs", Activity.MODE_PRIVATE)
+                    .edit().putBoolean("rack-alpha", nextAlpha).apply();
+            syncAlpha();
+            host.onAlphaChanged();
+        };
+        if (alphaBtn != null) alphaBtn.setOnClickListener(toggleAlpha);
+        if (homeAlphaBtn != null) homeAlphaBtn.setOnClickListener(toggleAlpha);
+        paintAlphaPills();
 
         start.setOnClickListener(v -> {
             ArrayList<String> ids = new ArrayList<>();
@@ -188,6 +204,31 @@ final class ReviewScreen {
 
     boolean visible() {
         return view != null && view.getVisibility() == View.VISIBLE;
+    }
+
+    private boolean isRackAlpha() {
+        return act.getSharedPreferences("verimots-prefs", Activity.MODE_PRIVATE).getBoolean("rack-alpha", false);
+    }
+
+    private void paintAlphaPills() {
+        boolean alpha = isRackAlpha();
+        int bg = alpha ? R.drawable.bg_pill : R.drawable.bg_count;
+        int color = act.getColor(alpha ? R.color.gold : R.color.dim);
+        if (homeAlphaBtn != null) {
+            homeAlphaBtn.setBackgroundResource(bg);
+            homeAlphaBtn.setTextColor(color);
+        }
+        if (alphaBtn != null) {
+            alphaBtn.setVisibility(cur != null && !done ? View.VISIBLE : View.GONE);
+            alphaBtn.setBackgroundResource(bg);
+            alphaBtn.setTextColor(color);
+        }
+    }
+
+    void syncAlpha() {
+        paintAlphaPills();
+        if (cur != null) paintRack();
+        if (visible() && home.getVisibility() == View.VISIBLE) paintHome();
     }
 
     /** Back from the replay returns to the list; from the list, the caller leaves. */
@@ -353,6 +394,7 @@ final class ReviewScreen {
         others.setVisibility(otherCount > 0 ? View.VISIBLE : View.GONE);
         others.setText(otherCount == 1 ? act.getString(R.string.rev_other_dicts_one) : act.getString(R.string.rev_other_dicts, otherCount));
         paintSyncLine();
+        paintAlphaPills();
     }
 
     private int dp(float v) {
@@ -402,7 +444,8 @@ final class ReviewScreen {
         top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout mini = new LinearLayout(act);
         String enc = Lexicon.normalizeRack(item.rack);
-        for (int k = 0; k < enc.length(); k++) mini.addView(miniTile(enc.charAt(k), k > 0));
+        int[] order = Tiles.displayOrder(enc, isRackAlpha(), new java.util.Locale(Lang.get(act)));
+        for (int k = 0; k < order.length; k++) mini.addView(miniTile(enc.charAt(order[k]), k > 0));
         top.addView(mini, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.ImageButton del = new android.widget.ImageButton(act);
         del.setImageResource(R.drawable.ic_clear);
@@ -601,7 +644,8 @@ final class ReviewScreen {
             String shownText = Lexicon.display(typed);
             input.setText(shownText);
             input.setSelection(shownText.length());
-        }, cur.combi() ? cur.bonus : -1, false);
+        }, cur.combi() ? cur.bonus : -1, isRackAlpha());
+        paintAlphaPills();
     }
 
     private void paintSlots() {

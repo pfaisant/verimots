@@ -1,9 +1,9 @@
-import { activityId, recordActivity } from './activity.js?v=164'
-import { getCurrentUser } from './competitive.js?v=164'
-import { t, getLang, getDict, getEsEdition, dictLabel, LANGS } from './i18n.js?v=164'
-import { flagSvg } from './flags.js?v=164'
-import { favButtonHtml, paintFavStar } from './favorites.js?v=164'
-import { tileSpec, encodeTiles, decodeRack, tileTokens, tileCount, usesHardTiles, blankTargets, isBlankTile, tileGlyph } from './tiles.js?v=164'
+import { activityId, recordActivity } from './activity.js?v=165'
+import { getCurrentUser } from './competitive.js?v=165'
+import { t, getLang, getDict, getEsEdition, dictLabel, LANGS } from './i18n.js?v=165'
+import { flagSvg } from './flags.js?v=165'
+import { favButtonHtml, paintFavStar } from './favorites.js?v=165'
+import { tileSpec, encodeTiles, decodeRack, tileTokens, tileCount, usesHardTiles, blankTargets, isBlankTile, tileGlyph } from './tiles.js?v=165'
 
 const CAT_KEYS = new Set(['bingo', 'long', 'hard'])
 
@@ -536,6 +536,28 @@ export function blankIndexes(tiles) {
   return [...encW(tiles)].flatMap((code, i) => (isBlankTile(code) ? [i] : []))
 }
 
+/** Persisted alphabetical rack preference (shared by games, Révisions, and Options). */
+export function readRackAlpha() {
+  try {
+    return localStorage.getItem('verimots-rack-alpha') === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setRackAlpha(on) {
+  const alpha = Boolean(on)
+  try {
+    localStorage.setItem('verimots-rack-alpha', alpha ? '1' : '0')
+  } catch {
+    /* private mode */
+  }
+  if (typeof document !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    document.dispatchEvent(new CustomEvent('verimots-rack-alpha', { detail: { alpha } }))
+  }
+  return alpha
+}
+
 /** Display order for the rack. Official `tiles` string stays in deal order. */
 export function rackDisplayOrder(tiles, alpha) {
   const rack = tileTokens(String(tiles || ''), getLang(), getEsEdition())
@@ -798,11 +820,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
   const trainingPresetSelect = document.getElementById('training-preset-select')
   const trainingMinBtn = document.getElementById('training-min')
-  try {
-    rackAlpha = localStorage.getItem('verimots-rack-alpha') === '1'
-  } catch {
-    /* private mode */
-  }
+  rackAlpha = readRackAlpha()
 
   function kidsOn() {
     return typeof isKids === 'function' ? isKids() : !!isKids
@@ -1327,20 +1345,14 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     return list
   }
 
-  function alphaBtnEnabled() {
-    try {
-      return localStorage.getItem('verimots-alpha-btn') === '1'
-    } catch {
-      return false
-    }
-  }
-
   function paintRackTools() {
     if (alphaBtn) {
-      alphaBtn.hidden = !alphaBtnEnabled()
+      alphaBtn.hidden = closed || dealPending || !rack
       alphaBtn.setAttribute('aria-pressed', rackAlpha ? 'true' : 'false')
       alphaBtn.setAttribute('aria-label', t('rack_alpha_aria'))
-      alphaBtn.textContent = t('rack_alpha')
+      const lbl = alphaBtn.querySelector('[data-i18n="rack_alpha"]')
+      if (lbl) lbl.textContent = t('rack_alpha')
+      else alphaBtn.textContent = t('rack_alpha')
     }
     if (skipBtn) {
       skipBtn.textContent = t('play_skip')
@@ -1991,7 +2003,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     if (pending) return pending
     const promise = (async () => {
       const { submitCompete, fetchLeaderboard, getTrailData, competeAccepted } =
-        await import('./competitive.js?v=164')
+        await import('./competitive.js?v=165')
       if (!context.official) return false
       // Finish this one submission even when the player has already moved
       // on. Next never waits for it or retries an uncertain network write.
@@ -2279,13 +2291,15 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   })
   input.addEventListener('input', preview)
   alphaBtn?.addEventListener('click', () => {
-    rackAlpha = !rackAlpha
-    try {
-      localStorage.setItem('verimots-rack-alpha', rackAlpha ? '1' : '0')
-    } catch {
-      /* private mode */
-    }
+    rackAlpha = setRackAlpha(!rackAlpha)
     paintRack()
+  })
+  document.addEventListener('verimots-rack-alpha', (e) => {
+    const next = typeof e?.detail?.alpha === 'boolean' ? e.detail.alpha : readRackAlpha()
+    if (next === rackAlpha) return
+    rackAlpha = next
+    if (rack) paintRack()
+    else paintRackTools()
   })
   skipBtn?.addEventListener('click', () => skipRound())
   rackEl.addEventListener('click', (e) => {
@@ -2506,7 +2520,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     if (retry) retry.hidden = true
     if (account) container.setAttribute('aria-busy', 'true')
     try {
-      const { initGoogleSignIn, handleGoogleCallback } = await import('./competitive.js?v=164')
+      const { initGoogleSignIn, handleGoogleCallback } = await import('./competitive.js?v=165')
       await initGoogleSignIn()
       if (!window.google?.accounts?.id) throw new Error('Sign-in unavailable')
       window.google.accounts.id.initialize({
@@ -2544,7 +2558,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function initRanked(kids, requestId = modeSeq) {
-    const { ensurePlayer, fetchDailyTrail, fetchLeaderboard } = await import('./competitive.js?v=164')
+    const { ensurePlayer, fetchDailyTrail, fetchLeaderboard } = await import('./competitive.js?v=165')
     const lang = getLang()
     const current = () => requestId === modeSeq && activeMode === (kids ? 'kids' : 'competitive') && lang === getLang()
     setAuthGate(false)
@@ -2678,7 +2692,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function loadScopedBoard(kids, scope) {
-    const { fetchLeaderboard } = await import('./competitive.js?v=164')
+    const { fetchLeaderboard } = await import('./competitive.js?v=165')
     const requestedLang = boardRequestLang()
     const data = await fetchLeaderboard(null, requestedLang, { kids, scope })
     if (boardRequestLang() !== requestedLang || data.lang !== requestedLang) return null
@@ -2687,7 +2701,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function refreshBoardPage() {
-    const { fetchLeaderboard } = await import('./competitive.js?v=164')
+    const { fetchLeaderboard } = await import('./competitive.js?v=165')
     const requestedLang = boardRequestLang()
     const [week, kidsWeek] = await Promise.all([
       fetchLeaderboard(null, requestedLang),
