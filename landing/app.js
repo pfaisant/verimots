@@ -336,7 +336,7 @@ function apply(lang) {
   const tryLang = document.getElementById('try-lang')
   if (tryLang) tryLang.value = lang
   const shot = document.getElementById('app-shot')
-  if (shot) shot.src = `app-shot-${['en', 'es', 'ca'].includes(lang) ? lang : 'fr'}.jpg?v=1`
+  if (shot) shot.src = `app-shot-${['en', 'es', 'ca'].includes(lang) ? lang : 'fr'}.jpg?v=2`
   try {
     localStorage.setItem('verimots-lang', lang)
   } catch {
