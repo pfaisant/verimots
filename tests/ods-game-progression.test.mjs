@@ -23,7 +23,7 @@ function setup({ user = { sub: 'alice' }, mode = 'competitive', submit, trail = 
   const body = element('body')
   const competitive = {
     getCurrentUser: () => user,
-    checkSession: async () => user, ensureGuestSession: async () => user,
+    checkSession: async () => user, ensurePlayer: async () => user,
     fetchDailyTrail: async () => trail,
     fetchLeaderboard: async () => ({ ok: true, lang: 'fr', top: [] }),
     getTrailData: () => null,
@@ -95,6 +95,9 @@ test('a failed score keeps its local result and next proceeds without resubmitti
 test('passing a round records zero once and can immediately move on', async () => {
   const ui = setup({ submit: async () => ({ ok: false, error: 'login_required' }) })
   await ui.api.switchMode('competitive')
+  ui.nodes.get('find-giveup').fire('click')
+  await flush()
+  assert.equal(ui.scores.length, 0, 'one tap never costs a ranked round')
   ui.nodes.get('find-giveup').fire('click')
   await flush()
   assert.equal(ui.scores.length, 1)

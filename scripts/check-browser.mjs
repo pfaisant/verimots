@@ -65,9 +65,8 @@ try {
     new Promise((_, reject) => setTimeout(() => reject(new Error('Service worker did not install')), 20000)),
   ]))
   await page.waitForFunction(async () => {
-    const names = await caches.keys()
-    const cache = await caches.open(names.find(name => /^verimots-v/.test(name)))
-    return !!await cache.match('./data/disc-ca.txt.gz')
+    // The word lists live in their own cache, kept from one release to the next.
+    return !!await caches.match('./data/disc-ca.txt.gz')
   })
   await page.setOfflineMode(true)
   await page.goto(new URL('/?vue=check&lang=ca&mot=COL%C2%B7LEGI', base).href, { waitUntil: 'networkidle0' })

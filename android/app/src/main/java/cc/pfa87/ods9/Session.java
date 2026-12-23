@@ -15,13 +15,19 @@ final class Session {
         e.putString("picture", user != null ? user.optString("picture") : "");
         e.putString("sub", user != null ? user.optString("sub") : "");
         e.putBoolean("guest", user != null && user.optBoolean("guest", false));
+        e.putBoolean("needsName", user != null && user.optBoolean("needsName", false));
+        // What a numbered guest has already played: the name dialog says it will appear.
+        JSONObject stats = user == null ? null : user.optJSONObject("stats");
+        if (stats != null) {
+            e.putInt("activities", stats.optInt("checks") + stats.optInt("findWords")
+                    + stats.optInt("trainingWords") + stats.optInt("plays"));
+        }
         e.apply();
         RemoteApi.setSessionToken(token);
         RemoteApi.setSessionOwner(user != null ? user.optString("sub", "") : "");
     }
 
-    /** Any server session at all — a Google account or an anonymous
-     *  "user100001" guest. Enough to be ranked. */
+    /** Any server session at all — a Google account or a guest. */
     static boolean hasSession(Context ctx) {
         String t = token(ctx);
         return t != null && !t.isEmpty();
@@ -29,6 +35,17 @@ final class Session {
 
     static boolean isGuest(Context ctx) {
         return hasSession(ctx) && prefs(ctx).getBoolean("guest", false);
+    }
+
+    /** A guest still called "user100001" by a version before player names:
+     *  it plays and is counted, but appears on no board until it has a name.
+     *  The saved name answers for sessions stored before the server said so. */
+    static boolean needsName(Context ctx) {
+        return isGuest(ctx) && (prefs(ctx).getBoolean("needsName", false) || PlayerName.numbered(name(ctx)));
+    }
+
+    static int activities(Context ctx) {
+        return prefs(ctx).getInt("activities", 0);
     }
 
     static void clear(Context ctx) {

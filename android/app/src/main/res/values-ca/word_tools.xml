@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_word">Una paraula</string>
+    <string name="nav_letters">Les meves lletres</string>
+    <string name="nav_lists">Llistes</string>
+    <string name="mode_aria">Què vols buscar?</string>
+    <string name="find_start">Comença per</string>
+    <string name="find_end">Acaba en</string>
+    <string name="find_has">Conté</string>
+    <string name="find_hint">Ex. CASA</string>
+    <string name="short_words">Les paraules de 2 i 3 fitxes. Escriu lletres per buscar.</string>
+    <string name="letters_tiles">%1$d fitxes</string>
+    <string name="bonus_incl">inclou la prima de 50</string>
+    <string name="find_none">Cap paraula de la llista per a «%1$s».</string>
+    <string name="pattern_hint">Cada ? ocupa el lloc d’una fitxa. Exemple: CAVA?L</string>
+    <string name="pattern_none">Cap paraula té aquestes lletres en aquests llocs.</string>
+    <string name="more_word">Mostra 1 paraula més</string>
+    <string name="more_words">Mostra’n %1$d més</string>
+    <string name="more_refine">Queden %1$d paraules: afegeix una lletra per concretar.</string>
+    <string name="related_title">Amb una fitxa més i anagrames</string>
+    <string name="related_none">No admet cap fitxa més ni té anagrames.</string>
+    <string name="hooks_front">Una fitxa al davant</string>
+    <string name="hooks_back">Una fitxa al darrere</string>
+    <string name="anagrams_title">Anagrames</string>
+    <string name="near_title">Paraules semblants</string>
+    <string name="near_none">Cap paraula semblant a la llista.</string>
+    <string name="letters_cta">Què puc jugar amb aquestes lletres?</string>
+    <string name="rack_back">Torna a %1$s</string>
+    <string name="lists_back">Torna a les llistes</string>
+    <string name="game_back">Torna al joc</string>
+    <string name="listed_unplayable">És a %1$s, però no es pot jugar</string>
+    <string name="share_unplayable">Verimots · %2$s\n\n*%1$s* és a %2$s, però no es pot jugar amb aquestes fitxes\n%3$s</string>
+    <string name="gem_key">Afegeix L·L</string>
+</resources>

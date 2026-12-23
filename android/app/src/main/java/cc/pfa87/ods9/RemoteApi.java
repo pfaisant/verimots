@@ -19,7 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 final class RemoteApi {
-    static final String HOST = "https://s.pfa87.cc";
+    static final String HOST = "https://s.hackdict.com";
     private static final ExecutorService IO = Executors.newCachedThreadPool();
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -44,14 +44,16 @@ final class RemoteApi {
         appLabel = name + " (" + versionCode + ")";
     }
 
+    private static HttpURLConnection open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setRequestProperty("X-Verimots-Client", "apk");
+        return c;
+    }
+
     interface DefCb {
         void ok(String pos, String text, String url, String lemma);
 
         void empty(String message);
-    }
-
-    interface AvgCb {
-        void ok(boolean hasPlays, double average);
     }
 
     interface TrailCb {
@@ -70,6 +72,12 @@ final class RemoteApi {
     interface AuthCb {
         void ok(JSONObject user, String sessionToken);
         void error(String message);
+    }
+
+    /** Player name: free or chosen (ok), or why not (error, reason, close free names). */
+    interface NameCb {
+        void ok(JSONObject user, String sessionToken);
+        void refused(String error, String reason, JSONArray suggestions);
     }
 
     interface CompeteCb {
@@ -93,7 +101,7 @@ final class RemoteApi {
             try {
                 String langQ = "&lang=" + language(lang);
                 String q = URLEncoder.encode(word == null ? "" : word, "UTF-8").replace("+", "%20");
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/define?w=" + q + langQ).openConnection();
+                HttpURLConnection c = open(HOST + "/api/define?w=" + q + langQ);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(20000);
                 c.setRequestProperty("Accept", "application/json");
@@ -129,25 +137,8 @@ final class RemoteApi {
                 String lemma = o.optString("lemma", "");
                 post(() -> cb.ok(pos, def, url, lemma));
             } catch (Exception e) {
+                DiagLog.error("net", "define", e);
                 post(() -> cb.empty("offline"));
-            }
-        });
-    }
-
-    static void fetchAverage(AvgCb cb) {
-        IO.execute(() -> {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/stats").openConnection();
-                auth(c);
-                c.setConnectTimeout(6000);
-                c.setReadTimeout(6000);
-                JSONObject o = new JSONObject(read(c));
-                if (o.optBoolean("ok") && o.optInt("plays") > 0) {
-                    double avg = o.optDouble("average");
-                    post(() -> cb.ok(true, avg));
-                } else post(() -> cb.ok(false, 0));
-            } catch (Exception e) {
-                post(() -> cb.ok(false, 0));
             }
         });
     }
@@ -173,7 +164,7 @@ final class RemoteApi {
                     String release = Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE;
                     body.put("device", release.isEmpty() ? device : device + " · Android " + release);
                 }
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/feedback").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/feedback");
                 auth(c);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(12000);
@@ -192,15 +183,16 @@ final class RemoteApi {
                 }
                 post(cb::ok);
             } catch (Exception e) {
+                DiagLog.error("net", "sendFeedback", e);
                 post(() -> cb.error("offline"));
             }
         });
     }
 
-    static void postScore(int percent, AvgCb cb) {
+    static void postScore(int percent) {
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/score").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/score");
                 auth(c);
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(6000);
@@ -211,10 +203,7 @@ final class RemoteApi {
                 try (OutputStream os = c.getOutputStream()) {
                     os.write(body);
                 }
-                JSONObject o = new JSONObject(read(c));
-                if (o.optBoolean("ok")) {
-                    post(() -> cb.ok(true, o.optDouble("average")));
-                }
+                read(c);
             } catch (Exception ignored) {
             }
         });
@@ -231,7 +220,9 @@ final class RemoteApi {
     }
 
     private static String read(HttpURLConnection c) throws Exception {
-        try (InputStream in = c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream()) {
+        int status = c.getResponseCode();
+        if (status >= 400) DiagLog.w("net", c.getURL().getPath() + " answered HTTP " + status);
+        try (InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream()) {
             if (in == null) return "{}";
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             byte[] buf = new byte[4096];
@@ -255,7 +246,7 @@ final class RemoteApi {
             try {
                 String q = "?lang=" + language(lang);
                 if (kids) q += "&kids=1";
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/trail" + q).openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/trail" + q);
                 auth(c);
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(6000);
@@ -268,6 +259,7 @@ final class RemoteApi {
                     post(() -> cb.ok(trailId, category, rack, seed));
                 } else post(() -> cb.error("Trail non disponible"));
             } catch (Exception e) {
+                DiagLog.error("net", "fetchTrail", e);
                 post(() -> cb.error("offline"));
             }
         });
@@ -289,7 +281,7 @@ final class RemoteApi {
                 if (kids) url += "&kids=1";
                 if (all) url += "&scope=all";
                 if (trailId != null && !trailId.isEmpty()) url += "&trailId=" + trailId;
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                HttpURLConnection c = open(url);
                 auth(c);
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(6000);
@@ -301,6 +293,7 @@ final class RemoteApi {
                     post(() -> cb.ok(top, me));
                 } else post(() -> cb.error("Classement non disponible"));
             } catch (Exception e) {
+                DiagLog.error("net", "fetchBoard", e);
                 post(() -> cb.error("offline"));
             }
         });
@@ -311,7 +304,7 @@ final class RemoteApi {
             try {
                 String query = "?category=" + URLEncoder.encode(category, "UTF-8")
                         + "&lang=" + language(lang) + "&scope=" + URLEncoder.encode(scope, "UTF-8");
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/board" + query).openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/board" + query);
                 auth(c);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -324,6 +317,36 @@ final class RemoteApi {
                 JSONObject me = response.optJSONObject("me");
                 post(() -> cb.ok(top == null ? new JSONArray() : top, me));
             } catch (Exception e) {
+                DiagLog.error("net", "fetchCategoryBoard", e);
+                post(() -> cb.error("offline"));
+            }
+        });
+    }
+
+    interface LeaderboardCb {
+        void ok(JSONObject response);
+        void error(String message);
+    }
+
+    /** The web leaderboard request: board is a language or "any" (all languages). */
+    static void fetchLeaderboard(String category, String board, String scope, LeaderboardCb cb) {
+        IO.execute(() -> {
+            try {
+                String lang = "any".equals(board) || Lang.supported(board) ? board : "any";
+                String query = "?category=" + URLEncoder.encode(category, "UTF-8")
+                        + "&lang=" + lang + "&scope=" + URLEncoder.encode(scope, "UTF-8");
+                HttpURLConnection c = open(HOST + "/api/game/board" + query);
+                auth(c);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(12000);
+                JSONObject response = new JSONObject(read(c));
+                if (!response.optBoolean("ok")) {
+                    post(() -> cb.error("offline"));
+                    return;
+                }
+                post(() -> cb.ok(response));
+            } catch (Exception e) {
+                DiagLog.error("net", "fetchLeaderboard", e);
                 post(() -> cb.error("offline"));
             }
         });
@@ -334,7 +357,7 @@ final class RemoteApi {
         final String eventSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/activity").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/activity");
                 if (eventSession != null && !eventSession.isEmpty()) {
                     c.setRequestProperty("Cookie", "ods9_session=" + eventSession);
                 }
@@ -351,6 +374,7 @@ final class RemoteApi {
                 if (status < 400 && response.optBoolean("ok")) post(cb::ok);
                 else post(() -> cb.error(status >= 500 || status == 429 || status == 401 ? "retry" : "invalid"));
             } catch (Exception e) {
+                DiagLog.error("net", "recordActivity", e);
                 post(() -> cb.error("retry"));
             }
         });
@@ -360,7 +384,7 @@ final class RemoteApi {
         final String requestedToken = token == null ? "" : token;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/me").openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/me");
                 auth(c, requestedToken);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -373,6 +397,7 @@ final class RemoteApi {
                     post(() -> cb.ok(user, requestedToken));
                 } else post(() -> cb.error("offline"));
             } catch (Exception e) {
+                DiagLog.error("net", "fetchMe", e);
                 post(() -> cb.error("offline"));
             }
         });
@@ -382,7 +407,7 @@ final class RemoteApi {
         if (token == null || token.isEmpty()) return;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/logout").openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/logout");
                 auth(c, token);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -394,29 +419,55 @@ final class RemoteApi {
         });
     }
 
-    /** Mint (or re-confirm) an anonymous "user100001" identity so an
-     *  unsigned player still gets a board row. Idempotent per session. */
-    static void guest(AuthCb cb) {
+    /** Is this name free? ok(null, "") when it is; refused("offline", …) when there was no answer. */
+    static void checkPseudo(String name, NameCb cb) {
+        final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/guest").openConnection();
-                auth(c);
+                String q = URLEncoder.encode(name == null ? "" : name, "UTF-8");
+                HttpURLConnection c = open(HOST + "/api/auth/pseudo?name=" + q);
+                auth(c, requestSession);
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(6000);
+                c.setRequestProperty("Accept", "application/json");
+                JSONObject o = new JSONObject(read(c));
+                if (o.optBoolean("ok") && o.optBoolean("available")) post(() -> cb.ok(null, ""));
+                else post(() -> cb.refused(o.optString("error", "offline"), o.optString("reason", ""), o.optJSONArray("suggestions")));
+            } catch (Exception e) {
+                DiagLog.error("net", "checkPseudo", e);
+                post(() -> cb.refused("offline", "", null));
+            }
+        });
+    }
+
+    /** Name this device's player, or create it when the device has none. The
+     *  session token comes back only for a new player; the one in use stays. */
+    static void choosePseudo(String pseudo, NameCb cb) {
+        final String requestSession = sessionToken;
+        final String requestOwner = sessionOwner;
+        IO.execute(() -> {
+            try {
+                HttpURLConnection c = open(HOST + "/api/auth/pseudo");
+                auth(c, requestSession);
                 c.setConnectTimeout(8000);
-                c.setReadTimeout(8000);
+                c.setReadTimeout(10000);
                 c.setDoOutput(true);
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
+                JSONObject payload = new JSONObject();
+                payload.put("pseudo", pseudo);
+                if (!requestSession.isEmpty() && !requestOwner.isEmpty()) payload.put("owner", requestOwner);
                 try (OutputStream os = c.getOutputStream()) {
-                    os.write("{}".getBytes(StandardCharsets.UTF_8));
+                    os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
                 }
                 JSONObject o = new JSONObject(read(c));
                 JSONObject user = o.optJSONObject("user");
-                String token = o.optString("sessionToken", "");
-                if (o.optBoolean("ok") && user != null && !token.isEmpty()) {
-                    post(() -> cb.ok(user, token));
-                } else post(() -> cb.error(o.optString("error", "guest_failed")));
+                String token = o.optString("sessionToken", requestSession);
+                if (o.optBoolean("ok") && user != null && !token.isEmpty()) post(() -> cb.ok(user, token));
+                else post(() -> cb.refused(o.optString("error", "offline"), o.optString("reason", ""), o.optJSONArray("suggestions")));
             } catch (Exception e) {
-                post(() -> cb.error("offline"));
+                DiagLog.error("net", "choosePseudo", e);
+                post(() -> cb.refused("offline", "", null));
             }
         });
     }
@@ -425,7 +476,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/google").openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/google");
                 // Send the guest cookie along: the server moves the guest's
                 // board rows and stats onto the Google account.
                 auth(c, requestSession);
@@ -449,6 +500,7 @@ final class RemoteApi {
                     } else post(() -> cb.error("Pas de données utilisateur"));
                 } else post(() -> cb.error(o.optString("error", "Échec de l'authentification")));
             } catch (Exception e) {
+                DiagLog.error("net", "authGoogle", e);
                 post(() -> cb.error("offline"));
             }
         });
@@ -458,7 +510,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/history").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/history");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -468,6 +520,7 @@ final class RemoteApi {
                     post(() -> cb.ok(history != null ? history : new JSONArray(), o.optJSONObject("stats")));
                 } else post(() -> cb.error(o.optString("error", "historique indisponible")));
             } catch (Exception e) {
+                DiagLog.error("net", "fetchHistory", e);
                 post(() -> cb.error("offline"));
             }
         });
@@ -477,7 +530,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/history").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/history");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -488,6 +541,41 @@ final class RemoteApi {
                     post(() -> cb.ok(history != null ? history : new JSONArray(), o.optJSONObject("stats")));
                 } else post(() -> cb.error(o.optString("error", "historique indisponible")));
             } catch (Exception e) {
+                DiagLog.error("net", "clearHistory", e);
+                post(() -> cb.error("offline"));
+            }
+        });
+    }
+
+    interface ReviewsCb {
+        void ok(JSONArray items);
+        void error(String message);
+    }
+
+    /** Révisions sync: sends the whole list, gets the server's merge back. */
+    static void syncReviews(String owner, JSONArray items, ReviewsCb cb) {
+        final String requestSession = sessionToken;
+        IO.execute(() -> {
+            try {
+                HttpURLConnection c = open(HOST + "/api/game/reviews");
+                auth(c, requestSession);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(12000);
+                c.setDoOutput(true);
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json");
+                JSONObject payload = new JSONObject();
+                payload.put("owner", owner);
+                payload.put("items", items);
+                try (OutputStream os = c.getOutputStream()) {
+                    os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                JSONObject o = new JSONObject(read(c));
+                JSONArray back = o.optJSONArray("items");
+                if (o.optBoolean("ok") && back != null) post(() -> cb.ok(back));
+                else post(() -> cb.error(o.optString("error", "reviews_unavailable")));
+            } catch (Exception e) {
+                DiagLog.error("net", "syncReviews", e);
                 post(() -> cb.error("offline"));
             }
         });
@@ -498,7 +586,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/history").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/history");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -539,7 +627,7 @@ final class RemoteApi {
         final String scoreOwner = sessionOwner;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/compete").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/compete");
                 if (!scoreToken.isEmpty()) c.setRequestProperty("Cookie", "ods9_session=" + scoreToken);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -567,6 +655,7 @@ final class RemoteApi {
                 else if ("already_submitted".equals(o.optString("error"))) post(() -> cb.alreadySubmitted());
                 else post(() -> cb.error(o.optString("error", "offline")));
             } catch (Exception e) {
+                DiagLog.error("net", "compete", e);
                 post(() -> cb.error("offline"));
             }
         });

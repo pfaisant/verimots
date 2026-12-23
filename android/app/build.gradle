@@ -3,6 +3,13 @@ plugins {
 }
 
 def keystoreFile = file("${System.getProperty('user.home')}/.config/aiconglomerate/ods9.keystore")
+// An independently signed preview can coexist with Play and direct installs.
+// It never falls back to the release key, and publication still checks the
+// original Verimots certificate in scripts/build-apk.sh.
+def previewFile = file(System.getenv("PFA87_ANDROID_SIGNING_PROPERTIES") ?:
+        "${System.getProperty('user.home')}/.config/pfa87-android/m6-release.properties")
+def previewKey = new Properties()
+if (previewFile.exists()) previewFile.withInputStream { previewKey.load(it) }
 def buildTime = new Date().format("yyyy-MM-dd HH:mm", TimeZone.getTimeZone("Europe/Paris"))
 
 android {
@@ -13,8 +20,11 @@ android {
         applicationId "cc.pfa87.verimots"
         minSdk 26
         targetSdk 36
-        versionCode 85
-        versionName "5.0.0"
+        versionCode 95
+        versionName "5.4.0"
+        manifestPlaceholders = [launcherLabel: "@string/app_name", webScheme: "https",
+                                authScheme: "verimots", verifyLinks: "true"]
+        buildConfigField "boolean", "GOOGLE_SIGN_IN", "true"
         buildConfigField "String", "BUILD_TIME", "\"${buildTime}\""
     }
 
@@ -33,6 +43,14 @@ android {
     }
 
     signingConfigs {
+        preview {
+            if (previewFile.exists()) {
+                storeFile file(previewKey.storeFile)
+                storePassword previewKey.storePassword
+                keyAlias previewKey.keyAlias
+                keyPassword previewKey.keyPassword
+            }
+        }
         release {
             if (keystoreFile.exists()) {
                 storeFile keystoreFile
@@ -52,6 +70,18 @@ android {
             if (keystoreFile.exists()) {
                 signingConfig signingConfigs.release
             }
+        }
+        preview {
+            initWith release
+            applicationIdSuffix ".preview"
+            versionNameSuffix "-preview"
+            signingConfig previewFile.exists() ? signingConfigs.preview : null
+            matchingFallbacks = ["release"]
+            // The registered Android OAuth identity and app links belong to
+            // the original package. This build uses player names for ranking.
+            buildConfigField "boolean", "GOOGLE_SIGN_IN", "false"
+            manifestPlaceholders = [launcherLabel: "Verimots Preview", webScheme: "verimots-preview",
+                                    authScheme: "verimots-preview", verifyLinks: "false"]
         }
     }
 

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_word">Un mot</string>
+    <string name="nav_letters">Mes lettres</string>
+    <string name="nav_lists">Listes</string>
+    <string name="mode_aria">Que voulez-vous chercher ?</string>
+    <string name="find_start">Commence par</string>
+    <string name="find_end">Finit par</string>
+    <string name="find_has">Contient</string>
+    <string name="find_hint">Ex. CHER</string>
+    <string name="short_words">Les mots de 2 et 3 lettres. Écrivez des lettres pour chercher.</string>
+    <string name="letters_tiles">%1$d lettres</string>
+    <string name="bonus_incl">prime de 50 comprise</string>
+    <string name="find_none">Aucun mot de la liste pour « %1$s ».</string>
+    <string name="pattern_hint">Un ? tient la place d’une lettre. Exemple : JUKEBO?</string>
+    <string name="pattern_none">Aucun mot avec ces lettres à ces places.</string>
+    <string name="more_word">Voir 1 autre mot</string>
+    <string name="more_words">Voir %1$d mots de plus</string>
+    <string name="more_refine">Encore %1$d mots : ajoutez une lettre pour préciser.</string>
+    <string name="related_title">Rallonges et anagrammes</string>
+    <string name="related_none">Ni rallonge d’une lettre, ni anagramme.</string>
+    <string name="hooks_front">Une lettre devant</string>
+    <string name="hooks_back">Une lettre derrière</string>
+    <string name="anagrams_title">Anagrammes</string>
+    <string name="near_title">Mots proches</string>
+    <string name="near_none">Aucun mot proche dans la liste.</string>
+    <string name="letters_cta">Que jouer avec ces lettres ?</string>
+    <string name="rack_back">Retour à %1$s</string>
+    <string name="lists_back">Retour aux listes</string>
+    <string name="game_back">Retour au jeu</string>
+    <string name="listed_unplayable">Dans %1$s, mais injouable</string>
+    <string name="share_unplayable">Verimots · %2$s\n\n*%1$s* est dans %2$s, mais injouable avec ces jetons\n%3$s</string>
+    <string name="gem_key">Ajouter L·L</string>
+</resources>

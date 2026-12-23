@@ -7,7 +7,11 @@
 //   POST /api/game/compete — { percent, word, lang } ranked score (requires login)
 //   POST /api/game/activity — verified checks / words found, with retry-safe ids
 //   GET|POST|DELETE /api/game/history — synced word history
+//   GET|POST /api/game/reviews — Révisions (missed draws), Google accounts only
 //   POST /api/auth/google — Google Sign-In
+//   GET|POST /api/auth/pseudo — is a player name free; choose one (creates the
+//     player on a device without a session).
+//   POST /api/auth/guest — numbered guest, for clients older than 12 Nov 2026
 //   GET /api/auth/me — current session
 //   POST /api/auth/logout — end session
 //
@@ -17,7 +21,7 @@
 
 import { readFile, writeFile, mkdir, appendFile, rename, rm } from 'node:fs/promises'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createHash, randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
@@ -27,6 +31,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { OAuth2Client } from 'google-auth-library'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const reviewCorePath = ['../web/review-core.js', '../dashboard/s/review-core.js']
+  .map((rel) => join(SCRIPT_DIR, rel))
+  .find((p) => existsSync(p))
+if (!reviewCorePath) throw new Error('review-core.js not found next to ods-game.mjs')
+const { mergeReviews, cleanReviews, REVIEW_LIMIT, REVIEW_TOMBSTONES } = await import(pathToFileURL(reviewCorePath).href)
 const kidsPath = ['../web/kids.js', '../dashboard/s/kids.js']
   .map((rel) => join(SCRIPT_DIR, rel))
   .find((p) => existsSync(p))
@@ -62,6 +71,16 @@ let AUTH_DB_FILE =
   process.env.ODS9_AUTH_DB_FILE ||
   join(homedir(), '.local', 'state', 'aiconglomerate', 'ods9-auth.json')
 
+// Révisions: one file per Google account (name = hash of the account id),
+// so a save rewrites only that player's list. Delete it with the account.
+let REVIEWS_DIR =
+  process.env.ODS9_REVIEWS_DIR ||
+  join(homedir(), '.local', 'state', 'aiconglomerate', 'ods9-reviews')
+
+let PLAYERS_FILE =
+  process.env.ODS9_PLAYERS_FILE ||
+  join(homedir(), '.local', 'state', 'aiconglomerate', 'ods9-players.json')
+
 let FEEDBACK_FILE =
   process.env.ODS9_FEEDBACK_FILE ||
   join(homedir(), '.local', 'state', 'aiconglomerate', 'ods9-feedback.jsonl')
@@ -69,9 +88,11 @@ let SIGNUP_FILE =
   process.env.ODS9_SIGNUP_FILE ||
   join(homedir(), '.local', 'state', 'aiconglomerate', 'ods9-signup.jsonl')
 const FEEDBACK_TO = process.env.ODS9_FEEDBACK_TO || 'pfanokif@gmail.com'
-const MAIL_RELAY_URL = process.env.MAIL_RELAY_URL || 'http://127.0.0.1:8790/send'
+function mailRelayUrl() {
+  return process.env.MAIL_RELAY_URL || 'http://127.0.0.1:8790/send'
+}
 export const PLAY_TESTING_URL = 'https://play.google.com/apps/testing/cc.pfa87.verimots'
-export const PLAY_WEB_URL = 'https://s.pfa87.cc/'
+export const PLAY_WEB_URL = 'https://s.hackdict.com/'
 let skipFeedbackMail = false
 const allowFeedbackRate = createRateLimiter(8, 10 * 60_000)
 
@@ -88,6 +109,7 @@ const allowActivityRate = createRateLimiter(120, 60_000)
 const allowCompeteRate = createRateLimiter(30, 60_000)
 const allowAuthRate = createRateLimiter(20, 60_000)
 const allowHistoryRate = createRateLimiter(120, 60_000)
+const allowReviewRate = createRateLimiter(60, 60_000)
 let state = { version: 1, plays: 0, sumPercent: 0, updatedAt: null }
 let loaded = false
 let loadPromise = null
@@ -846,7 +868,7 @@ async function mailSignup(row) {
   if (row.beta) kinds.push('Play beta')
   if (row.newsletter) kinds.push('newsletter')
   const place = row.country || row.countryName || ''
-  const res = await fetch(MAIL_RELAY_URL, {
+  const res = await fetch(mailRelayUrl(), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${secret}`,
@@ -875,7 +897,7 @@ async function mailTesterInvite(row) {
   const secret = mailRelaySecret()
   if (!secret) return { mailed: false, skipped: true }
   const invite = formatTesterInviteMail({ ...row, email })
-  const res = await fetch(MAIL_RELAY_URL, {
+  const res = await fetch(mailRelayUrl(), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${secret}`,
@@ -900,7 +922,7 @@ async function mailFeedback(row) {
   if (skipFeedbackMail) return { mailed: false, skipped: true }
   const secret = mailRelaySecret()
   if (!secret) return { mailed: false, skipped: true }
-  const res = await fetch(MAIL_RELAY_URL, {
+  const res = await fetch(mailRelayUrl(), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${secret}`,
@@ -1048,6 +1070,7 @@ function publicEntry(entry, rank) {
     word: entry.word || null,
     pts: entry.pts || null,
     timestamp: entry.timestamp,
+    source: Object.hasOwn(entry, 'source') ? entry.source : null,
   }
 }
 
@@ -1069,11 +1092,200 @@ function sortBoard(board) {
 
 const BOARD_LANGS = ['fr', 'en', 'es', 'ca']
 
+const PLAYER_PLATFORMS = ['apk', 'mobile', 'desktop']
+
+/** Prefer an explicit client (header, then body), otherwise the User-Agent. */
+export function playerPlatform(req, body) {
+  const header = String(req?.headers?.['x-verimots-client'] || '').toLowerCase()
+  const fromBody = String(body?.client || '').toLowerCase()
+  if (PLAYER_PLATFORMS.includes(header)) return header
+  if (PLAYER_PLATFORMS.includes(fromBody)) return fromBody
+  const ua = String(req?.headers?.['user-agent'] || '')
+  if (/Dalvik\//.test(ua)) return 'apk'
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? 'mobile' : 'desktop'
+}
+
+function emptySourceTally() {
+  return Object.fromEntries(PLAYER_PLATFORMS.map((p) => [p, { count: 0, at: null }]))
+}
+
+function addSource(tally, platform, count, timestamp) {
+  if (!PLAYER_PLATFORMS.includes(platform) || !(count > 0) || !Number.isFinite(count)) return
+  const row = tally[platform] || (tally[platform] = { count: 0, at: null })
+  row.count += count
+  if (timestamp && (!row.at || timestamp > row.at)) row.at = timestamp
+}
+
+export function dominantSource(tally) {
+  let best = 0
+  for (const p of PLAYER_PLATFORMS) best = Math.max(best, Number(tally?.[p]?.count) || 0)
+  if (best <= 0) return null
+  const tied = PLAYER_PLATFORMS.filter((p) => (Number(tally?.[p]?.count) || 0) === best)
+  if (tied.length === 1) return tied[0]
+  let latest = null
+  let latestAt = ''
+  let clash = false
+  for (const p of tied) {
+    const at = tally[p]?.at || ''
+    if (!at) continue
+    if (!latestAt || at > latestAt) {
+      latest = p
+      latestAt = at
+      clash = false
+    } else if (at === latestAt) clash = true
+  }
+  return clash || !latest ? null : latest
+}
+
+function ledgerPlatforms(sub, day, players) {
+  if (!players?.since || !day || day < players.since) return []
+  const list = players?.days?.[day]?.[sub]
+  return Array.isArray(list) ? list.filter((p) => PLAYER_PLATFORMS.includes(p)) : []
+}
+
+function attributeRemainder(tally, sub, day, remainder, timestamp, players) {
+  if (!(remainder > 0)) return
+  const plats = ledgerPlatforms(sub, day, players)
+  if (plats.length === 1) addSource(tally, plats[0], remainder, timestamp)
+}
+
+function attributeCompeteSlice(tally, sub, day, slice, players) {
+  if (!slice) return
+  const plays = Math.max(1, Number(slice.plays) || 1)
+  const at = slice.timestamp
+  let accounted = 0
+  if (slice.platforms && typeof slice.platforms === 'object' && !Array.isArray(slice.platforms)) {
+    for (const p of PLAYER_PLATFORMS) {
+      const n = Number(slice.platforms[p]) || 0
+      if (n > 0) {
+        addSource(tally, p, n, at)
+        accounted += n
+      }
+    }
+  } else if (PLAYER_PLATFORMS.includes(slice.platform)) {
+    addSource(tally, slice.platform, plays, at)
+    return
+  }
+  attributeRemainder(tally, sub, day, Math.max(0, plays - accounted), at, players)
+}
+
+function weekPeriodOf(day) {
+  return trailPeriod(isoWeekTrailId(new Date(`${day}T12:00:00Z`)))
+}
+
+function competeEntryInScope(day, { scope, range, day: onlyDay, weekPeriod } = {}) {
+  if (range) return inBoardRange(day, range)
+  if (onlyDay) return day === onlyDay
+  if (scope === 'all') return true
+  if (weekPeriod) return weekPeriodOf(day) === trailPeriod(weekPeriod)
+  if (scope === 'week') return weekPeriodOf(day) === trailPeriod(todayTrailId())
+  return true
+}
+
+function attributeWeekAggregate(tally, sub, entry, weekPeriod, players) {
+  const plays = Math.max(1, Number(entry.plays) || 1)
+  const at = entry.timestamp
+  if (PLAYER_PLATFORMS.includes(entry.platform)) {
+    addSource(tally, entry.platform, plays, at)
+    return
+  }
+  if (entry.platforms && typeof entry.platforms === 'object' && !Array.isArray(entry.platforms)) {
+    let accounted = 0
+    for (const p of PLAYER_PLATFORMS) {
+      const n = Number(entry.platforms[p]) || 0
+      if (n > 0) {
+        addSource(tally, p, n, at)
+        accounted += n
+      }
+    }
+    if (accounted >= plays) return
+    attributeRemainder(tally, sub, null, 0, at, players)
+    if (accounted) return
+  }
+  const want = trailPeriod(weekPeriod || '')
+  const seen = new Set()
+  if (want && players?.since) {
+    for (const d of Object.keys(players.days || {})) {
+      if (d < players.since || weekPeriodOf(d) !== want) continue
+      for (const p of ledgerPlatforms(sub, d, players)) seen.add(p)
+    }
+  }
+  if (seen.size === 1) addSource(tally, [...seen][0], plays, at)
+}
+
+function addCompeteEntryToTally(tally, entry, players, opts = {}) {
+  if (!entry?.sub) return
+  const sub = entry.sub
+  if (entry.days && Object.keys(entry.days).length) {
+    let any = false
+    for (const [day, slice] of Object.entries(entry.days)) {
+      if (!(Number(slice?.plays) > 0)) continue
+      if (!competeEntryInScope(day, opts)) continue
+      attributeCompeteSlice(tally, sub, day, slice, players)
+      any = true
+    }
+    if (any) return
+  }
+  const dated = entry.timestamp && Number.isFinite(new Date(entry.timestamp).getTime())
+    ? parisDateString(new Date(entry.timestamp))
+    : (/^\d{4}-\d{2}-\d{2}$/.test(opts.weekPeriod || '') ? opts.weekPeriod : null)
+  if (dated) {
+    if (!competeEntryInScope(dated, opts)) return
+    attributeCompeteSlice(tally, sub, dated, entry, players)
+    return
+  }
+  if (opts.range || opts.day) return
+  if (opts.scope === 'all' || opts.scope === 'week' || opts.weekPeriod) {
+    attributeWeekAggregate(tally, sub, entry, opts.weekPeriod || todayTrailId(), players)
+  }
+}
+
+function activityDayInScope(date, scope) {
+  if (scope === 'all') return true
+  const range = boardDateRange(scope)
+  if (range) return inBoardRange(date, range)
+  if (scope === 'day') return date === parisDateString()
+  return isoWeekTrailId(new Date(`${date}T12:00:00Z`)) === todayTrailId()
+}
+
+function addActivityToTally(tally, sub, user, category, lang, scope, players) {
+  const days = user?.activity?.days || {}
+  for (const [date, categories] of Object.entries(days)) {
+    if (!activityDayInScope(date, scope)) continue
+    const row = categories?.[category]?.[lang]
+    const need = Number(row?.count) || 0
+    if (need <= 0) continue
+    let accounted = 0
+    if (row.platforms && typeof row.platforms === 'object') {
+      for (const p of PLAYER_PLATFORMS) {
+        const n = Number(row.platforms[p]) || 0
+        if (n > 0) {
+          addSource(tally, p, n, row.timestamp)
+          accounted += n
+        }
+      }
+    } else {
+      for (const ev of user.activity?.recent || []) {
+        if (ev.category !== category || ev.lang !== lang || !PLAYER_PLATFORMS.includes(ev.platform) || !ev.at) continue
+        if (parisDateString(new Date(ev.at)) !== date) continue
+        addSource(tally, ev.platform, 1, ev.at)
+        accounted += 1
+      }
+    }
+    attributeRemainder(tally, sub, date, Math.max(0, need - accounted), row.timestamp, players)
+  }
+}
+
+function sourceFromTally(tally) {
+  return dominantSource(tally)
+}
+
+
 function anyPublicEntry(entry, rank, extra = {}) {
   return { ...publicEntry(entry, rank), lang: entry.lang, ...extra }
 }
 
-async function recordCompete(trailId, sub, pseudo, scored) {
+async function recordCompete(trailId, sub, pseudo, scored, platform) {
   return withBoardLock(async () => {
   await loadLeaderboards()
   if (!(await getMe(sub))) return { ok: false, error: 'user_not_found' }
@@ -1099,7 +1311,7 @@ async function recordCompete(trailId, sub, pseudo, scored) {
       word: scored.pass ? prev.word : scored.word,
       pts: scored.pass ? prev.pts : scored.pts,
       timestamp: stamp,
-      days: addDayPlay(prev.days, stamp, scored),
+      days: addDayPlay(prev.days, stamp, scored, platform),
     }
   } else {
     board.entries.push({
@@ -1111,7 +1323,7 @@ async function recordCompete(trailId, sub, pseudo, scored) {
       word: scored.word,
       pts: scored.pts,
       timestamp: stamp,
-      days: addDayPlay({}, stamp, scored),
+      days: addDayPlay({}, stamp, scored, platform),
     })
   }
   sortBoard(board)
@@ -1134,25 +1346,37 @@ async function recordCompete(trailId, sub, pseudo, scored) {
 async function getLeaderboard(trailId, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const players = await loadPlayers()
     const board = Object.hasOwn(leaderboards, trailId) ? leaderboards[trailId] : null
+    const hidden = await unpublishedSubs()
+    const waiting = pendingName(hidden, sessionSub)
     if (!board || !board.entries.length) {
-      return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: 0, top: [], me: null }
+      return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: 0, top: [], me: null, ...waiting }
     }
     sortBoard(board)
-    const top = board.entries.slice(0, 50).map((e, i) => publicEntry(e, i + 1))
+    const entries = board.entries.filter((e) => !hidden.has(e.sub))
+    const publish = (e, i) => {
+      const tally = emptySourceTally()
+      addCompeteEntryToTally(tally, e, players, { scope: 'week', weekPeriod: trailId })
+      return publicEntry({ ...e, source: sourceFromTally(tally) }, i + 1)
+    }
+    const top = entries.slice(0, 50).map((e, i) => publish(e, i))
     let me = null
     if (sessionSub) {
-      const idx = board.entries.findIndex((e) => e.sub === sessionSub)
-      if (idx !== -1) me = publicEntry(board.entries[idx], idx + 1)
+      const idx = entries.findIndex((e) => e.sub === sessionSub)
+      if (idx !== -1) me = publish(entries[idx], idx)
     }
-    return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: board.entries.length, top, me }
+    return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: entries.length, top, me, ...waiting }
   })
 }
 
-function addDayPlay(days, stamp, scored) {
+function addDayPlay(days, stamp, scored, platform) {
   const key = parisDateString(new Date(stamp))
   const next = { ...(days && typeof days === 'object' ? days : {}) }
   const prev = next[key]
+  const platforms = { ...(prev?.platforms && typeof prev.platforms === 'object' ? prev.platforms : {}) }
+  if (PLAYER_PLATFORMS.includes(platform)) platforms[platform] = (Number(platforms[platform]) || 0) + 1
+  const stamped = Object.keys(platforms).length ? platforms : undefined
   if (!prev) {
     next[key] = {
       plays: 1,
@@ -1161,6 +1385,7 @@ function addDayPlay(days, stamp, scored) {
       word: scored.pass ? null : scored.word,
       pts: scored.pass ? 0 : scored.pts,
       timestamp: stamp,
+      ...(stamped ? { platforms: stamped } : {}),
     }
     return next
   }
@@ -1174,6 +1399,7 @@ function addDayPlay(days, stamp, scored) {
     word: scored.pass ? prev.word : scored.word,
     pts: scored.pass ? prev.pts : scored.pts,
     timestamp: stamp,
+    ...(stamped ? { platforms: stamped } : {}),
   }
   return next
 }
@@ -1191,6 +1417,8 @@ function daySlice(entry, day) {
       word: stored.word,
       pts: stored.pts,
       timestamp: stored.timestamp,
+      ...(stored.platforms ? { platforms: stored.platforms } : {}),
+      ...(stored.platform ? { platform: stored.platform } : {}),
     }
   }
   if (Number(entry?.plays || 1) === 1 && entry?.timestamp && parisDateString(new Date(entry.timestamp)) === day) {
@@ -1215,10 +1443,17 @@ async function getDayBoard(lang, kids, sessionSub = null) {
     await loadLeaderboards()
     const day = parisDateString()
     const trailId = todayTrailId(lang, kids)
+    const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const entries = []
     for (const entry of leaderboards[trailId]?.entries || []) {
+      if (hidden.has(entry.sub)) continue
       const slice = daySlice(entry, day)
-      if (slice) entries.push(slice)
+      if (slice) {
+        const tally = emptySourceTally()
+        attributeCompeteSlice(tally, entry.sub, day, slice, players)
+        entries.push({ ...slice, source: sourceFromTally(tally) })
+      }
     }
     const board = { entries }
     sortBoard(board)
@@ -1228,7 +1463,7 @@ async function getDayBoard(lang, kids, sessionSub = null) {
       const idx = board.entries.findIndex((e) => e.sub === sessionSub)
       if (idx !== -1) me = publicEntry(board.entries[idx], idx + 1)
     }
-    return { ok: true, trailId, scope: 'day', lang, total: board.entries.length, top, me, date: day }
+    return { ok: true, trailId, scope: 'day', lang, total: board.entries.length, top, me, date: day, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1236,13 +1471,20 @@ async function getAnyDayBoard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const day = parisDateString()
+    const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const entries = []
     for (const lang of BOARD_LANGS) {
       const source = leaderboards[todayTrailId(lang, kids)]
       if (!source?.entries?.length) continue
       for (const entry of source.entries) {
+        if (hidden.has(entry.sub)) continue
         const slice = daySlice(entry, day)
-        if (slice) entries.push({ ...slice, lang })
+        if (slice) {
+          const tally = emptySourceTally()
+          attributeCompeteSlice(tally, entry.sub, day, slice, players)
+          entries.push({ ...slice, lang, source: sourceFromTally(tally) })
+        }
       }
     }
     const board = { entries }
@@ -1264,6 +1506,7 @@ async function getAnyDayBoard(kids, sessionSub = null) {
       me: mine[0] || null,
       mine,
       date: day,
+      ...pendingName(hidden, sessionSub),
     }
   })
 }
@@ -1273,11 +1516,17 @@ async function getAnyDayBoard(kids, sessionSub = null) {
 async function getAnyLeaderboard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const entries = []
     for (const lang of BOARD_LANGS) {
       const board = leaderboards[todayTrailId(lang, kids)]
       if (!board?.entries?.length) continue
-      for (const entry of board.entries) entries.push({ ...entry, lang })
+      for (const entry of board.entries) if (!hidden.has(entry.sub)) {
+        const tally = emptySourceTally()
+        addCompeteEntryToTally(tally, entry, players, { scope: 'week', weekPeriod: todayTrailId(lang, kids) })
+        entries.push({ ...entry, lang, source: sourceFromTally(tally) })
+      }
     }
     const board = { entries }
     sortBoard(board)
@@ -1288,7 +1537,7 @@ async function getAnyLeaderboard(kids, sessionSub = null) {
         .filter(({ entry }) => entry.sub === sessionSub)
         .map(({ entry, index }) => anyPublicEntry(entry, index + 1))
       : []
-    return { ok: true, trailId: 'any', scope: 'week', lang: 'any', total: board.entries.length, top, me: mine[0] || null, mine }
+    return { ok: true, trailId: 'any', scope: 'week', lang: 'any', total: board.entries.length, top, me: mine[0] || null, mine, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1297,6 +1546,8 @@ async function getAnyLeaderboard(kids, sessionSub = null) {
 async function getGeneralBoard(lang, kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const agg = new Map()
     let weeks = 0
     for (const [id, board] of Object.entries(leaderboards)) {
@@ -1304,13 +1555,14 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
       if (!board?.entries?.length) continue
       weeks++
       for (const e of board.entries) {
-        if (!e?.sub) continue
+        if (!e?.sub || hidden.has(e.sub)) continue
         const plays = Math.max(1, Number(e.plays) || 1)
         const sum = Number.isFinite(Number(e.sumPercent)) ? Number(e.sumPercent) : (Number(e.percent) || 0) * plays
-        const row = agg.get(e.sub) || { sub: e.sub, pseudo: e.pseudo, plays: 0, sumPercent: 0, word: null, pts: 0, timestamp: null, weeks: 0 }
+        const row = agg.get(e.sub) || { sub: e.sub, pseudo: e.pseudo, plays: 0, sumPercent: 0, word: null, pts: 0, timestamp: null, weeks: 0, _tally: emptySourceTally() }
         row.plays += plays
         row.sumPercent += sum
         row.weeks += 1
+        addCompeteEntryToTally(row._tally, e, players, { scope: 'all', weekPeriod: id })
         if (e.word && (Number(e.pts) || 0) >= (row.pts || 0)) {
           row.word = e.word
           row.pts = Number(e.pts) || 0
@@ -1324,14 +1576,14 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
     }
     const board = { entries: [...agg.values()] }
     sortBoard(board)
-    const pub = (e, i) => ({ ...publicEntry(e, i + 1), weeks: e.weeks })
+    const pub = (e, i) => ({ ...publicEntry({ ...e, source: sourceFromTally(e._tally) }, i + 1), weeks: e.weeks })
     const top = board.entries.slice(0, 100).map(pub)
     let me = null
     if (sessionSub) {
       const idx = board.entries.findIndex((e) => e.sub === sessionSub)
       if (idx !== -1) me = pub(board.entries[idx], idx)
     }
-    return { ok: true, trailId: 'all', scope: 'all', lang, total: board.entries.length, top, me, weeks }
+    return { ok: true, trailId: 'all', scope: 'all', lang, total: board.entries.length, top, me, weeks, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1340,6 +1592,8 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
 async function getAnyGeneralBoard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const agg = new Map()
     const periods = new Set()
     for (const [id, source] of Object.entries(leaderboards)) {
@@ -1348,7 +1602,7 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
       if (!source?.entries?.length) continue
       periods.add(trailPeriod(id))
       for (const entry of source.entries) {
-        if (!entry?.sub) continue
+        if (!entry?.sub || hidden.has(entry.sub)) continue
         const key = `${lang}\u0000${entry.sub}`
         const plays = Math.max(1, Number(entry.plays) || 1)
         const sum = Number.isFinite(Number(entry.sumPercent))
@@ -1364,10 +1618,12 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
           pts: 0,
           timestamp: null,
           weeks: 0,
+          _tally: emptySourceTally(),
         }
         row.plays += plays
         row.sumPercent += sum
         row.weeks += 1
+        addCompeteEntryToTally(row._tally, entry, players, { scope: 'all', weekPeriod: id })
         if (entry.word && (Number(entry.pts) || 0) >= (row.pts || 0)) {
           row.word = entry.word
           row.pts = Number(entry.pts) || 0
@@ -1381,7 +1637,7 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
     }
     const board = { entries: [...agg.values()] }
     sortBoard(board)
-    const publish = (entry, index) => anyPublicEntry(entry, index + 1, { weeks: entry.weeks })
+    const publish = (entry, index) => anyPublicEntry({ ...entry, source: sourceFromTally(entry._tally) }, index + 1, { weeks: entry.weeks })
     const top = board.entries.slice(0, 100).map(publish)
     const mine = sessionSub
       ? board.entries
@@ -1399,6 +1655,7 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
       me: mine[0] || null,
       mine,
       weeks: periods.size,
+      ...pendingName(hidden, sessionSub),
     }
   })
 }
@@ -1465,12 +1722,23 @@ async function validateActivity(body) {
   return result
 }
 
-function addActivityCount(target, category, lang, count, timestamp) {
+function addActivityCount(target, category, lang, count, timestamp, platform, morePlatforms) {
   target[category] ||= {}
   const previous = target[category][lang]
+  const platforms = { ...(previous?.platforms && typeof previous.platforms === 'object' ? previous.platforms : {}) }
+  if (morePlatforms && typeof morePlatforms === 'object') {
+    for (const p of PLAYER_PLATFORMS) {
+      const n = Number(morePlatforms[p]) || 0
+      if (n > 0) platforms[p] = (Number(platforms[p]) || 0) + n
+    }
+  }
+  if (PLAYER_PLATFORMS.includes(platform) && count > 0) {
+    platforms[platform] = (Number(platforms[platform]) || 0) + count
+  }
   target[category][lang] = {
     count: (Number(previous?.count) || 0) + count,
     timestamp: previous?.timestamp && previous.timestamp > timestamp ? previous.timestamp : timestamp,
+    ...(Object.keys(platforms).length ? { platforms } : {}),
   }
 }
 
@@ -1500,9 +1768,9 @@ async function recordActivity(sub, event) {
     }
     if (recent.length >= MAX_ACTIVITY_RECENT) return { status: 429, error: 'activity_limit' }
     const day = parisDateString()
-    addActivityCount(activity.totals, event.category, event.lang, 1, stamp)
+    addActivityCount(activity.totals, event.category, event.lang, 1, stamp, event.platform)
     activity.days[day] ||= {}
-    addActivityCount(activity.days[day], event.category, event.lang, 1, stamp)
+    addActivityCount(activity.days[day], event.category, event.lang, 1, stamp, event.platform)
     activity.recent = [...recent, { ...event, at: stamp }]
     // Day/week views use current buckets; retain a year for future summaries.
     const oldDay = parisDateString(new Date(Date.now() - 400 * 86400_000))
@@ -1516,7 +1784,7 @@ async function recordActivity(sub, event) {
 // Calendar-day windows use Paris dates and UTC date arithmetic so DST does
 // not turn a seven-day range into six or eight calendar dates.
 export function boardDateRange(scope, now = new Date()) {
-  const days = scope === '7d' ? 7 : scope === '30d' ? 30 : 0
+  const days = scope === '3d' ? 3 : scope === '7d' ? 7 : scope === '30d' ? 30 : 0
   if (!days) return null
   const end = parisDateString(now)
   const start = new Date(`${end}T12:00:00Z`)
@@ -1532,12 +1800,13 @@ function inBoardRange(day, range) {
 // update. Legacy daily entries and single-play entries have a known date.
 function rangeSlices(entry, period, range) {
   if (entry.days && Object.keys(entry.days).length) {
-    return Object.entries(entry.days).filter(([day, row]) => inBoardRange(day, range) && row?.plays > 0).map(([, row]) => row)
+    return Object.entries(entry.days).filter(([day, row]) => inBoardRange(day, range) && row?.plays > 0).map(([day, row]) => ({ ...row, day }))
   }
-  if (inBoardRange(period, range)) return [entry]
+  if (inBoardRange(period, range)) return [{ ...entry, day: period }]
   if (Number(entry.plays || 1) === 1 && entry.timestamp) {
     const stamp = new Date(entry.timestamp)
-    if (Number.isFinite(stamp.getTime()) && inBoardRange(parisDateString(stamp), range)) return [entry]
+    const day = parisDateString(stamp)
+    if (Number.isFinite(stamp.getTime()) && inBoardRange(day, range)) return [{ ...entry, day }]
   }
   return []
 }
@@ -1546,16 +1815,18 @@ async function getRollingBoard(lang, kids, scope, sessionSub) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const range = boardDateRange(scope)
+    const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const rows = new Map()
     for (const [id, source] of Object.entries(leaderboards)) {
       const rowLang = trailLang(id), period = trailPeriod(id)
       if (!BOARD_LANGS.includes(rowLang) || trailKids(id) !== !!kids || (lang !== 'any' && rowLang !== lang)) continue
       if (!isWeekPeriod(id) && !/^\d{4}-\d{2}-\d{2}$/.test(period)) continue
       for (const entry of source?.entries || []) {
-        if (!entry.sub) continue
+        if (!entry.sub || hidden.has(entry.sub)) continue
         for (const slice of rangeSlices(entry, period, range)) {
           const key = `${rowLang}\0${entry.sub}`
-          const row = rows.get(key) || { sub: entry.sub, pseudo: entry.pseudo, lang: rowLang, plays: 0, sumPercent: 0, timestamp: null }
+          const row = rows.get(key) || { sub: entry.sub, pseudo: entry.pseudo, lang: rowLang, plays: 0, sumPercent: 0, timestamp: null, _tally: emptySourceTally() }
           const plays = Math.max(1, Number(slice.plays) || 1)
           row.plays += plays
           row.sumPercent += Number.isFinite(Number(slice.sumPercent)) ? Number(slice.sumPercent) : (Number(slice.percent) || 0) * plays
@@ -1565,14 +1836,15 @@ async function getRollingBoard(lang, kids, scope, sessionSub) {
             row.pts = slice.pts || 0
             row.pseudo = entry.pseudo
           }
+          attributeCompeteSlice(row._tally, entry.sub, slice.day || period, slice, players)
           rows.set(key, row)
         }
       }
     }
     const entries = [...rows.values()].sort(compareBoardEntries)
-    const publish = (entry, index) => anyPublicEntry(entry, index + 1)
+    const publish = (entry, index) => anyPublicEntry({ ...entry, source: sourceFromTally(entry._tally) }, index + 1)
     const mine = entries.flatMap((entry, index) => entry.sub === sessionSub ? [publish(entry, index)] : [])
-    return { ok: true, trailId: scope, scope, lang, kids, total: entries.length, top: entries.slice(0, 100).map(publish), me: mine[0] || null, mine, ...range }
+    return { ok: true, trailId: scope, scope, lang, kids, total: entries.length, top: entries.slice(0, 100).map(publish), me: mine[0] || null, mine, ...range, ...pendingName(hidden, sessionSub) }
   })
 }
 
@@ -1596,22 +1868,28 @@ function activitySlice(activity, category, lang, scope) {
 async function getActivityBoard(category, lang, scope, sessionSub) {
   return withAuthLock(async () => {
     await loadAuthDb()
+    const players = await loadPlayers()
     const entries = []
     let trackingSince = null
     for (const [sub, user] of Object.entries(authDb.users)) {
       if (user.activity?.startedAt && (!trackingSince || user.activity.startedAt < trackingSince)) trackingSince = user.activity.startedAt
+      if (unpublished(user)) continue
       for (const rowLang of lang === 'any' ? BOARD_LANGS : [lang]) {
         const row = activitySlice(user.activity, category, rowLang, scope)
-        if (row?.count > 0) entries.push({ sub, pseudo: user.name || 'Anonyme', lang: rowLang, count: row.count, timestamp: row.timestamp })
+        if (row?.count > 0) {
+          const tally = emptySourceTally()
+          addActivityToTally(tally, sub, user, category, rowLang, scope, players)
+          entries.push({ sub, pseudo: user.name || 'Anonyme', lang: rowLang, count: row.count, timestamp: row.timestamp, source: sourceFromTally(tally) })
+        }
       }
     }
-    return publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince })
+    return publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, needsName: unpublished(authDb.users[sessionSub]) })
   })
 }
 
-function publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, unit = 'words' }) {
+function publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, unit = 'words', needsName: waiting = false }) {
   entries.sort((a, b) => b.count - a.count || new Date(a.timestamp || 0) - new Date(b.timestamp || 0) || a.pseudo.localeCompare(b.pseudo))
-  const publish = ({ sub, ...row }, index) => ({ ...row, rank: index + 1, unit })
+  const publish = ({ sub, ...row }, index) => ({ ...row, rank: index + 1, unit, source: row.source ?? null })
   const mine = entries.map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => entry.sub === sessionSub)
     .map(({ entry, index }) => publish(entry, index))
@@ -1621,6 +1899,7 @@ function publishCountBoard(entries, { category, lang, scope, sessionSub, trackin
     date: scope === 'day' ? parisDateString() : null,
     total: entries.length, trackingSince,
     top: entries.slice(0, 100).map(publish), me: mine[0] || null, mine,
+    ...(waiting ? { needsName: true } : {}),
   }
 }
 
@@ -1639,6 +1918,7 @@ async function getCombinedBoard(lang, scope, sessionSub) {
     const week = todayTrailId()
     function add(sub, rowLang, category, count, timestamp, pseudo) {
       if (!sub || !(count > 0) || !Number.isFinite(count) || (lang !== 'any' && rowLang !== lang)) return
+      if (unpublished(authDb.users[sub])) return
       const key = `${sub}\0${rowLang}`
       const row = entries.get(key) || {
         sub, lang: rowLang, pseudo: authDb.users[sub]?.name || pseudo || 'Anonyme',
@@ -1686,8 +1966,38 @@ async function getCombinedBoard(lang, scope, sessionSub) {
         add(entry.sub, rowLang, category, Math.max(1, Number(slice.plays) || 1), slice.timestamp, entry.pseudo)
       }
     }
+    const players = await loadPlayers()
+    const ranged = boardDateRange(scope)
+    for (const row of entries.values()) {
+      const tally = emptySourceTally()
+      const user = authDb.users[row.sub]
+      for (const category of ACTIVITY_CATEGORIES) {
+        addActivityToTally(tally, row.sub, user, category, row.lang, scope, players)
+      }
+      for (const [id, board] of Object.entries(leaderboards)) {
+        const period = trailPeriod(id)
+        const daily = /^\d{4}-\d{2}-\d{2}$/.test(period)
+        if (!daily && !isWeekPeriod(id)) continue
+        if (trailLang(id) !== row.lang) continue
+        const periodWeek = daily ? isoWeekTrailId(new Date(`${period}T12:00:00Z`)) : period
+        if (scope === 'week' && periodWeek !== week) continue
+        const opts = ranged
+          ? { scope, range: ranged }
+          : scope === 'day'
+            ? { scope, day: parisDateString() }
+            : scope === 'all'
+              ? { scope: 'all', weekPeriod: id }
+              : { scope: 'week', weekPeriod: id }
+        for (const entry of board?.entries || []) {
+          if (entry.sub !== row.sub) continue
+          addCompeteEntryToTally(tally, entry, players, opts)
+        }
+      }
+      row.source = sourceFromTally(tally)
+    }
     return publishCountBoard([...entries.values()], {
       category: 'combined', unit: 'activities', lang, scope, sessionSub, trackingSince,
+      needsName: unpublished(authDb.users[sessionSub]),
     })
   }))
 }
@@ -1701,7 +2011,7 @@ function mergeGuestActivity(user, guest) {
     for (const category of ACTIVITY_CATEGORIES) {
       for (const lang of BOARD_LANGS) {
         const row = input?.[category]?.[lang]
-        if (row?.count > 0) addActivityCount(out, category, lang, row.count, row.timestamp)
+        if (row?.count > 0) addActivityCount(out, category, lang, row.count, row.timestamp, null, row.platforms)
       }
     }
   }
@@ -1827,9 +2137,9 @@ async function handleGoogleAuth(idToken) {
     const payload = ticket.getPayload()
     if (!payload || typeof payload.sub !== 'string' || !payload.sub) return { ok: false, error: 'invalid_token' }
     const { sub, name, picture } = payload
-    await mergeGoogleUser(sub, name, picture)
+    const user = await mergeGoogleUser(sub, name, picture)
     const sessionToken = signSession(sub)
-    return { ok: true, sessionToken, user: { sub, name, picture } }
+    return { ok: true, sessionToken, user: { sub, name: user.name, picture } }
   } catch (err) {
     return { ok: false, error: 'invalid_token' }
   }
@@ -1841,11 +2151,13 @@ async function mergeGoogleUser(sub, name, picture) {
     const previous = authDb.users[sub] || {}
     const user = {
       ...previous,
-      name,
+      // A name chosen in Verimots outlives the Google profile's.
+      name: previous.named && previous.name ? previous.name : name,
       picture,
       updatedAt: new Date().toISOString(),
     }
     authDb.users[sub] = user
+    nameIndex = null
     await saveAuthDb()
     return user
   })
@@ -1952,21 +2264,28 @@ function rememberUserWord(user, entry) {
   return user.history
 }
 
+function publicUser(sub, user) {
+  return { sub, name: user.name, picture: user.picture || '', guest: !!user.guest, needsName: needsName(user) }
+}
+
 async function getMe(sub) {
   if (!sub) return null
   return withAuthLock(async () => {
     await loadAuthDb()
     const user = authDb.users[sub]
     if (!user) return null
-    return { sub, name: user.name, picture: user.picture, guest: !!user.guest, stats: publicStats(user) }
+    return { ...publicUser(sub, user), stats: publicStats(user) }
   })
 }
 
 // ========== Guest identities ==========
-// A player who never signs in still gets a board row: "user100001",
-// "user100002"… minted from a persisted counter. The sub is random so the
-// pseudo cannot be guessed into someone else's session; the session token is
-// the same HMAC cookie a Google account gets.
+// A device that never signs in with Google plays as a guest. The sub is random
+// so a name cannot be guessed into someone else's session; the session token is
+// the same HMAC cookie a Google account gets. Since 12 Nov 2026 a guest is
+// created with the name its player chose (POST /api/auth/pseudo). Clients from
+// before that date still call /api/auth/guest and get "user100001",
+// "user100002"… from a persisted counter, and are asked for a name when they
+// reach a client that can (see "Player names").
 const GUEST_PREFIX = 'guest:'
 const GUEST_BASE = 100000
 
@@ -1974,18 +2293,194 @@ export function isGuestSub(sub) {
   return typeof sub === 'string' && sub.startsWith(GUEST_PREFIX)
 }
 
+// Call with the auth lock held and the account file loaded.
+function addGuest(pseudo = '') {
+  const sub = GUEST_PREFIX + randomBytes(9).toString('base64url')
+  const stamp = new Date().toISOString()
+  const user = { name: pseudo, picture: '', guest: true, history: [], plays: 0, sumPercent: 0, createdAt: stamp, updatedAt: stamp }
+  if (pseudo) {
+    user.named = true
+    user.namedAt = stamp
+  } else {
+    const seq = (Number(authDb.guestSeq) || 0) + 1
+    authDb.guestSeq = seq
+    user.name = `user${GUEST_BASE + seq}`
+  }
+  authDb.users[sub] = user
+  nameIndex = null
+  return sub
+}
+
 async function createGuest() {
   return withAuthLock(async () => {
     await loadAuthDb()
-    const seq = (Number(authDb.guestSeq) || 0) + 1
-    authDb.guestSeq = seq
-    const sub = GUEST_PREFIX + randomBytes(9).toString('base64url')
-    const name = `user${GUEST_BASE + seq}`
-    const stamp = new Date().toISOString()
-    authDb.users[sub] = { name, picture: '', guest: true, history: [], plays: 0, sumPercent: 0, createdAt: stamp, updatedAt: stamp }
+    const sub = addGuest()
     await saveAuthDb()
-    return { sub, name, picture: '', guest: true }
+    return publicUser(sub, authDb.users[sub])
   })
+}
+
+// ========== Player names ==========
+// A player is a name of its own choosing, or a Google account. A guest still
+// called "userNNNNNN" is asked for one on its next visit to the web app.
+// Its rows stay on the boards meanwhile (Paul, 12 Nov 2026: the Android app
+// 5.1.1 cannot ask for a name before 5.2.0 is published, and its players would
+// vanish). ODS9_HIDE_UNNAMED=1 leaves numbered guests out of every board until
+// they choose a name; their counts are kept and appear with it.
+let hideUnnamed = process.env.ODS9_HIDE_UNNAMED === '1'
+
+export function hideUnnamedForTests(on) {
+  hideUnnamed = !!on
+}
+export const PSEUDO_MIN = 3
+export const PSEUDO_MAX = 20
+const allowPseudoCheckRate = createRateLimiter(90, 60_000)
+const allowPseudoCreateRate = createRateLimiter(8, 10 * 60_000)
+const allowPseudoRenameRate = createRateLimiter(6, 60 * 60_000)
+
+function needsName(user) {
+  return !!user?.guest && !user.named
+}
+
+// One spelling per name: case, accents, spaces and punctuation do not make a
+// different player ("Éloïse B." is "eloiseb").
+export function foldPseudo(value) {
+  return String(value ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+// Names that would read as the app, its staff or an unnamed player.
+const RESERVED_PSEUDO = /^(?:user|utilisateur|usuario|usuari|guest|invite|invitado|convidat|joueur|joueuse|player|jugador|jugadora|anonym\p{L}*|anonim\p{L}*|admin\p{L}*|moderat\p{L}*|verimots\p{L}*|support|system|systeme|sistema|google|null|undefined|test)\d*$/u
+// Kept short on purpose: unmistakable insults only. Longer ones are matched
+// anywhere in the name, the short ones only as the whole name or a whole word
+// ("dispute", "computadora" and "unique" are fine).
+const RUDE_ANYWHERE = ['fuck', 'shit', 'bitch', 'nigger', 'nigga', 'faggot', 'whore', 'asshole', 'hitler', 'porno', 'putain', 'salope', 'connard', 'connasse', 'encule', 'merde', 'mierda', 'merda', 'cabron', 'gilipollas', 'maricon', 'pendejo', 'joder', 'hijodeputa', 'hijoputa', 'filldeputa', 'niquetamere', 'bougnoule', 'pedophile', 'pedofil']
+const RUDE_WORD = new Set(['pute', 'putes', 'puta', 'putas', 'puto', 'putos', 'bite', 'nique', 'ntm', 'fdp', 'pd', 'pede', 'cunt', 'slut', 'nazi', 'sex', 'sexe', 'sexo', 'penis', 'vagin', 'vagina', 'anus', 'viol', 'rape', 'kkk'])
+const unleet = (text) => text.replace(/[013457]/g, (digit) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[digit])
+
+function rudePseudo(pseudo) {
+  const whole = unleet(foldPseudo(pseudo))
+  if (RUDE_WORD.has(whole) || RUDE_ANYWHERE.some((word) => whole.includes(word))) return true
+  return pseudo.split(/[ ._'·-]+/u).some((part) => RUDE_WORD.has(unleet(foldPseudo(part))))
+}
+
+// { ok, pseudo } with the name as it will be shown, or why it cannot be one:
+// invalid_pseudo (reason: empty, short, long, chars, letters) or pseudo_reserved.
+export function cleanPseudo(raw) {
+  if (typeof raw !== 'string') return { ok: false, error: 'invalid_pseudo', reason: 'empty' }
+  // Zero-width and direction marks would let two names look the same.
+  const pseudo = raw.slice(0, 200).normalize('NFC').replace(/[‘’ʼ]/g, "'").replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/gu, ' ').trim()
+  const length = [...pseudo].length
+  if (!length) return { ok: false, error: 'invalid_pseudo', reason: 'empty' }
+  if (length < PSEUDO_MIN) return { ok: false, error: 'invalid_pseudo', reason: 'short' }
+  if (length > PSEUDO_MAX) return { ok: false, error: 'invalid_pseudo', reason: 'long' }
+  // The four languages are written in Latin letters; other scripts would
+  // allow look-alike names (Cyrillic "а" for "a").
+  if (!/^[\p{Script=Latin}\p{Nd}](?:[\p{Script=Latin}\p{Nd} ._'·-]*[\p{Script=Latin}\p{Nd}])?$/u.test(pseudo)) return { ok: false, error: 'invalid_pseudo', reason: 'chars' }
+  if (!/\p{L}/u.test(pseudo) || foldPseudo(pseudo).length < 2) return { ok: false, error: 'invalid_pseudo', reason: 'letters' }
+  if (RESERVED_PSEUDO.test(foldPseudo(pseudo)) || rudePseudo(pseudo)) return { ok: false, error: 'pseudo_reserved' }
+  return { ok: true, pseudo }
+}
+
+// Folded name -> the accounts using it. Rebuilt after any name or account
+// change (nameIndex = null); call with the auth lock held.
+let nameIndex = null
+function namesInUse() {
+  if (nameIndex?.users === authDb.users) return nameIndex.names
+  const names = new Map()
+  for (const [sub, user] of Object.entries(authDb.users)) {
+    const key = foldPseudo(user?.name)
+    if (!key) continue
+    if (names.has(key)) names.get(key).push(sub)
+    else names.set(key, [sub])
+  }
+  nameIndex = { users: authDb.users, names }
+  return names
+}
+
+function pseudoTaken(pseudo, exceptSub = null) {
+  return (namesInUse().get(foldPseudo(pseudo)) || []).some((sub) => sub !== exceptSub)
+}
+
+// Free names close to a taken one: the same name with a number.
+function suggestPseudos(pseudo, exceptSub = null, random = Math.random) {
+  const stem = [...pseudo].slice(0, PSEUDO_MAX - 2).join('').replace(/[ ._'·-]+$/u, '')
+  const out = []
+  for (let tries = 0; tries < 40 && out.length < 3; tries++) {
+    const candidate = `${stem}${2 + Math.floor(random() * 98)}`
+    if (out.includes(candidate) || !cleanPseudo(candidate).ok || pseudoTaken(candidate, exceptSub)) continue
+    out.push(candidate)
+  }
+  return out
+}
+
+export async function checkPseudo(raw, sessionSub = null) {
+  const cleaned = cleanPseudo(raw)
+  if (!cleaned.ok) return { ok: true, available: false, error: cleaned.error, reason: cleaned.reason }
+  return withAuthLock(async () => {
+    await loadAuthDb()
+    if (!pseudoTaken(cleaned.pseudo, sessionSub)) return { ok: true, available: true, pseudo: cleaned.pseudo }
+    return { ok: true, available: false, error: 'pseudo_taken', pseudo: cleaned.pseudo, suggestions: suggestPseudos(cleaned.pseudo, sessionSub) }
+  })
+}
+
+// Name the session's player, or create the player when the device has none.
+// Board rows written under the old name follow, in the ranked-write lock order.
+export async function setPseudo(raw, sessionSub = null) {
+  const cleaned = cleanPseudo(raw)
+  if (!cleaned.ok) return cleaned
+  return withBoardLock(() => withAuthLock(async () => {
+    await loadLeaderboards()
+    await loadAuthDb()
+    const existing = sessionSub ? authDb.users[sessionSub] : null
+    const sub = existing ? sessionSub : null
+    if (pseudoTaken(cleaned.pseudo, sub)) {
+      return { ok: false, error: 'pseudo_taken', suggestions: suggestPseudos(cleaned.pseudo, sub) }
+    }
+    if (!existing) {
+      const created = addGuest(cleaned.pseudo)
+      await saveAuthDb()
+      return { ok: true, created: true, user: { ...publicUser(created, authDb.users[created]), stats: publicStats(authDb.users[created]) } }
+    }
+    const stamp = new Date().toISOString()
+    existing.name = cleaned.pseudo
+    existing.named = true
+    existing.namedAt = stamp
+    existing.updatedAt = stamp
+    nameIndex = null
+    let changed = false
+    for (const board of Object.values(leaderboards)) {
+      for (const entry of board?.entries || []) {
+        if (entry.sub !== sub || entry.pseudo === cleaned.pseudo) continue
+        entry.pseudo = cleaned.pseudo
+        changed = true
+      }
+    }
+    if (changed) await saveLeaderboards()
+    await saveAuthDb()
+    return { ok: true, created: false, user: { ...publicUser(sub, existing), stats: publicStats(existing) } }
+  }))
+}
+
+function unpublished(user) {
+  return hideUnnamed && needsName(user)
+}
+
+// The accounts whose rows stay off the boards (none unless ODS9_HIDE_UNNAMED).
+// Take it inside the board lock when both are held (ranked writes lock boards
+// first, then accounts).
+async function unpublishedSubs() {
+  if (!hideUnnamed) return new Set()
+  return withAuthLock(async () => {
+    await loadAuthDb()
+    const hidden = new Set()
+    for (const [sub, user] of Object.entries(authDb.users)) if (needsName(user)) hidden.add(sub)
+    return hidden
+  })
+}
+
+// Tells the session's own client why it is missing from the board it asked for.
+function pendingName(hidden, sessionSub) {
+  return sessionSub && hidden.has(sessionSub) ? { needsName: true } : {}
 }
 
 function mergeCountedPlays(a, b) {
@@ -2010,6 +2505,15 @@ async function adoptGuest(guestSub, sub, name) {
     const guest = authDb.users[guestSub]
     const user = authDb.users[sub]
     if (!guest || !user) return false
+    // The player's own choice wins over the Google profile name, unless the
+    // account already carries a chosen name of its own.
+    if (guest.named && guest.name && !user.named) {
+      user.name = guest.name
+      user.named = true
+      user.namedAt = guest.namedAt || new Date().toISOString()
+    }
+    name = user.name || name
+    nameIndex = null
     let changed = false
     for (const board of Object.values(leaderboards)) {
       const gi = (board?.entries || []).findIndex((entry) => entry.sub === guestSub)
@@ -2040,6 +2544,14 @@ async function adoptGuest(guestSub, sub, name) {
     mergeGuestActivity(user, guest)
     user.updatedAt = new Date().toISOString()
     delete authDb.users[guestSub]
+    // Rows this account wrote before under its Google name take the chosen one.
+    for (const board of Object.values(leaderboards)) {
+      for (const entry of board?.entries || []) {
+        if (entry.sub !== sub || !name || entry.pseudo === name) continue
+        entry.pseudo = name
+        changed = true
+      }
+    }
     if (changed) await saveLeaderboards()
     await saveAuthDb()
     return true
@@ -2054,6 +2566,7 @@ export function seedUserForTests(sub, user = {}) {
   cachedSessionSecret = process.env.SESSION_SECRET || 'test-session-secret'
   authDbLoaded = true
   authDb.users[sub] = { name: 'Test', picture: '', history: [], plays: 0, sumPercent: 0, ...user }
+  nameIndex = null
 }
 
 export function seedLeaderboardForTests(trailId, entries = []) {
@@ -2061,12 +2574,151 @@ export function seedLeaderboardForTests(trailId, entries = []) {
   leaderboards[trailId] = { entries: structuredClone(entries), updatedAt: null }
 }
 
+export function seedPlayersForTests({ since, days } = {}) {
+  playersDb = {
+    version: 1,
+    since: since || parisDateString(),
+    days: days && typeof days === 'object' ? structuredClone(days) : {},
+  }
+}
+
+
 export function sessionCookieForTests(sub) {
   cachedSessionSecret = process.env.SESSION_SECRET || 'test-session-secret'
   return 'ods9_session=' + signSession(sub)
 }
 
+// ========== Unique players ==========
+// A player is one Verimots identity: a Google account, or the guest minted per
+// APK install / browser. A signed-in person on the APK and the web is ONE
+// player; two guests on two devices stay two. The ledger keeps, per Paris day,
+// which identities played (a lookup, a find/training word or a Bingo play) and
+// from where: the APK (HttpURLConnection sends "Dalvik/…"), a phone browser or a
+// desktop browser. Only counts leave this module.
+const PLAYER_RETAIN_DAYS = 400
+let playersDb = null
+let playersSave = Promise.resolve()
+let playersTimer = null
+
+async function loadPlayers() {
+  if (playersDb) return playersDb
+  try {
+    const raw = JSON.parse(await readFile(PLAYERS_FILE, 'utf8'))
+    if (raw?.version !== 1 || !raw.days || typeof raw.days !== 'object' || Array.isArray(raw.days)) throw new Error('Invalid players file')
+    playersDb = raw
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('Players ledger unreadable, starting a new one:', err.message)
+    playersDb = { version: 1, since: parisDateString(), days: {} }
+  }
+  return playersDb
+}
+
+function schedulePlayersSave() {
+  if (playersTimer) return
+  playersTimer = setTimeout(() => {
+    playersTimer = null
+    const snapshot = structuredClone(playersDb)
+    playersSave = playersSave.then(() => writeJsonAtomic(PLAYERS_FILE, snapshot)).catch((err) => console.error('Players ledger save failed:', err?.message || err))
+  }, 1000)
+  playersTimer.unref?.()
+}
+
+/** Remember that `sub` played today from `platform`. Never throws. */
+export async function notePlayer(sub, platform) {
+  try {
+    if (typeof sub !== 'string' || !sub || !PLAYER_PLATFORMS.includes(platform)) return
+    const db = await loadPlayers()
+    const day = parisDateString()
+    const row = (db.days[day] ||= {})
+    const seen = (row[sub] ||= [])
+    if (seen.includes(platform)) return
+    seen.push(platform)
+    const oldDay = parisDateString(new Date(Date.now() - PLAYER_RETAIN_DAYS * 86400_000))
+    for (const key of Object.keys(db.days)) if (key < oldDay) delete db.days[key]
+    schedulePlayersSave()
+  } catch (err) {
+    console.error('Player note failed:', err?.message || err)
+  }
+}
+
+/** Unique players today, over 7 days and since records began, with the platform split. */
+export async function playerCounts(now = new Date()) {
+  await loadAuthDb()
+  await loadLeaderboards()
+  const db = await loadPlayers()
+  const today = parisDateString(now)
+  const weekStart = parisDateString(new Date(now.getTime() - 6 * 86400_000))
+  const windows = { '1d': today, '7d': weekStart, all: '' }
+  const players = { '1d': new Set(), '7d': new Set(), all: new Set() }
+  const split = {}
+  for (const key of Object.keys(windows)) split[key] = Object.fromEntries(PLAYER_PLATFORMS.map((p) => [p, new Set()]))
+  let since = ''
+  const seen = (sub, day, platforms = []) => {
+    if (typeof sub !== 'string' || !sub || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today) return
+    if (!since || day < since) since = day
+    for (const [key, start] of Object.entries(windows)) {
+      if (day < start) continue
+      players[key].add(sub)
+      for (const p of platforms) split[key][p]?.add(sub)
+    }
+  }
+  // History from before the ledger: lookups/finds and Bingo plays already
+  // carry the identity and the day, just not the platform.
+  for (const [sub, user] of Object.entries(authDb.users || {})) {
+    for (const day of Object.keys(user?.activity?.days || {})) seen(sub, day)
+  }
+  for (const board of Object.values(leaderboards || {})) {
+    for (const entry of board?.entries || []) {
+      const days = Object.keys(entry?.days || {})
+      if (days.length) for (const day of days) seen(entry.sub, day)
+      else if (typeof entry?.timestamp === 'string') seen(entry.sub, parisDateString(new Date(entry.timestamp)))
+    }
+  }
+  for (const [day, row] of Object.entries(db.days || {})) {
+    for (const [sub, platforms] of Object.entries(row || {})) seen(sub, day, Array.isArray(platforms) ? platforms : [])
+  }
+  const periods = {}
+  for (const key of Object.keys(windows)) {
+    periods[key] = { players: players[key].size, ...Object.fromEntries(PLAYER_PLATFORMS.map((p) => [p, split[key][p].size])) }
+  }
+  return { ok: true, today, since: since || null, platformSince: db.since || null, periods }
+}
+
 // ========== Handler ==========
+// ========== Révisions ==========
+const reviewLocks = new Map()
+
+export function reviewFileFor(sub) {
+  return join(REVIEWS_DIR, createHash('sha256').update(`verimots-reviews|${sub}`).digest('hex').slice(0, 40) + '.json')
+}
+
+async function withReviewLock(sub, fn) {
+  const prev = reviewLocks.get(sub) || Promise.resolve()
+  let release
+  const mine = new Promise((resolve) => { release = resolve })
+  const chain = prev.then(() => mine)
+  reviewLocks.set(sub, chain)
+  await prev
+  try {
+    return await fn()
+  } finally {
+    release()
+    if (reviewLocks.get(sub) === chain) reviewLocks.delete(sub)
+  }
+}
+
+/** A missing file is an empty list; an unreadable one is an error, never overwritten. */
+async function loadUserReviews(sub) {
+  let raw
+  try {
+    raw = await readFile(reviewFileFor(sub), 'utf8')
+  } catch (err) {
+    if (err.code === 'ENOENT') return []
+    throw err
+  }
+  return cleanReviews(JSON.parse(raw)?.items)
+}
+
 export async function handleOdsGame(req, res, url, helpers) {
   const { json } = helpers
   const path = url.pathname.replace(/\/$/, '') || url.pathname
@@ -2082,6 +2734,20 @@ export async function handleOdsGame(req, res, url, helpers) {
       return true
     }
     json(res, 200, await gameStats(), { 'Cache-Control': 'no-store' }, req.method)
+    return true
+  }
+
+  if (path === '/api/game/players') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      json(res, 405, { ok: false, error: 'GET only' }, {}, req.method)
+      return true
+    }
+    try {
+      json(res, 200, await playerCounts(), { 'Cache-Control': 'public, max-age=60' }, req.method)
+    } catch (err) {
+      console.error('Player counts failed:', err?.message || err)
+      json(res, 503, { ok: false, error: 'players_unavailable' }, { 'Cache-Control': 'no-store' }, req.method)
+    }
     return true
   }
 
@@ -2155,20 +2821,23 @@ export async function handleOdsGame(req, res, url, helpers) {
     const kids = category === 'kids' || (!category && url.searchParams.get('kids') === '1')
     const sessionSub = await getSessionFromRequest(req)
     const scope = String(url.searchParams.get('scope') || '').toLowerCase()
+    // `viewer` lets a page that only shows the board offer the right next step:
+    // 'none' (no player on this device), 'unnamed' (a numbered guest, not
+    // published) or 'named'.
+    const me = sessionSub ? await getMe(sessionSub) : null
+    const viewer = !me ? 'none' : me.needsName ? 'unnamed' : 'named'
+    const send = (board) => json(res, 200, { ...board, viewer }, { 'Cache-Control': 'no-store' }, req.method)
     if (category === 'combined') {
-      const board = await getCombinedBoard(lang, ['all', 'day', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub)
-      json(res, 200, board, { 'Cache-Control': 'no-store' }, req.method)
+      send(await getCombinedBoard(lang, ['all', 'day', '3d', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub))
       return true
     }
     if (ACTIVITY_CATEGORIES.includes(category)) {
-      const board = await getActivityBoard(category, lang, ['all', 'day', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub)
-      json(res, 200, board, { 'Cache-Control': 'no-store' }, req.method)
+      send(await getActivityBoard(category, lang, ['all', 'day', '3d', '7d', '30d'].includes(scope) ? scope : 'week', sessionSub))
       return true
     }
     const describe = (board) => Object.assign(board, { category: board.kids ? 'kids' : 'bingo', unit: 'points' })
     if (boardDateRange(scope)) {
-      const board = await getRollingBoard(lang, kids, scope, sessionSub)
-      json(res, 200, describe(board), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(await getRollingBoard(lang, kids, scope, sessionSub)))
       return true
     }
     if (scope === 'all') {
@@ -2176,7 +2845,7 @@ export async function handleOdsGame(req, res, url, helpers) {
         ? await getAnyGeneralBoard(kids, sessionSub)
         : await getGeneralBoard(lang, kids, sessionSub)
       general.kids = kids
-      json(res, 200, describe(general), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(general))
       return true
     }
     if (scope === 'day') {
@@ -2184,19 +2853,19 @@ export async function handleOdsGame(req, res, url, helpers) {
         ? await getAnyDayBoard(kids, sessionSub)
         : await getDayBoard(lang, kids, sessionSub)
       daily.kids = kids
-      json(res, 200, describe(daily), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(daily))
       return true
     }
     if (anyLanguage) {
       const board = await getAnyLeaderboard(kids, sessionSub)
       board.kids = kids
-      json(res, 200, describe(board), { 'Cache-Control': 'no-store' }, req.method)
+      send(describe(board))
       return true
     }
     const trailId = normalizeTrailId(url.searchParams.get('trailId'), lang, kids)
     const board = await getLeaderboard(trailId, sessionSub)
     board.kids = kids || trailKids(trailId)
-    json(res, 200, describe(board), { 'Cache-Control': 'no-store' }, req.method)
+    send(describe(board))
     return true
   }
 
@@ -2231,7 +2900,9 @@ export async function handleOdsGame(req, res, url, helpers) {
         json(res, 400, { ok: false, error: event.error }, { 'Cache-Control': 'no-store' }, req.method)
         return true
       }
-      const result = await recordActivity(sub, event)
+      const platform = playerPlatform(req, body)
+      const result = await recordActivity(sub, { ...event, platform })
+      if (!result.error) await notePlayer(sub, platform)
       const { status = 200, ...payload } = result
       json(res, status, { ok: !result.error, ...payload }, { 'Cache-Control': 'no-store' }, req.method)
     } catch (err) {
@@ -2290,7 +2961,9 @@ export async function handleOdsGame(req, res, url, helpers) {
         return true
       }
       const pseudo = user.name || 'Anonyme'
-      const result = await recordCompete(trailId, sessionSub, pseudo, scored)
+      const platform = playerPlatform(req, body)
+      const result = await recordCompete(trailId, sessionSub, pseudo, scored, platform)
+      if (result.ok) await notePlayer(sessionSub, platform)
       json(
         res,
         result.ok ? 200 : 400,
@@ -2327,10 +3000,12 @@ export async function handleOdsGame(req, res, url, helpers) {
       if (result.ok) {
         const secure = secureCookie(req, url)
         const cookie = `ods9_session=${result.sessionToken}; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax${secure}`
+        // The stored account: a name chosen as a guest follows the player here.
+        const me = await getMe(result.user.sub)
         json(
           res,
           200,
-          { ok: true, user: result.user, sessionToken: result.sessionToken },
+          { ok: true, user: me || result.user, sessionToken: result.sessionToken },
           { 'Set-Cookie': cookie, 'Cache-Control': 'no-store' },
           req.method
         )
@@ -2363,10 +3038,87 @@ export async function handleOdsGame(req, res, url, helpers) {
     json(
       res,
       200,
-      { ok: true, user: { sub: user.sub, name: user.name, picture: user.picture || '', guest: !!user.guest }, sessionToken },
+      { ok: true, user: { sub: user.sub, name: user.name, picture: user.picture || '', guest: !!user.guest, needsName: !!user.needsName }, sessionToken },
       { 'Set-Cookie': cookie, 'Cache-Control': 'no-store' },
       req.method
     )
+    return true
+  }
+
+  // Player name. GET ?name= says whether a name is free (while typing);
+  // POST { pseudo } names the session's player, or creates the player when
+  // this device has no session yet.
+  if (path === '/api/auth/pseudo') {
+    const noStore = { 'Cache-Control': 'no-store' }
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      if (!allowPseudoCheckRate(clientIp(req))) {
+        json(res, 429, { ok: false, error: 'too_many' }, { ...noStore, 'Retry-After': '60' }, req.method)
+        return true
+      }
+      try {
+        const sessionSub = await getSessionFromRequest(req)
+        json(res, 200, await checkPseudo(url.searchParams.get('name') ?? '', sessionSub), noStore, req.method)
+      } catch (err) {
+        console.error('Name check failed:', err?.code || err?.message || 'Error')
+        json(res, 503, { ok: false, error: 'pseudo_unavailable' }, noStore, req.method)
+      }
+      return true
+    }
+    if (req.method !== 'POST') {
+      json(res, 405, { ok: false, error: 'GET or POST' }, {}, req.method)
+      return true
+    }
+    if (!allowPseudoCheckRate(clientIp(req))) {
+      json(res, 429, { ok: false, error: 'too_many' }, { ...noStore, 'Retry-After': '60' }, req.method)
+      return true
+    }
+    let body
+    try {
+      body = await readJson(req)
+    } catch {
+      json(res, 400, { ok: false, error: 'invalid_pseudo', reason: 'empty' }, noStore, req.method)
+      return true
+    }
+    try {
+      const sessionSub = await getSessionFromRequest(req)
+      const known = sessionSub ? await getMe(sessionSub) : null
+      if (body?.owner && body.owner !== (known?.sub || '')) {
+        json(res, 409, { ok: false, error: 'session_changed' }, noStore, req.method)
+        return true
+      }
+      const asked = await checkPseudo(body?.pseudo, known?.sub || null)
+      if (!asked.available) {
+        const { available, pseudo, ...refusal } = asked
+        json(res, asked.error === 'pseudo_taken' ? 409 : 400, { ...refusal, ok: false }, noStore, req.method)
+        return true
+      }
+      const cleaned = { pseudo: asked.pseudo }
+      if (known?.name === cleaned.pseudo && !known.needsName) {
+        json(res, 200, { ok: true, user: known }, noStore, req.method)
+        return true
+      }
+      // A rename is limited per player, a new player per address. A refused
+      // name (invalid, reserved or taken) costs neither.
+      if (!(known ? allowPseudoRenameRate(known.sub) : allowPseudoCreateRate(clientIp(req)))) {
+        json(res, 429, { ok: false, error: 'too_many' }, { ...noStore, 'Retry-After': '600' }, req.method)
+        return true
+      }
+      const result = await setPseudo(cleaned.pseudo, known?.sub || null)
+      if (!result.ok) {
+        json(res, result.error === 'pseudo_taken' ? 409 : 400, result, noStore, req.method)
+        return true
+      }
+      const headers = { ...noStore }
+      const payload = { ok: true, user: result.user }
+      if (result.created) {
+        payload.sessionToken = signSession(result.user.sub)
+        headers['Set-Cookie'] = `ods9_session=${payload.sessionToken}; HttpOnly; Path=/; Max-Age=2592000; SameSite=Lax${secureCookie(req, url)}`
+      }
+      json(res, 200, payload, headers, req.method)
+    } catch (err) {
+      console.error('Name change failed:', err?.code || err?.message || 'Error')
+      json(res, 503, { ok: false, error: 'pseudo_unavailable' }, noStore, req.method)
+    }
     return true
   }
 
@@ -2386,6 +3138,58 @@ export async function handleOdsGame(req, res, url, helpers) {
       return true
     }
     json(res, 200, { ok: true, user }, { 'Cache-Control': 'no-store' }, req.method)
+    return true
+  }
+
+  // Révisions sync: the device sends its whole list, the server keeps the
+  // merge (latest change per draw, deletions included) and returns it.
+  if (path === '/api/game/reviews') {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'POST') {
+      json(res, 405, { ok: false, error: 'GET or POST' }, {}, req.method)
+      return true
+    }
+    const sessionSub = await getSessionFromRequest(req)
+    if (!sessionSub) {
+      json(res, 401, { ok: false, error: 'login_required' }, {}, req.method)
+      return true
+    }
+    if (isGuestSub(sessionSub)) {
+      json(res, 403, { ok: false, error: 'google_required' }, {}, req.method)
+      return true
+    }
+    if (req.method === 'POST' && !allowReviewRate(sessionSub)) {
+      json(res, 429, { ok: false, error: 'Too many requests' }, { 'Retry-After': '60' }, req.method)
+      return true
+    }
+    let body = null
+    if (req.method === 'POST') {
+      try {
+        body = await readJson(req, 400_000)
+      } catch {
+        json(res, 400, { ok: false, error: 'invalid_reviews' }, {}, req.method)
+        return true
+      }
+      if (body?.owner && body.owner !== sessionSub) {
+        json(res, 409, { ok: false, error: 'session_changed' }, {}, req.method)
+        return true
+      }
+    }
+    try {
+      const items = await withReviewLock(sessionSub, async () => {
+        const stored = await loadUserReviews(sessionSub)
+        if (req.method !== 'POST') return stored
+        const incoming = Array.isArray(body?.items) ? body.items.slice(0, REVIEW_LIMIT + REVIEW_TOMBSTONES) : []
+        const merged = mergeReviews(stored, incoming)
+        if (JSON.stringify(merged) !== JSON.stringify(stored)) {
+          await writeJsonAtomic(reviewFileFor(sessionSub), { version: 1, updatedAt: new Date().toISOString(), items: merged })
+        }
+        return merged
+      })
+      json(res, 200, { ok: true, items }, { 'Cache-Control': 'no-store' }, req.method)
+    } catch (err) {
+      console.error('Reviews request failed:', err?.code || err?.message || 'Error')
+      json(res, 500, { ok: false, error: 'reviews_unavailable' }, {}, req.method)
+    }
     return true
   }
 
@@ -2508,14 +3312,14 @@ export async function handleOdsGame(req, res, url, helpers) {
         ip: ctx.ip || ip,
       }
       await persistFeedback(row)
+      let mailed = false
       try {
-        await mailFeedback(row)
+        const result = await mailFeedback(row)
+        mailed = Boolean(result?.mailed)
       } catch (err) {
         console.error('feedback mail failed:', err?.message || err)
-        json(res, 502, { ok: false, error: 'mail_failed' }, { 'Cache-Control': 'no-store' }, req.method)
-        return true
       }
-      json(res, 200, { ok: true }, { 'Cache-Control': 'no-store' }, req.method)
+      json(res, 200, { ok: true, mailed }, { 'Cache-Control': 'no-store' }, req.method)
     } catch {
       json(res, 400, { ok: false, error: 'invalid' }, {}, req.method)
     }
@@ -2562,19 +3366,19 @@ export async function handleOdsGame(req, res, url, helpers) {
         ip: ctx.ip || ip,
       }
       await persistSignup(row)
+      let mailed = false
       try {
-        await mailSignup(row)
+        const result = await mailSignup(row)
+        mailed = Boolean(result?.mailed)
       } catch (err) {
         console.error('signup mail failed:', err?.message || err)
-        json(res, 502, { ok: false, error: 'mail_failed' }, { 'Cache-Control': 'no-store' }, req.method)
-        return true
       }
       try {
         await mailTesterInvite(row)
       } catch (err) {
         console.error('tester invite mail failed:', err?.message || err)
       }
-      json(res, 200, { ok: true, beta, newsletter, optin: beta ? PLAY_TESTING_URL : '' }, { 'Cache-Control': 'no-store' }, req.method)
+      json(res, 200, { ok: true, mailed, beta, newsletter, optin: beta ? PLAY_TESTING_URL : '' }, { 'Cache-Control': 'no-store' }, req.method)
     } catch {
       json(res, 400, { ok: false, error: 'invalid' }, {}, req.method)
     }
@@ -2582,6 +3386,10 @@ export async function handleOdsGame(req, res, url, helpers) {
   }
 
   return false
+}
+
+export function setSkipFeedbackMailForTests(skip = true) {
+  skipFeedbackMail = Boolean(skip)
 }
 
 export function resetGameStatsForTests(file, saltFile = null, leaderboardFile = null, authFile = null) {
@@ -2597,10 +3405,24 @@ export function resetGameStatsForTests(file, saltFile = null, leaderboardFile = 
   allowCompeteRate.clear()
   allowAuthRate.clear()
   allowHistoryRate.clear()
+  allowReviewRate.clear()
+  allowPseudoCheckRate.clear()
+  allowPseudoCreateRate.clear()
+  allowPseudoRenameRate.clear()
+  nameIndex = null
+  reviewLocks.clear()
+  // Tests never write the live review files.
+  REVIEWS_DIR = file ? String(file).replace(/\.json$/i, '-reviews') : join(tmpdir(), `ods9-reviews-test-${process.pid}`)
   saveChain = Promise.resolve()
   loadPromise = null
   trailSaltPromise = null
   skipFeedbackMail = true
+  hideUnnamed = false
+  playersDb = { version: 1, since: parisDateString(), days: {} }
+  if (playersTimer) clearTimeout(playersTimer)
+  playersTimer = null
+  // Tests never touch the live ledger, even when they pass no file.
+  PLAYERS_FILE = file ? String(file).replace(/\.json$/i, '-players.json') : join(tmpdir(), `ods9-players-test-${process.pid}.json`)
   if (file) {
     FEEDBACK_FILE = String(file).replace(/\.json$/i, '.jsonl')
     SIGNUP_FILE = String(file).replace(/\.json$/i, '-signup.jsonl')

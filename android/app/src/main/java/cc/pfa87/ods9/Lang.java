@@ -82,7 +82,9 @@ final class Lang {
     static Context wrap(Context base) {
         Locale locale = new Locale(get(base));
         Locale.setDefault(locale);
-        Configuration cfg = new Configuration(base.getResources().getConfiguration());
+        // Override only locale. Copying the whole configuration freezes
+        // screen dimensions at startup across rotations and split-screen.
+        Configuration cfg = new Configuration();
         cfg.setLocale(locale);
         return base.createConfigurationContext(cfg);
     }

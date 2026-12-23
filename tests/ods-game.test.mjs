@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,7 +48,7 @@ import { loadHistory, rememberWord, historyLabel, historyDayLabel, clearHistory 
 import { kidsWords, kidsLong } from '../web/kids.js'
 import { tileCount, encodeTiles, decodeRack } from '../web/tiles.js'
 import { competeAccepted, fetchLeaderboard } from '../web/competitive.js'
-import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=161'
+import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=166'
 
 test('rack tile usage assigns unmatched letters to blanks', () => {
   assert.deepEqual([...usedTiles('A?O', 'AÑO')].sort((a, b) => a - b), [0, 1, 2])
@@ -66,6 +67,7 @@ const {
   recordPercent,
   gameStats,
   resetGameStatsForTests,
+  setSkipFeedbackMailForTests,
   handleOdsGame,
   isoWeekTrailId,
   officialPlays,
@@ -229,28 +231,41 @@ test('each language names its source and links concise copy to full dictionary n
   assert.match(t('dict_blurb_wow24'), /WGPO \(Official Words 2024\)/)
   assert.match(t('dict_blurb_rla'), /RLA-ES/)
   assert.match(t('dict_blurb_rla'), /Not the official FILE/)
-  assert.match(t('about_p3'), /Dictionaries/)
+  // The trademark notice lives on the Dictionaries pages since 16 Sep 2026;
+  // About points there (checked page by page below).
+  assert.match(t('about_p3'), /See Dictionaries/)
   setLang('fr')
   assert.match(t('dict_blurb_ods'), /communautaire/)
   assert.match(t('dict_blurb_ods'), /pas l’Officiel du Scrabble/)
   assert.match(t('dict_blurb_wow24'), /Official Words 2024/)
-  assert.match(t('about_p3'), /Dictionnaires/)
+  assert.match(t('about_p3'), /détaillées dans Dictionnaires/)
   setLang('es')
   assert.match(t('dict_blurb_ods'), /comunitaria/)
-  assert.match(t('about_p3'), /Diccionaris|Diccionarios/)
+  assert.match(t('about_p3'), /en Diccionarios/)
   setLang('ca')
   assert.equal(t('dict_name_disc'), 'DISC')
   assert.match(t('dict_blurb_disc'), /DISC/)
   assert.match(t('dict_blurb_disc'), /Joan Montané/)
   assert.match(t('dict_blurb_ods'), /comunitària/)
-  assert.match(t('about_p3'), /Diccionaris|Diccionarios/)
-  // Catalan is the only language whose list is a real Scrabble dictionary, so
-  // it names its source instead of disclaiming an official one.
-  const notices = await readFile(new URL('../web/dictionaries.html', import.meta.url), 'utf8')
-  assert.match(notices, /SCRABBLE is a trademark/)
-  assert.match(notices, /Joan Montané/)
+  assert.match(t('about_p3'), /a Diccionaris/)
   setLang('fr')
   assert.match(t('dict_blurb_disc'), /catalan/)
+})
+
+test('every Dictionaries page carries the trademark notice', async () => {
+  const pages = {
+    'dictionaries.html': /SCRABBLE is a trademark of Mattel/,
+    'dictionnaires.html': /SCRABBLE est une marque déposée de Mattel/,
+    'diccionarios.html': /SCRABBLE es una marca registrada de Mattel/,
+    'diccionaris.html': /SCRABBLE és una marca registrada de Mattel/,
+  }
+  for (const [page, notice] of Object.entries(pages)) {
+    const html = await readFile(new URL(`../web/${page}`, import.meta.url), 'utf8')
+    assert.match(html, notice, page)
+  }
+  // Catalan is the only language whose list is a real Scrabble dictionary, so
+  // it names its source instead of disclaiming an official one.
+  assert.match(await readFile(new URL('../web/diccionaris.html', import.meta.url), 'utf8'), /Joan Montané/)
 })
 
 test('English defaults to WGPO WOW24 and names the list everywhere', () => {
@@ -341,6 +356,13 @@ test('definitions keep a Wiktionnaire URL and link content words', () => {
   assert.match(html, /data-form-of="liseré"/)
   assert.match(html, /data-form-of="lisérage"/)
   assert.doesNotMatch(html, /data-form-of="ou"/)
+  const short = linkifyDef('Dans l’eau, près d’une école, qu’ils.', escape)
+  assert.match(short, /data-form-of="eau"/)
+  assert.doesNotMatch(short, /data-form-of="(?:une|ils)"/)
+  const elided = linkifyDef('Action d’arroser, aujourd’hui ; a bird’s nest.', escape)
+  assert.match(elided, / d’<button[^>]*data-form-of="arroser">arroser<\/button>,/)
+  assert.match(elided, /data-form-of="aujourd’hui"/)
+  assert.match(elided, /data-form-of="bird">bird<\/button>’s /)
   const inflection = linkifyDef("Deuxième personne du pluriel de l’indicatif présent du verbe taler.", escape)
   assert.match(inflection, /data-form-of="taler"/)
   assert.doesNotMatch(inflection, /data-form-of="personne"/)
@@ -1323,6 +1345,70 @@ test('feedback endpoint stores a comment and rejects empty ones', async () => {
   assert.doesNotMatch(stored, /spam bot/)
 })
 
+test('feedback mails through MAIL_RELAY_URL and still succeeds when the relay errors', async () => {
+  const prevUrl = process.env.MAIL_RELAY_URL
+  const prevSecret = process.env.MAIL_RELAY_SECRET
+  let relayStatus = 200
+  const received = []
+  const relay = createServer(async (req, res) => {
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    received.push({
+      method: req.method,
+      url: req.url,
+      auth: req.headers.authorization || '',
+      body: JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'),
+    })
+    res.writeHead(relayStatus, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify(relayStatus === 200 ? { ok: true } : { ok: false, error: 'method not allowed' }))
+  })
+  await new Promise((resolve) => relay.listen(0, '127.0.0.1', resolve))
+  try {
+    const { port } = relay.address()
+    process.env.MAIL_RELAY_URL = `http://127.0.0.1:${port}/send`
+    process.env.MAIL_RELAY_SECRET = 'relay-test-token'
+    resetGameStatsForTests(
+      join(dir, 'feedback-relay.json'),
+      join(dir, 'feedback-relay-salt.txt'),
+      join(dir, 'feedback-relay-board.json'),
+      join(dir, 'feedback-relay-auth.json')
+    )
+    setSkipFeedbackMailForTests(false)
+    const sent = await postFeedback({
+      message: 'Est-ce possible de ranger les lettres par ordre alphabétique ?',
+      name: 'Irène',
+      lang: 'fr',
+      source: 'android',
+    })
+    assert.equal(sent.status, 200)
+    assert.equal(sent.body.ok, true)
+    assert.equal(sent.body.mailed, true)
+    assert.equal(received.length, 1)
+    assert.equal(received[0].auth, 'Bearer relay-test-token')
+    assert.match(received[0].body.text, /ordre alphabétique/)
+
+    // A 405 from a mismatched relay still persists the feedback and replies 200.
+    relayStatus = 405
+    const degraded = await postFeedback({
+      message: 'Message envoyé pendant une coupure du relais mail.',
+      lang: 'fr',
+      source: 'web',
+    })
+    assert.equal(degraded.status, 200)
+    assert.equal(degraded.body.ok, true)
+    assert.equal(degraded.body.mailed, false)
+    const stored = await readFile(join(dir, 'feedback-relay.jsonl'), 'utf8')
+    assert.match(stored, /coupure du relais mail/)
+  } finally {
+    setSkipFeedbackMailForTests(true)
+    if (prevUrl === undefined) delete process.env.MAIL_RELAY_URL
+    else process.env.MAIL_RELAY_URL = prevUrl
+    if (prevSecret === undefined) delete process.env.MAIL_RELAY_SECRET
+    else process.env.MAIL_RELAY_SECRET = prevSecret
+    await new Promise((resolve) => relay.close(resolve))
+  }
+})
+
 test.after(async () => {
   await rm(dir, { recursive: true, force: true })
 })
@@ -1359,8 +1445,12 @@ test('guest identities: incremental userNNNNNN pseudo, board row, idempotent ses
   const { plays } = await officialPlays(trail.trailId)
   const ok = await postCompete(cookie, { percent: 50, word: plays[0].word, lang: 'fr' })
   assert.equal(ok.ok, true)
+  // A numbered guest is ranked under its number, and is known to need a name.
   const board = await apiRequest('GET', `/api/game/board?lang=fr`, cookie)
   assert.equal(board.body.me?.pseudo, first.body.user.name, 'the guest is on the board under its pseudo')
+  assert.equal(board.body.viewer, 'unnamed')
+  assert.equal(board.body.needsName, undefined, 'its row is published')
+  assert.equal(me.body.user.needsName, true)
 
   // Google sign-in from the guest device adopts the row and the stats.
   await mergeGoogleUserForTests('google-42', 'Ada', '')

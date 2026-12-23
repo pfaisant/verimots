@@ -1,0 +1,36 @@
+<resources>
+    <string name="preparing_rack">Preparing your rack…</string>
+    <string name="rack_shuffle">Shuffle</string>
+    <string name="rack_undo">Remove last tile</string>
+    <string name="rack_sort">Sort tiles A to Z</string>
+    <string name="rack_title">Your rack</string>
+    <string name="rack_tap">Tap the tiles or type your word</string>
+    <plurals name="rack_count">
+        <item quantity="one">%1$d of %2$d tiles</item>
+        <item quantity="other">%1$d of %2$d tiles</item>
+    </plurals>
+    <string name="hub_play">Play</string>
+    <string name="hub_challenge">Weekly challenge</string>
+    <string name="hub_modes">Practice</string>
+    <string name="game_options_label">Game actions</string>
+    <string name="bingo_goal">Find the word worth the most. One word per rack.</string>
+    <string name="goal_kids">Find a word with these letters.</string>
+    <string name="bingo_pass_sure" formatted="false">Confirm · 0%</string>
+    <string name="training_goal_all">Find all words with %1$d or more tiles.</string>
+    <string name="training_goal_exact">Find all words with %1$d tiles.</string>
+    <string name="training_goal_small">Find the two- and three-tile words.</string>
+    <string name="progress_recent">Recent scores</string>
+    <string name="preview_profile">Your games are separate from Verimots. Google sync is available in the main app.</string>
+    <string name="preview_reviews">Reviews are saved in Verimots Preview on this device.</string>
+    <plurals name="more_answers">
+        <item quantity="one">Show the last word</item>
+        <item quantity="other">Show more words · %1$d</item>
+    </plurals>
+    <string name="training_answers">Answers</string>
+    <string name="training_assist">With help · %1$d</string>
+    <string name="joker_closed">Blank · 0 points</string>
+    <string name="point_one">%1$d pt</string>
+    <string name="add_blank">Add a blank</string>
+    <string name="remove_blank">Remove blank</string>
+    <string name="training_rounds">%1$d/%2$d racks</string>
+</resources>

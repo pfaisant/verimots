@@ -69,6 +69,13 @@ final class CompetitiveMode {
     private int authGeneration;
     private boolean disposed;
     private CancellationSignal credentialCancellation;
+    /** A Google attempt is running (sheet, server or browser round trip). */
+    private boolean signInPending;
+    /** The browser has the sign-in, and since then this screen has gone out of sight. */
+    private boolean browserOpen;
+    private boolean browserLeft;
+    /** The last attempt ended without an account: Options offers the browser and the log. */
+    private boolean signInTrouble;
 
     private boolean active() {
         return !disposed && !activity.isFinishing() && !activity.isDestroyed();
@@ -98,7 +105,7 @@ final class CompetitiveMode {
         return Session.loggedIn(activity);
     }
 
-    /** Guest or Google — either identity can be ranked. */
+    /** Guest or Google — either identity is counted. */
     boolean ranked() {
         return Session.hasSession(activity);
     }
@@ -107,25 +114,57 @@ final class CompetitiveMode {
         return Session.isGuest(activity);
     }
 
-    private boolean guestInFlight;
+    /** A player the boards can show: a Google account, or a guest with a chosen name. */
+    boolean named() {
+        return Session.hasSession(activity) && !Session.needsName(activity);
+    }
+
     private boolean sessionRefreshing;
     private boolean sessionOffline;
     private long sessionCheckedAt;
     private Runnable sessionChanged;
+    private Runnable nameNeeded;
 
     void setSessionChanged(Runnable callback) { sessionChanged = callback; }
+    /** Called when the server has just said this device has no named player. */
+    void setNameNeeded(Runnable callback) { nameNeeded = callback; }
     boolean sessionOffline() { return sessionOffline; }
 
     private void notifySessionChanged() {
         if (active() && sessionChanged != null) sessionChanged.run();
     }
 
+    private void askForName() {
+        if (active() && !signInPending && nameNeeded != null) nameNeeded.run();
+    }
+
+    void stopped() {
+        browserLeft = browserOpen;
+    }
+
+    /** Back on screen. A browser that handed nothing back was closed or left there: the player can
+     *  be asked for a name again. Its page stays valid, so finishing it later still signs in. */
+    void resumed() {
+        if (browserLeft) {
+            browserOpen = browserLeft = false;
+            signInFailed("back from the browser without a sign-in");
+        }
+        refreshSession();
+    }
+
     /** Confirm saved identity without turning a network failure into a sign-out. */
     void refreshSession() {
-        if (!active() || sessionRefreshing || System.currentTimeMillis() - sessionCheckedAt < 30_000) return;
+        refreshSession(false);
+    }
+
+    /** now: skip the 30-second rest between checks (after a sign-out, or a tap that needs a player).
+     *  A device without a session asks too: the answer "none" is what opens the name dialog,
+     *  and no answer leaves the app as it is, offline. Nothing is created here any more. */
+    void refreshSession(boolean now) {
+        if (!active() || sessionRefreshing) return;
+        if (!now && System.currentTimeMillis() - sessionCheckedAt < 30_000) return;
         final int generation = authGeneration;
         final String requestedToken = Session.token(activity);
-        if (requestedToken.isEmpty()) { ensureGuest(null); return; }
         sessionRefreshing = true;
         RemoteApi.fetchMe(requestedToken, new RemoteApi.AuthCb() {
             @Override public void ok(JSONObject user, String token) {
@@ -135,15 +174,24 @@ final class CompetitiveMode {
                 sessionOffline = false;
                 Session.save(activity, token, user);
                 notifySessionChanged();
+                if (Session.needsName(activity)) askForName();
             }
             @Override public void error(String message) {
                 sessionRefreshing = false;
                 if (!currentAuth(generation) || !requestedToken.equals(Session.token(activity))) return;
                 sessionCheckedAt = System.currentTimeMillis();
-                if ("not_logged_in".equals(message)) {
-                    signOut();
+                if (!requestedToken.isEmpty()) DiagLog.w("session", "saved session check failed: " + message);
+                if ("not_logged_in".equals(message) && signInPending) {
+                    // Closing the Google sheet resumes the activity and runs this
+                    // check; a full sign-out here would cancel the attempt in flight.
+                    Session.clear(activity);
                     notifySessionChanged();
-                    ensureGuest(null);
+                } else if ("not_logged_in".equals(message)) {
+                    if (!requestedToken.isEmpty()) signOut();
+                    sessionCheckedAt = System.currentTimeMillis();
+                    sessionOffline = false;
+                    notifySessionChanged();
+                    askForName();
                 } else {
                     sessionOffline = true;
                     notifySessionChanged();
@@ -152,38 +200,32 @@ final class CompetitiveMode {
         });
     }
 
-
-    /** Make sure the device holds some server identity: keep the Google or
-     *  guest session it has, otherwise mint a "user100001" guest. onReady
-     *  runs only once a session exists. */
-    void ensureGuest(Runnable onReady) {
+    /** Run onReady when the device holds a server identity. Without one the
+     *  server is asked (at most every 30 seconds): when it knows none, the name
+     *  dialog opens and what was about to be recorded is dropped, as on the web. */
+    void ensurePlayer(Runnable onReady) {
         if (!active()) return;
         if (ranked()) {
             if (onReady != null) onReady.run();
             return;
         }
-        if (guestInFlight) return;
-        guestInFlight = true;
-        final int generation = authGeneration;
-        RemoteApi.guest(new RemoteApi.AuthCb() {
-            @Override
-            public void ok(JSONObject user, String sessionToken) {
-                guestInFlight = false;
-                if (!currentAuth(generation) || ranked()) return;
-                sessionOffline = false;
-                Session.save(activity, sessionToken, user);
-                notifySessionChanged();
-                if (onReady != null) onReady.run();
-            }
+        refreshSession();
+    }
 
-            @Override
-            public void error(String message) {
-                guestInFlight = false;
-                if (!currentAuth(generation)) return;
-                sessionOffline = true;
-                notifySessionChanged();
-            }
-        });
+    /** The name dialog has named this device's player (a new one, or the guest it had). */
+    void playerNamed(JSONObject user, String sessionToken) {
+        // Kept even when the screen is closing: the server already knows the name.
+        Session.save(activity, sessionToken, user);
+        if (!active()) return;
+        authGeneration++;
+        sessionOffline = false;
+        sessionCheckedAt = System.currentTimeMillis();
+        notifySessionChanged();
+    }
+
+    /** What a numbered guest has played so far (0 when unknown). */
+    int waitingActivities() {
+        return Session.needsName(activity) ? Session.activities(activity) : 0;
     }
 
     String userName() {
@@ -194,16 +236,49 @@ final class CompetitiveMode {
         return Session.picture(activity);
     }
 
+    boolean signInTrouble() {
+        return signInTrouble;
+    }
+
     void signIn(Runnable onSuccess) {
         if (!active()) return;
         authGeneration++;
         if (credentialCancellation != null) credentialCancellation.cancel();
+        signInPending = true;
+        signInTrouble = false;
+        browserOpen = browserLeft = false;
+        DiagLog.i("auth", "Google sign-in tapped (session: " + (loggedIn() ? "Google" : guest() ? "guest" : "none") + ")");
         requestGoogle(true, onSuccess);
+    }
+
+    /** "Sign in with the browser" under the Google button, after an attempt failed. */
+    void signInWithBrowser() {
+        if (!active()) return;
+        authGeneration++;
+        if (credentialCancellation != null) credentialCancellation.cancel();
+        DiagLog.i("auth", "browser sign-in tapped");
+        openWebSignIn();
+    }
+
+    /** The attempt ended without an account; repaint so Options shows the way out. */
+    private void signInFailed(String why) {
+        signInPending = false;
+        signInTrouble = true;
+        DiagLog.w("auth", why);
+        notifySessionChanged();
+        // Google was chosen from the name dialog and did not finish: a device
+        // still without a named player is asked again.
+        if (!named()) refreshSession(true);
+    }
+
+    private void ignored(String step) {
+        DiagLog.w("auth", step + " ignored: a newer attempt, a sign-out or a closed screen replaced it");
     }
 
     private void requestGoogle(boolean buttonFlow, Runnable onSuccess) {
         if (!active()) return;
         final int generation = authGeneration;
+        final String flow = buttonFlow ? "Sign in with Google" : "Google account sheet";
         try {
             CredentialManager mgr = CredentialManager.create(activity);
             GetCredentialRequest.Builder req = new GetCredentialRequest.Builder();
@@ -222,6 +297,7 @@ final class CompetitiveMode {
                                 .build());
             }
             credentialCancellation = new CancellationSignal();
+            DiagLog.i("auth", flow + ": asking Google Play services");
             mgr.getCredentialAsync(
                     activity,
                     req.build(),
@@ -230,16 +306,34 @@ final class CompetitiveMode {
                     new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                         @Override
                         public void onResult(GetCredentialResponse result) {
+                            DiagLog.i("auth", flow + ": Google returned a " + result.getCredential().getType());
                             if (currentAuth(generation)) handleResult(result, onSuccess, generation);
+                            else ignored("Google's answer");
                         }
 
                         @Override
                         public void onError(GetCredentialException e) {
-                            if (!currentAuth(generation)) return;
-                            if (e instanceof GetCredentialCancellationException) return;
-                            // Any button-flow failure (missing SHA-1 client, stale Play
-                            // services…) retries the account bottom sheet before falling
-                            // back to the browser.
+                            DiagLog.w("auth", flow + " failed: " + DiagLog.describe(e));
+                            if (!currentAuth(generation)) {
+                                ignored("Google's error");
+                                return;
+                            }
+                            boolean cancellation = e instanceof GetCredentialCancellationException;
+                            if (AuthDiag.userCancelled(cancellation, e.getMessage())) {
+                                signInFailed("closed before an account was chosen");
+                                return;
+                            }
+                            if (AuthDiag.googleRejectedApp(e.getMessage())) {
+                                // The account sheet would hit the same refusal: this copy's
+                                // certificate is not registered for the Verimots client.
+                                DiagLog.w("auth", "Google refused this copy of the app (certificate SHA-1 "
+                                        + DiagLog.signer(activity, "SHA-1") + "); continuing in the browser");
+                                Toast.makeText(activity, R.string.google_browser_fallback, Toast.LENGTH_LONG).show();
+                                openWebSignIn();
+                                return;
+                            }
+                            // Any other button-flow failure (stale Play services…) retries
+                            // the account bottom sheet before falling back to the browser.
                             if (buttonFlow) {
                                 requestGoogle(false, onSuccess);
                                 return;
@@ -248,6 +342,7 @@ final class CompetitiveMode {
                         }
                     });
         } catch (Exception e) {
+            DiagLog.error("auth", flow + " could not start", e);
             if (currentAuth(generation)) openWebSignIn();
         }
     }
@@ -267,10 +362,20 @@ final class CompetitiveMode {
         Intent intent = new Intent(Intent.ACTION_VIEW, uri);
         intent.addCategory(Intent.CATEGORY_BROWSABLE);
         intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY);
+        // Until the browser hands back, the card offers the browser and the log
+        // again: a player who gives up there comes back to a way forward.
+        signInPending = true;
+        signInTrouble = true;
         try {
             activity.startActivity(intent);
+            browserOpen = true;
+            browserLeft = false;
+            DiagLog.i("auth", "browser sign-in opened (" + uri.getPath() + ", lang " + lang + ")");
+            notifySessionChanged();
         } catch (Exception e) {
+            DiagLog.error("auth", "no browser could open the sign-in page", e);
             Toast.makeText(activity, activity.getString(R.string.google_unavailable), Toast.LENGTH_LONG).show();
+            signInFailed("browser sign-in could not open");
         }
     }
 
@@ -286,26 +391,41 @@ final class CompetitiveMode {
 
     void finishWebSignIn(String token, String state, Runnable onSuccess) {
         if (!active() || token == null || token.isEmpty()) return;
+        DiagLog.i("auth", "browser handed the sign-in back to the app");
+        browserOpen = browserLeft = false;
         if (!consumeBrowserState(state)) {
             Toast.makeText(activity, R.string.google_unavailable, Toast.LENGTH_SHORT).show();
+            signInFailed("browser hand-back refused: it does not match the last attempt started here, or is over 10 minutes old");
             return;
         }
         final int generation = ++authGeneration;
+        // Until the server has confirmed it, a check of the old session must not end this one.
+        signInPending = true;
         RemoteApi.fetchMe(token, new RemoteApi.AuthCb() {
             @Override
             public void ok(JSONObject user, String sessionToken) {
-                if (!currentAuth(generation)) return;
+                if (!currentAuth(generation)) {
+                    ignored("browser sign-in");
+                    return;
+                }
                 Session.save(activity, sessionToken, user);
                 sessionOffline = false;
                 sessionCheckedAt = System.currentTimeMillis();
+                signInPending = false;
+                signInTrouble = false;
+                DiagLog.i("auth", "signed in through the browser");
                 Toast.makeText(activity, activity.getString(R.string.signed_in, user.optString("name")), Toast.LENGTH_SHORT).show();
                 if (onSuccess != null) onSuccess.run();
             }
 
             @Override
             public void error(String message) {
-                if (!currentAuth(generation)) return;
+                if (!currentAuth(generation)) {
+                    ignored("browser sign-in error");
+                    return;
+                }
                 Toast.makeText(activity, R.string.google_unavailable, Toast.LENGTH_SHORT).show();
+                signInFailed("browser sign-in: the server did not confirm the session (" + message + ")");
             }
         });
     }
@@ -314,7 +434,9 @@ final class CompetitiveMode {
      *  without a highlighted line until the next sign-in. */
     void signOut() {
         authGeneration++;
-        guestInFlight = false;
+        signInPending = false;
+        signInTrouble = false;
+        browserOpen = browserLeft = false;
         if (credentialCancellation != null) credentialCancellation.cancel();
         activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit()
                 .remove(KEY_BROWSER_STATE).remove(KEY_BROWSER_STARTED).apply();
@@ -342,27 +464,40 @@ final class CompetitiveMode {
                     google = GoogleIdTokenCredential.createFrom(cred.getData());
                 }
                 String idToken = google.getIdToken();
+                DiagLog.i("auth", "sending Google's ID token to the Verimots server");
                 RemoteApi.authGoogle(idToken, new RemoteApi.AuthCb() {
                     @Override
                     public void ok(JSONObject user, String sessionToken) {
-                        if (!currentAuth(generation)) return;
+                        if (!currentAuth(generation)) {
+                            ignored("server sign-in");
+                            return;
+                        }
                         activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit()
                                 .remove(KEY_BROWSER_STATE).remove(KEY_BROWSER_STARTED).apply();
                         Session.save(activity, sessionToken, user);
                         sessionOffline = false;
                         sessionCheckedAt = System.currentTimeMillis();
+                        signInPending = false;
+                        signInTrouble = false;
+                        DiagLog.i("auth", "signed in");
                         Toast.makeText(activity, activity.getString(R.string.signed_in, user.optString("name")), Toast.LENGTH_SHORT).show();
                         if (onSuccess != null) onSuccess.run();
                     }
 
                     @Override
                     public void error(String message) {
-                        if (!currentAuth(generation)) return;
+                        if (!currentAuth(generation)) {
+                            ignored("server sign-in error");
+                            return;
+                        }
                         Toast.makeText(activity, R.string.google_unavailable, Toast.LENGTH_SHORT).show();
+                        signInFailed("the Verimots server refused the Google token: " + message);
                     }
                 });
             } catch (Exception e) {
+                DiagLog.error("auth", "Google's answer held no usable ID token", e);
                 Toast.makeText(activity, activity.getString(R.string.google_bad_token), Toast.LENGTH_SHORT).show();
+                signInFailed("sign-in stopped: no ID token");
             }
         });
     }
@@ -769,7 +904,7 @@ final class CompetitiveMode {
                     if ("not_logged_in".equals(message)) {
                         signOut();
                         notifySessionChanged();
-                        ensureGuest(null);
+                        refreshSession(true);
                     }
                     Toast.makeText(activity, activity.getString(R.string.score_local_only), Toast.LENGTH_SHORT).show();
                 }

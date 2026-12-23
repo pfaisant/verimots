@@ -1,9 +1,9 @@
-import { activityId, recordActivity } from './activity.js?v=161'
-import { getCurrentUser } from './competitive.js?v=161'
-import { t, getLang, getDict, getEsEdition, dictLabel, LANGS } from './i18n.js?v=161'
-import { flagSvg } from './flags.js?v=161'
-import { favButtonHtml, paintFavStar } from './favorites.js?v=161'
-import { tileSpec, encodeTiles, decodeRack, tileTokens, tileCount, usesHardTiles, blankTargets, isBlankTile, tileGlyph } from './tiles.js?v=161'
+import { activityId, recordActivity } from './activity.js?v=166'
+import { getCurrentUser } from './competitive.js?v=166'
+import { t, getLang, getDict, getEsEdition, dictLabel, LANGS } from './i18n.js?v=166'
+import { flagSvg } from './flags.js?v=166'
+import { favButtonHtml, paintFavStar } from './favorites.js?v=166'
+import { tileSpec, encodeTiles, decodeRack, tileTokens, tileCount, usesHardTiles, blankTargets, isBlankTile, tileGlyph } from './tiles.js?v=166'
 
 const CAT_KEYS = new Set(['bingo', 'long', 'hard'])
 
@@ -282,6 +282,8 @@ export function parseRack(raw, maxTiles = 7) {
     .normalize('NFC')
     .replace(/ñ/gi, nTilde)
     .replace(/ç/gi, ca ? cCedilla : 'c')
+    .replace(/œ/gi, 'oe')
+    .replace(/æ/gi, 'ae')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
@@ -359,7 +361,7 @@ const DEF_STOP = new Set([
   'est', 'etre', 'fait', 'faire', 'les', 'lors', 'mais', 'meme', 'moins', 'ont',
   'parmi', 'pas', 'pendant', 'plus', 'pour', 'quand', 'que', 'qui', 'sans',
   'selon', 'sont', 'sous', 'sur', 'tout', 'toute', 'toutes', 'tous', 'tres',
-  'une', 'vers',
+  'une', 'vers', 'ils', 'eux', 'una',
 ])
 
 export function extractFormOf(text) {
@@ -481,17 +483,19 @@ export function linkifyDef(text, escapeHtml) {
       `<button type="button" class="form-of" data-form-of="${escapeHtml(root)}">$1</button>`
     )
   }
-  return raw.replace(/([A-Za-zÀ-ÿŒœ][A-Za-zÀ-ÿŒœ''’-]*)|([^A-Za-zÀ-ÿŒœ]+)/g, (all, word, sep) => {
+  return raw.replace(/([A-Za-zÀ-ÿŒœ][A-Za-zÀ-ÿŒœ''’-]*)|([^A-Za-zÀ-ÿŒœ]+)/g, (all, token, sep) => {
     if (sep != null) return escapeHtml(sep)
+    // "l’eau" leads to "eau", "bird’s" to "bird"; "aujourd’hui" stays whole.
+    const [, before, word, after] = token.match(/^((?:(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu)['’](?=[A-Za-zÀ-ÿŒœ]))?)(.*?)((?:['’]s?)?)$/i)
     const folded = foldWord(word)
-    if (folded.length < 4 || DEF_STOP.has(folded)) return escapeHtml(word)
-    return `<button type="button" class="form-of" data-form-of="${escapeHtml(word)}">${escapeHtml(word)}</button>`
+    if (folded.length < (before ? 3 : 4) || DEF_STOP.has(folded)) return escapeHtml(token)
+    return `${escapeHtml(before)}<button type="button" class="form-of" data-form-of="${escapeHtml(word)}">${escapeHtml(word)}</button>${escapeHtml(after)}`
   })
 }
 
 /** Match real letters first, as the scorer does. Picks only choose between
  * blanks for letters that have no remaining real tile. */
-function tileAssignments(tiles, word, picks = null) {
+export function tileAssignments(tiles, word, picks = null) {
   const rackCodes = [...encW(tiles)]
   const wordCodes = [...encW(word)]
   const assigned = new Map()
@@ -536,6 +540,28 @@ export function blankIndexes(tiles) {
   return [...encW(tiles)].flatMap((code, i) => (isBlankTile(code) ? [i] : []))
 }
 
+/** Persisted alphabetical rack preference (shared by games, Révisions, and Options). */
+export function readRackAlpha() {
+  try {
+    return localStorage.getItem('verimots-rack-alpha') === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setRackAlpha(on) {
+  const alpha = Boolean(on)
+  try {
+    localStorage.setItem('verimots-rack-alpha', alpha ? '1' : '0')
+  } catch {
+    /* private mode */
+  }
+  if (typeof document !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    document.dispatchEvent(new CustomEvent('verimots-rack-alpha', { detail: { alpha } }))
+  }
+  return alpha
+}
+
 /** Display order for the rack. Official `tiles` string stays in deal order. */
 export function rackDisplayOrder(tiles, alpha) {
   const rack = tileTokens(String(tiles || ''), getLang(), getEsEdition())
@@ -549,6 +575,21 @@ export function rackDisplayOrder(tiles, alpha) {
     if (blank(ca) !== blank(cb)) return blank(ca) ? 1 : -1
     return ca.localeCompare(cb, lang) || a - b
   })
+}
+
+/** Shuffled display order. Two equal letters trading places would look like
+ *  nothing happened, so the first letter always changes when it can. */
+export function shuffledOrder(tiles, order, random = Math.random) {
+  const rack = tileTokens(String(tiles || ''), getLang(), getEsEdition())
+  const out = [...order]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  if (out.some((tile, i) => rack[tile] !== rack[order[i]])) return out
+  const other = out.findIndex((tile) => rack[tile] !== rack[out[0]])
+  if (other > 0) [out[0], out[other]] = [out[other], out[0]]
+  return out
 }
 
 function guessCategory(list, tiles) {
@@ -637,7 +678,7 @@ export function rememberKidsFound(storage) {
   return n
 }
 
-export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define, isCompetitive, isKids, isTraining, onDeal, onPlayed }) {
+export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define, isCompetitive, isKids, isTraining, onDeal, onPlayed, onMissed }) {
   // One source of truth for the header title: the game the user picked,
   // nothing else. Deal categories ("hard letters", "long word"…) never leak
   // in — they read as the app hopping between games on every deal.
@@ -683,6 +724,9 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   const trainingTimerEl = document.getElementById('training-timer')
   const trainingRevealBtn = document.getElementById('training-reveal')
   const alphaBtn = document.getElementById('game-alpha')
+  const shuffleBtn = document.getElementById('game-shuffle')
+  const undoBtn = document.getElementById('game-undo')
+  const goalEl = document.getElementById('game-goal')
   const trainingFoundEl = document.getElementById('training-found')
   const skipBtn = document.getElementById('game-skip')
   const trainingHintBtn = document.getElementById('training-hint')
@@ -750,6 +794,10 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
 
   let rack = ''
   let rackAlpha = false
+  // Order after "Shuffle", for this rack only (null: deal order or A–Z).
+  let rackOrder = null
+  // Bingo: passing costs the round, so it takes two taps.
+  let passArmed = 0
   let catalog = []
   let best = null
   let category = 'bingo'
@@ -798,11 +846,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
   const trainingPresetSelect = document.getElementById('training-preset-select')
   const trainingMinBtn = document.getElementById('training-min')
-  try {
-    rackAlpha = localStorage.getItem('verimots-rack-alpha') === '1'
-  } catch {
-    /* private mode */
-  }
+  rackAlpha = readRackAlpha()
 
   function kidsOn() {
     return typeof isKids === 'function' ? isKids() : !!isKids
@@ -949,6 +993,25 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
       && !!(typeof isCompetitive === 'function' && isCompetitive())
   }
 
+  // Révisions: a round that ended without the words that mattered goes to
+  // review.js. Kids rounds are not saved (any valid word wins there).
+  function bestTies() {
+    return best ? catalog.filter((w) => w.pts === best.pts).slice(0, 3) : []
+  }
+
+  function saveMiss(miss) {
+    if (!onMissed || kidsOn() || !rack || !miss.targets?.length) return false
+    try {
+      return !!onMissed({ rack, ...miss })
+    } catch {
+      return false
+    }
+  }
+
+  function missNoteHtml() {
+    return `<p class="review-saved"><button type="button" data-open-review>${escapeHtml(t('rev_saved'))}</button></p>`
+  }
+
   // "Find a word": peek at the best score, or give up to see the word.
   // Bingo: a hint (length + points of the top word) and "Passer" (scored 0 %).
   function paintFindTools() {
@@ -967,7 +1030,10 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
       if (assistStatus.textContent !== label) assistStatus.textContent = label
     }
     findToolsRow.hidden = !show
-    if (!show) return
+    if (!show) {
+      disarmPass()
+      return
+    }
     findToolsRow.classList.toggle('is-bingo', bingo)
     if (findBestBtn) {
       const label = bingo
@@ -986,10 +1052,46 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     }
     if (findGiveupBtn) {
       findGiveupBtn.innerHTML = bingo
-        ? `${ICON_PASS}<span class="find-tool-label">${escapeHtml(t('bingo_pass_short'))}</span><span class="find-tool-sub">${escapeHtml(t('bingo_pass_sub'))}</span>`
+        ? `${ICON_PASS}<span class="find-tool-label">${escapeHtml(t(passArmed ? 'bingo_pass_confirm' : 'bingo_pass_short'))}</span><span class="find-tool-sub">${escapeHtml(t('bingo_pass_sub'))}</span>`
         : `<span class="find-tool-label">${escapeHtml(t('find_giveup'))}</span>`
       findGiveupBtn.classList.toggle('is-pass', bingo)
+      findGiveupBtn.classList.toggle('is-armed', !!passArmed)
     }
+  }
+
+  function disarmPass() {
+    if (passArmed) clearTimeout(passArmed)
+    passArmed = 0
+  }
+
+  function askPass() {
+    if (passArmed) {
+      disarmPass()
+      passRound()
+      return
+    }
+    passArmed = setTimeout(() => {
+      passArmed = 0
+      paintFindTools()
+    }, 4000)
+    paintFindTools()
+  }
+
+  // What this round asks for, in view for as long as the round lasts.
+  function goalText() {
+    if (kidsOn()) return t('goal_kids')
+    if (trainingOn()) {
+      if (trainingPreset === 'small') return t('goal_small')
+      if (trainingPreset === 'all') return t(trainingMinLen >= 7 ? 'goal_len' : 'goal_all', trainingMinLen)
+      return t('goal_len', trainingTargetLength || tlen(rack))
+    }
+    return t(bingoOn() ? 'goal_bingo' : 'find_goal')
+  }
+
+  function paintGoal() {
+    if (!goalEl) return
+    goalEl.hidden = closed || dealPending || !rack
+    if (!goalEl.hidden) goalEl.textContent = goalText()
   }
 
   function hintSecondsLeft() {
@@ -1054,6 +1156,9 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
         </div>
       </div>
       ${resultPanelHtml(tops, 0, '')}`
+    if (saveMiss({ game: 'bingo', targets: bestTies(), played: null })) {
+      resultEl.querySelector('.game-score-words')?.insertAdjacentHTML('beforeend', missNoteHtml())
+    }
     paintShare(0)
     paintChart(rememberScore(0))
     nextAction = async () => {
@@ -1179,15 +1284,27 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     closeOptions()
     closed = on
     if (on) stopHintTimer()
-    document.body.classList.toggle('game-closed', on)
+    // Révisions shares the play classes: the closed-round look waits until
+    // the player is back on this screen (app.js showGameView restores it).
+    const review = document.getElementById('game-review')
+    document.body.classList.toggle('game-closed', on && (!review || review.hidden))
     paintTrainingControls()
     paintRackTools()
     paintFindTools()
     paintClearBtn()
   }
 
-  function challengeUrl() {
+  // A draw and a word belong to one list: the link opens the same one.
+  function listUrl() {
     const u = new URL(location.origin + location.pathname)
+    u.searchParams.set('lang', getLang())
+    u.searchParams.set('dict', getDict())
+    if (getLang() === 'es') u.searchParams.set('ed', getEsEdition())
+    return u
+  }
+
+  function challengeUrl() {
+    const u = listUrl()
     u.searchParams.set('vue', 'jeu')
     if (rack) u.searchParams.set('d', rack)
     if (category) u.searchParams.set('c', category)
@@ -1200,7 +1317,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   function wordStudyUrl(word) {
-    const u = new URL(location.origin + location.pathname)
+    const u = listUrl()
     u.searchParams.set('w', word)
     return u.toString()
   }
@@ -1302,20 +1419,18 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     return list
   }
 
-  function alphaBtnEnabled() {
-    try {
-      return localStorage.getItem('verimots-alpha-btn') === '1'
-    } catch {
-      return false
-    }
-  }
-
   function paintRackTools() {
+    paintGoal()
+    const idle = closed || dealPending || !rack
+    if (shuffleBtn) shuffleBtn.disabled = idle || tlen(rack) < 2
+    if (undoBtn) undoBtn.disabled = idle || !input.value
     if (alphaBtn) {
-      alphaBtn.hidden = !alphaBtnEnabled()
-      alphaBtn.setAttribute('aria-pressed', rackAlpha ? 'true' : 'false')
+      alphaBtn.disabled = idle
+      alphaBtn.setAttribute('aria-pressed', rackAlpha && !rackOrder ? 'true' : 'false')
       alphaBtn.setAttribute('aria-label', t('rack_alpha_aria'))
-      alphaBtn.textContent = t('rack_alpha')
+      const lbl = alphaBtn.querySelector('[data-i18n="rack_alpha"]')
+      if (lbl) lbl.textContent = t('rack_alpha')
+      else alphaBtn.textContent = t('rack_alpha')
     }
     if (skipBtn) {
       skipBtn.textContent = t('play_skip')
@@ -1439,7 +1554,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     const word = normalize(input.value)
     const used = usedTiles(rack, word, blankPicks)
     const stands = jokerStands(word)
-    const order = rackDisplayOrder(rack, rackAlpha)
+    const order = rackOrder || rackDisplayOrder(rack, rackAlpha)
     const tap = !closed && !dealPending
     if (!tap && jokerPickIndex >= 0) closeJokerPick()
     const sig = JSON.stringify([rack, order, tap])
@@ -1480,6 +1595,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     blankPicks = new Map()
     dealPending = false
     rack = tiles
+    rackOrder = null
     catalog = catalogFrom(groups)
     // The free "all" combinations mode drowns in 2-letter words — the
     // min-length chip narrows the round to words worth hunting.
@@ -1538,6 +1654,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     paintTrainingControls()
     paintFindTools()
     paintClearBtn()
+    paintGoal()
     onDeal?.(rack, category)
   }
 
@@ -1651,12 +1768,9 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     }
     if (!current()) return
     applyDeal(tiles, cat, groups, seed, trainingMeta)
-    // Plain challenge: say the goal outright — every letter is optional.
-    const plain = category !== 'kids' && category !== 'training'
-      && !(typeof isCompetitive === 'function' && isCompetitive())
-    setLive(plain ? t('find_goal') : '')
+    setLive('')
     input.disabled = false
-    input.focus()
+    focusEntry()
   }
 
   // In "find a word", nudge without scolding: valid but below the top word
@@ -1679,6 +1793,11 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     const seq = ++probeSeq
     const round = dealSeq
     if (closed || dealPending) return
+    // Playing on means the round is not being passed after all.
+    if (passArmed && input.value) {
+      disarmPass()
+      paintFindTools()
+    }
     paintRack()
     paintClearBtn()
     const word = normalize(input.value)
@@ -1758,6 +1877,19 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
       </div>
       <div class="training-answers">${answers}</div>
       <div class="training-def-box" hidden></div>`
+    // Every word the player did not find alone (handed over in red included).
+    const missed = catalog.filter((entry) => !trainingFound.has(entry.word) || trainingRevealed.has(entry.word))
+    const lengths = catalog.map((entry) => tlen(entry.word))
+    if (missed.length && saveMiss({
+      game: 'combi',
+      targets: missed.slice(0, 12),
+      preset: trainingPreset,
+      min: Math.min(...lengths),
+      max: Math.max(...lengths),
+      bonus: trainingBonusIndex,
+    })) {
+      resultEl.querySelector('.training-summary')?.insertAdjacentHTML('beforeend', missNoteHtml())
+    }
     nextAction = () => deal()
     if (nextBtn) {
       nextBtn.hidden = false
@@ -1929,6 +2061,9 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
         </div>
       </div>
       ${resultPanelHtml(tops, 0, '')}`
+    if (saveMiss({ game: 'find', targets: bestTies(), played: null })) {
+      resultEl.querySelector('.game-score-words')?.insertAdjacentHTML('beforeend', missNoteHtml())
+    }
     nextAction = () => deal()
     if (nextBtn) {
       nextBtn.hidden = false
@@ -1950,7 +2085,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     if (pending) return pending
     const promise = (async () => {
       const { submitCompete, fetchLeaderboard, getTrailData, competeAccepted } =
-        await import('./competitive.js?v=161')
+        await import('./competitive.js?v=166')
       if (!context.official) return false
       // Finish this one submission even when the player has already moved
       // on. Next never waits for it or retries an uncertain network write.
@@ -2123,6 +2258,13 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
         </div>
       </div>
       ${resultPanelHtml(tops, start, hit.word)}`
+    if (!playKids && percent < 100 && saveMiss({
+      game: isCompetitive && isCompetitive() ? 'bingo' : 'find',
+      targets: bestTies(),
+      played: { word: hit.word, pts: hit.pts },
+    })) {
+      resultEl.querySelector('.game-score-words')?.insertAdjacentHTML('beforeend', missNoteHtml())
+    }
     setLive('')
     if (playKids) {
       rememberKidsFound()
@@ -2205,7 +2347,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     findBestShown = !findBestShown
     paintFindTools()
   })
-  findGiveupBtn?.addEventListener('click', () => (bingoOn() ? passRound() : skipRound()))
+  findGiveupBtn?.addEventListener('click', () => (bingoOn() ? askPass() : skipRound()))
   clearInputBtn?.addEventListener('click', () => {
     input.value = ''
     preview()
@@ -2231,13 +2373,47 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   })
   input.addEventListener('input', preview)
   alphaBtn?.addEventListener('click', () => {
-    rackAlpha = !rackAlpha
-    try {
-      localStorage.setItem('verimots-rack-alpha', rackAlpha ? '1' : '0')
-    } catch {
-      /* private mode */
-    }
+    // After a shuffle, A–Z sorts again; pressed, it goes back to the deal.
+    const sorted = rackAlpha && !rackOrder
+    rackOrder = null
+    rackAlpha = setRackAlpha(!sorted)
     paintRack()
+  })
+  function shuffleRack() {
+    if (closed || dealPending || !rack) return
+    closeJokerPick()
+    rackOrder = shuffledOrder(rack, rackOrder || rackDisplayOrder(rack, rackAlpha))
+    paintRack()
+  }
+  shuffleBtn?.addEventListener('click', shuffleRack)
+  undoBtn?.addEventListener('click', () => {
+    if (closed || dealPending) return
+    const wordTokens = tileTokens(normalize(input.value), getLang(), getEsEdition())
+    wordTokens.pop()
+    input.value = wordTokens.join('')
+    closeJokerPick()
+    preview()
+    focusEntry()
+  })
+  // No word holds a space: on a keyboard it shuffles without leaving the field.
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || e.isComposing) return
+    e.preventDefault()
+    shuffleRack()
+  })
+  // Tiles are enough to play on a phone: only follow a tap with the keyboard
+  // when it is already open, or when there is a real one.
+  const touchOnly = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches
+  function focusEntry() {
+    if (!touchOnly || document.activeElement === input) input.focus()
+  }
+  document.addEventListener('verimots-rack-alpha', (e) => {
+    const next = typeof e?.detail?.alpha === 'boolean' ? e.detail.alpha : readRackAlpha()
+    if (next === rackAlpha) return
+    rackAlpha = next
+    rackOrder = null
+    if (rack) paintRack()
+    else paintRackTools()
   })
   skipBtn?.addEventListener('click', () => skipRound())
   rackEl.addEventListener('click', (e) => {
@@ -2263,7 +2439,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
       input.value = word + glyph
     }
     preview()
-    input.focus()
+    focusEntry()
   })
   jokerPickEl?.addEventListener('click', (e) => {
     if (jokerPickIndex < 0) return
@@ -2390,7 +2566,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     setAuthGate(false)
     paintGlobal()
     paintLeaderboard()
-    await deal()
+    await deal(opts.rack, opts.category)
   }
 
   async function initCompetitive() {
@@ -2400,7 +2576,8 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   // The account card lives on the Infos page; it mirrors the session state.
   function paintUserCard(user) {
     lastUser = user || null
-    if (userEl) userEl.hidden = !user || !!user.guest
+    // A numbered guest from an older version has no card yet: it is asked for a name.
+    if (userEl) userEl.hidden = !user || !!user.needsName
     document.dispatchEvent(new CustomEvent('verimots-account'))
     if (!user) return
     const pic = document.getElementById('user-pic')
@@ -2416,8 +2593,8 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
       else pic.removeAttribute('src')
     }
     if (name) name.textContent = user.name || t('user_fallback')
-    // Guests: no sign-out (it would orphan their standing) — a Google button
-    // to claim the account instead.
+    // Guests: no sign-out (it would orphan their standing) — the sign-in card
+    // below links a Google account instead.
     const logout = document.getElementById('logout-btn')
     if (logout) logout.hidden = !!user.guest
     const signin = document.getElementById('user-signin')
@@ -2433,17 +2610,31 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     document.body.classList.toggle('auth-gate', !!on)
   }
 
+  // Each perk on the account card leads with its own first letter as a tile,
+  // scored in the current language's set (Classement C3, Leaderboard L1…).
+  function paintLoginTiles() {
+    document.querySelectorAll('#login-prompt [data-perk]').forEach((row) => {
+      const tile = row.querySelector('.login-tile')
+      const letter = t(row.dataset.perk).charAt(0).toUpperCase()
+      if (!tile || !letter) return
+      const points = document.createElement('small')
+      points.textContent = String(letterScore(letter))
+      tile.replaceChildren(letter, points)
+    })
+  }
+
   // Google's button rendered into `container`; a successful sign-in reloads
   // the ranked mode (the server adopts a guest session's standing on the spot).
   async function mountGoogleSignIn(container, kids, account = false) {
     if (!container) return
+    if (account) paintLoginTiles()
     const error = account ? document.getElementById('login-error') : null
     const retry = account ? document.getElementById('login-retry') : null
     if (error) error.hidden = true
     if (retry) retry.hidden = true
     if (account) container.setAttribute('aria-busy', 'true')
     try {
-      const { initGoogleSignIn, handleGoogleCallback } = await import('./competitive.js?v=161')
+      const { initGoogleSignIn, handleGoogleCallback } = await import('./competitive.js?v=166')
       await initGoogleSignIn()
       if (!window.google?.accounts?.id) throw new Error('Sign-in unavailable')
       window.google.accounts.id.initialize({
@@ -2463,8 +2654,10 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
         }
       })
       container.innerHTML = ''
+      // Google's dark pill sits on the felt; its blue default fought the gold.
       window.google.accounts.id.renderButton(container, {
-        theme: 'filled_blue',
+        theme: 'filled_black',
+        shape: 'pill',
         size: 'large',
         text: 'signin_with',
         locale: getLang(),
@@ -2479,14 +2672,15 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function initRanked(kids, requestId = modeSeq) {
-    const { checkSession, ensureGuestSession, fetchDailyTrail, fetchLeaderboard } = await import('./competitive.js?v=161')
+    const { ensurePlayer, fetchDailyTrail, fetchLeaderboard } = await import('./competitive.js?v=166')
     const lang = getLang()
     const current = () => requestId === modeSeq && activeMode === (kids ? 'kids' : 'competitive') && lang === getLang()
     setAuthGate(false)
     // The local dictionary is enough to play. Session setup and board reads
     // are independent extras, including when cookies or Google are blocked.
     void (async () => {
-      const user = await checkSession() || await ensureGuestSession()
+      // No player on this device: ensurePlayer has asked for a name (player.js).
+      const user = await ensurePlayer()
       if (!current()) return
       paintUserCard(user)
       if (user) document.dispatchEvent(new CustomEvent('verimots-auth', { detail: user }))
@@ -2612,7 +2806,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function loadScopedBoard(kids, scope) {
-    const { fetchLeaderboard } = await import('./competitive.js?v=161')
+    const { fetchLeaderboard } = await import('./competitive.js?v=166')
     const requestedLang = boardRequestLang()
     const data = await fetchLeaderboard(null, requestedLang, { kids, scope })
     if (boardRequestLang() !== requestedLang || data.lang !== requestedLang) return null
@@ -2621,7 +2815,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
   }
 
   async function refreshBoardPage() {
-    const { fetchLeaderboard } = await import('./competitive.js?v=161')
+    const { fetchLeaderboard } = await import('./competitive.js?v=166')
     const requestedLang = boardRequestLang()
     const [week, kidsWeek] = await Promise.all([
       fetchLeaderboard(null, requestedLang),
@@ -2837,8 +3031,8 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
       } else if (typeof isTraining === 'function' && isTraining()) {
         await switchMode('training')
       } else {
-        await switchMode('defi')
         const fromUrl = parseRack(opts.rack)
+        await switchMode('defi', fromUrl.length >= 2 ? { rack: fromUrl, category: opts.category } : {})
         if (fromUrl.length >= 2 && fromUrl !== rack) await deal(fromUrl, opts.category)
       }
       if (!closed) input.focus()
@@ -2859,6 +3053,7 @@ export function initGame({ ask, tilesHtml, escapeHtml, normalize, ready, define,
     refresh,
     deal,
     switchMode,
+    isClosed: () => closed,
     setTrainingPreset,
     setUser: paintUserCard,
   }

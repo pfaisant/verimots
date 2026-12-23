@@ -1,6 +1,6 @@
 {
   "name": "verimots",
-  "version": "5.0.0",
+  "version": "5.4.0",
   "private": true,
   "type": "module",
   "description": "Offline word checker and letter games in French, English, Spanish and Catalan.",
@@ -10,7 +10,9 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node scripts/check-browser.mjs",
     "apk": "bash scripts/build-apk.sh",
-    "test:joker:browser": "node scripts/check-joker-browser.mjs"
+    "test:joker:browser": "node scripts/check-joker-browser.mjs",
+    "test:words:browser": "node scripts/check-words-browser.mjs",
+    "test:board:browser": "node scripts/check-board-browser.mjs"
   },
   "engines": {
     "node": ">=20"

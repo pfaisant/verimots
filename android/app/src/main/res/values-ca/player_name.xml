@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_gate_title">Tria el teu nom de jugador</string>
+    <string name="pn_gate_lead">És el nom que surt a la classificació. Sense correu ni contrasenya.</string>
+    <plurals name="pn_waiting">
+        <item quantity="one">L’activitat que ja has jugat sortirà amb aquest nom.</item>
+        <item quantity="other">Les %d activitats que ja has jugat sortiran amb aquest nom.</item>
+    </plurals>
+    <string name="pn_account_title">El teu nom de jugador</string>
+    <string name="pn_account_lead">Surt a la classificació. El pots canviar aquí.</string>
+    <string name="pn_label">Nom de jugador</string>
+    <string name="pn_placeholder">P. ex. Lletrat42</string>
+    <string name="pn_rules">De 3 a 20 caràcters: lletres, xifres, espais.</string>
+    <string name="pn_dice">Proposa un nom</string>
+    <string name="pn_checking">Comprovant…</string>
+    <string name="pn_available">✓ Disponible</string>
+    <string name="pn_taken">Aquest nom ja està agafat.</string>
+    <string name="pn_short">Una mica més: 3 caràcters com a mínim.</string>
+    <string name="pn_long">20 caràcters com a màxim.</string>
+    <string name="pn_chars">Només lletres, xifres, espais i . _ - ’, sense signes al principi ni al final.</string>
+    <string name="pn_letters">Afegeix almenys una lletra.</string>
+    <string name="pn_reserved">Aquest nom no està disponible. Tria’n un altre.</string>
+    <string name="pn_too_many">Massa intents. Torna-ho a provar d’aquí a uns minuts.</string>
+    <string name="pn_network">No es pot connectar amb el servidor. Revisa la connexió i torna-ho a provar.</string>
+    <string name="pn_start">Juga</string>
+    <string name="pn_save">Desa</string>
+    <string name="pn_saving">Un moment…</string>
+    <string name="pn_later">Continua sense connexió</string>
+    <string name="pn_or">o</string>
+    <string name="pn_google">Continua amb Google</string>
+    <string name="pn_google_gate">Amb Google, el teu progrés et segueix a tots els dispositius.</string>
+    <string name="pn_google_link">Inicia la sessió amb Google per recuperar el nom i el progrés a tots els dispositius.</string>
+    <string name="pn_google_on">Sessió iniciada amb Google: el teu progrés et segueix a tots els dispositius.</string>
+    <string name="pn_fine">Millor un sobrenom que el nom complet. El pots canviar quan vulguis a Opcions.</string>
+    <string name="pn_edit">Edita el nom de jugador</string>
+    <string name="player_account">El teu nom de jugador</string>
+</resources>

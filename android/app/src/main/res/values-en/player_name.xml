@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_gate_title">Choose your player name</string>
+    <string name="pn_gate_lead">It is the name shown on the leaderboard. No email, no password.</string>
+    <plurals name="pn_waiting">
+        <item quantity="one">The activity you already played will appear under this name.</item>
+        <item quantity="other">The %d activities you already played will appear under this name.</item>
+    </plurals>
+    <string name="pn_account_title">Your player name</string>
+    <string name="pn_account_lead">It is shown on the leaderboard. You can change it here.</string>
+    <string name="pn_label">Player name</string>
+    <string name="pn_placeholder">E.g. WordWise42</string>
+    <string name="pn_rules">3 to 20 characters: letters, digits, spaces.</string>
+    <string name="pn_dice">Suggest a name</string>
+    <string name="pn_checking">Checking…</string>
+    <string name="pn_available">✓ Available</string>
+    <string name="pn_taken">That name is already taken.</string>
+    <string name="pn_short">A little more: at least 3 characters.</string>
+    <string name="pn_long">20 characters at most.</string>
+    <string name="pn_chars">Letters, digits, spaces and . _ - ’ only, with no sign at either end.</string>
+    <string name="pn_letters">Add at least one letter.</string>
+    <string name="pn_reserved">That name is not available. Choose another one.</string>
+    <string name="pn_too_many">Too many attempts. Try again in a few minutes.</string>
+    <string name="pn_network">The server cannot be reached. Check your connection, then try again.</string>
+    <string name="pn_start">Start playing</string>
+    <string name="pn_save">Save</string>
+    <string name="pn_saving">One moment…</string>
+    <string name="pn_later">Continue offline</string>
+    <string name="pn_or">or</string>
+    <string name="pn_google">Continue with Google</string>
+    <string name="pn_google_gate">With Google, your progress follows you to every device.</string>
+    <string name="pn_google_link">Sign in with Google to find your name and progress on every device.</string>
+    <string name="pn_google_on">Signed in with Google: your progress follows you to every device.</string>
+    <string name="pn_fine">A nickname is better than your full name. Change it at any time in Options.</string>
+    <string name="pn_edit">Edit player name</string>
+    <string name="player_account">Your player name</string>
+</resources>

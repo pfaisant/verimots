@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_gate_title">Elige tu nombre de jugador</string>
+    <string name="pn_gate_lead">Es el nombre que aparece en la clasificación. Sin correo ni contraseña.</string>
+    <plurals name="pn_waiting">
+        <item quantity="one">La actividad que ya jugaste aparecerá con este nombre.</item>
+        <item quantity="other">Las %d actividades que ya jugaste aparecerán con este nombre.</item>
+    </plurals>
+    <string name="pn_account_title">Tu nombre de jugador</string>
+    <string name="pn_account_lead">Aparece en la clasificación. Puedes cambiarlo aquí.</string>
+    <string name="pn_label">Nombre de jugador</string>
+    <string name="pn_placeholder">P. ej. Letrado42</string>
+    <string name="pn_rules">De 3 a 20 caracteres: letras, cifras, espacios.</string>
+    <string name="pn_dice">Proponer un nombre</string>
+    <string name="pn_checking">Comprobando…</string>
+    <string name="pn_available">✓ Disponible</string>
+    <string name="pn_taken">Ese nombre ya está en uso.</string>
+    <string name="pn_short">Un poco más: 3 caracteres como mínimo.</string>
+    <string name="pn_long">20 caracteres como máximo.</string>
+    <string name="pn_chars">Solo letras, cifras, espacios y . _ - ’, sin signos al principio ni al final.</string>
+    <string name="pn_letters">Añade al menos una letra.</string>
+    <string name="pn_reserved">Ese nombre no está disponible. Elige otro.</string>
+    <string name="pn_too_many">Demasiados intentos. Vuelve a probar en unos minutos.</string>
+    <string name="pn_network">No se puede conectar con el servidor. Revisa la conexión y vuelve a intentarlo.</string>
+    <string name="pn_start">Jugar</string>
+    <string name="pn_save">Guardar</string>
+    <string name="pn_saving">Un momento…</string>
+    <string name="pn_later">Seguir sin conexión</string>
+    <string name="pn_or">o</string>
+    <string name="pn_google">Continuar con Google</string>
+    <string name="pn_google_gate">Con Google, tu progreso te sigue en todos tus dispositivos.</string>
+    <string name="pn_google_link">Inicia sesión con Google para recuperar tu nombre y tu progreso en todos tus dispositivos.</string>
+    <string name="pn_google_on">Sesión iniciada con Google: tu progreso te sigue en todos tus dispositivos.</string>
+    <string name="pn_fine">Mejor un apodo que tu nombre completo. Puedes cambiarlo cuando quieras en Opciones.</string>
+    <string name="pn_edit">Editar el nombre de jugador</string>
+    <string name="player_account">Tu nombre de jugador</string>
+</resources>

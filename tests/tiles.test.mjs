@@ -11,11 +11,11 @@ import {
   scoreTiles,
   unplayableWord,
 } from '../web/tiles.js'
-import { setLang, t } from '../web/i18n.js?v=161'
+import { setLang, t } from '../web/i18n.js?v=166'
 import { letterScore, playPoints, playScore, parseRack, usedTiles } from '../web/game.js'
 import { kidsAnagrams, dealKids } from '../web/kids.js'
-import { rememberWord, mergeHistory } from '../web/history.js?v=161'
-import { toggleFavorite, loadFavorites } from '../web/favorites.js?v=161'
+import { rememberWord, mergeHistory } from '../web/history.js?v=166'
+import { toggleFavorite, loadFavorites } from '../web/favorites.js?v=166'
 import { scorePlayOnRack } from '../scripts/ods-game.mjs'
 
 test('Spanish digraphs encode as single tiles', () => {
@@ -255,9 +255,26 @@ test('Android encodes Catalan tiles the same way tiles.js does', () => {
   for (const [glyph, code] of [['NY', "'4'"], ['QU', "'5'"], ['L·L', '"L·L"']]) {
     assert.ok(java.includes(glyph) || java.includes(code), glyph)
   }
-  // The Catalan lexicon file the app opens must be the one the build ships.
-  assert.match(java, /data\/disc-ca\.txt\.gz/)
-  assert.match(readFileSync(new URL('../scripts/build-apk.sh', import.meta.url), 'utf8'), /disc-ca\.txt\.gz/)
+})
+
+test('Android dictionary names and packaged word lists match the web sources', () => {
+  const java = readFileSync(new URL('../android/app/src/main/java/cc/pfa87/ods9/Lexicon.java', import.meta.url), 'utf8')
+  const build = readFileSync(new URL('../scripts/build-apk.sh', import.meta.url), 'utf8')
+  // Android expands the .gz extension during asset merging. Both representations
+  // must use the same base name, including Catalan DISC and both English lists.
+  assert.match(java, /"data\/" \+ name \+ "\.txt"/)
+  assert.match(java, /getAssets\(\)\.open\(path\)/)
+  assert.match(java, /GZIPInputStream\(ctx\.getAssets\(\)\.open\(path \+ "\.gz"\)\)/)
+  const files = { CSW: 'yawl', WOW24: 'wow24', RLA: 'rla-es', DISC: 'disc-ca', ODS: 'ods9' }
+  for (const [dict, name] of Object.entries(files)) {
+    const mapping = dict === 'ODS' ? ': "ods9"' : `Dict.${dict}.equals(dict) ? "${name}"`
+    assert.ok(java.includes(mapping), dict)
+    const file = `${name}.txt.gz`
+    assert.ok(build.includes(`"$ROOT/web/data/${file}" "$DATA/${file}"`), file)
+    const asset = readFileSync(new URL(`../android/app/src/main/assets/data/${file}`, import.meta.url))
+    const web = readFileSync(new URL(`../web/data/${file}`, import.meta.url))
+    assert.ok(asset.equals(web), `Android and web copies of ${file} differ`)
+  }
 })
 
 test('a shared Catalan rack keeps Ç and its tile digits', () => {
@@ -311,7 +328,7 @@ test('history and favourites keep Ç, L·L and the longest 15-tile words', () =>
 
 test('every module pins the same version of a shared import', () => {
   // A different ?v= is a different module URL, so it is a *separate* module
-  // instance with its own language state: history.js on i18n.js?v=161 while
+  // instance with its own language state: history.js on i18n.js?v=163 while
   // app.js was on ?v=140 left the history pane French in every language.
   const dir = new URL('../web/', import.meta.url)
   const pins = new Map()

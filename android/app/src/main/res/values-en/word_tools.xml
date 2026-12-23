@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_word">One word</string>
+    <string name="nav_letters">My letters</string>
+    <string name="nav_lists">Lists</string>
+    <string name="mode_aria">What are you looking for?</string>
+    <string name="find_start">Starts with</string>
+    <string name="find_end">Ends with</string>
+    <string name="find_has">Contains</string>
+    <string name="find_hint">e.g. PLAY</string>
+    <string name="short_words">The 2 and 3-letter words. Type letters to search.</string>
+    <string name="letters_tiles">%1$d letters</string>
+    <string name="bonus_incl">50-point bonus included</string>
+    <string name="find_none">No list word for “%1$s”.</string>
+    <string name="pattern_hint">Each ? stands for one letter. Example: JUKEBO?</string>
+    <string name="pattern_none">No word has these letters at these places.</string>
+    <string name="more_word">Show 1 more word</string>
+    <string name="more_words">Show %1$d more</string>
+    <string name="more_refine">%1$d more words: add a letter to narrow it down.</string>
+    <string name="related_title">Hooks and anagrams</string>
+    <string name="related_none">No one-letter hook and no anagram.</string>
+    <string name="hooks_front">One letter in front</string>
+    <string name="hooks_back">One letter behind</string>
+    <string name="anagrams_title">Anagrams</string>
+    <string name="near_title">Close words</string>
+    <string name="near_none">No close word in the list.</string>
+    <string name="letters_cta">What can these letters play?</string>
+    <string name="rack_back">Back to %1$s</string>
+    <string name="lists_back">Back to the lists</string>
+    <string name="game_back">Back to the game</string>
+    <string name="listed_unplayable">In %1$s, but unplayable</string>
+    <string name="share_unplayable">Verimots · %2$s\n\n*%1$s* is in %2$s, but unplayable with these tiles\n%3$s</string>
+    <string name="gem_key">Add L·L</string>
+</resources>

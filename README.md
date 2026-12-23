@@ -2,7 +2,7 @@
 
 Offline French, English, Spanish and Catalan word checker, rack search and
 letter challenge.
-Web at [s.pfa87.cc](https://s.pfa87.cc/) and native Android (`cc.pfa87.verimots`).
+Web at [s.hackdict.com](https://s.hackdict.com/) and native Android (`cc.pfa87.verimots`).
 
 The bundled word lists are community-maintained. Verimots is not Larousse, Mattel, WGPO or any federation.
 
@@ -11,11 +11,15 @@ English has two lists in Settings: a community list following CSW (YAWL, the clo
 ## Source synchronization
 
 Canonical Windows checkout: `D:\Perso\verimots`, branch `main`.
-Current source is **4.8.1 (84), unpublished**; public downloads remain
-**4.8.0 (83)**. Local archives and release files belong in ignored `.local/`.
+[Android 5.4.0 (95)](docs/verimots-5.4.0.md) was submitted to Google Play
+on 23 December 2026. The [5.3.1 APK](https://s.hackdict.com/verimots-5.3.1.apk)
+updates direct installs of 5.1.1 and 5.3.0 in place. Google Play installations
+receive updates from the store. The default direct download is still 5.1.1 (89).
+The preview installs separately. Keep local release artifacts in ignored `.local/`.
 
-See [the September 21 sync record](docs/source-sync-20260921.md) for the
-Windows/Mac paths, recovered release history and published/candidate versions.
+See [the October 13 sync record](docs/source-sync-20261013.md) for what came
+back from the AiConglomerate mirrors, and [the September 21 record](docs/source-sync-20260921.md)
+for the Windows/Mac paths and earlier release history.
 
 ## Layout
 
@@ -73,14 +77,43 @@ The release review and remaining gates are in [RELEASE_REVIEW.md](RELEASE_REVIEW
 bash scripts/build-apk.sh --build-only
 ```
 
-Needs a JDK 17, Android SDK, and the release keystore at `~/.config/aiconglomerate/ods9.keystore`.
+Needs JDK 17, the Android SDK and the original Verimots keystore at
+`~/.config/aiconglomerate/ods9.keystore` on the M1. The M6 uses a different
+certificate for its other apps. Keep the Verimots key on the M1. When building
+on the M6, send the unsigned APK and AAB to the M1 for signing, then compare
+the APK signer with `signerSha256` in `web/apk.json` before testing an upgrade.
 
-`--build-only` builds and verifies signed APK/AAB candidates without changing public
-download metadata. Candidate source is 4.7.1/code82; the published download stays
-at 4.7.0 until a separately verified release is selected. No Play release is
-submitted by this command.
+`--build-only` builds and verifies signed APK/AAB candidates for
+`cc.pfa87.verimots`. It leaves public download metadata and Play unchanged.
+Check the latest version code in Play Console before building. The version in
+`web/apk.json` tracks the default direct download independently.
 
-Play package: `cc.pfa87.verimots`. Listing copy and icons are in `android/play/`.
+### Preview and native checks
+
+The gold-star **Verimots Preview** installs as `cc.pfa87.verimots.preview`
+alongside the standard app. It uses the same R8 and resource shrinking settings
+as the release build. Progress and reviews stay separate. Player names and
+offline play are available. Google sign-in and verified web links belong to
+the standard package.
+
+```sh
+npm test
+bash android/tests/run-auth-state-tests.sh
+bash android/tests/run-game-tests.sh
+(cd android && ./gradlew :app:assemblePreview :app:lintPreview :app:lintRelease)
+```
+
+The game tests compare the optimized search with an independent solver
+using the five bundled dictionaries and both Spanish tile sets. They also
+cover duplicates, blanks, multi-letter tiles, undo, shuffle and training modes.
+
+To sign a preview, point `PFA87_ANDROID_SIGNING_PROPERTIES` at an external
+Java properties file containing `storeFile`, `storePassword`, `keyAlias` and
+`keyPassword`. Use an absolute keystore path. The default properties file
+is `~/.config/pfa87-android/m6-release.properties`. Without it Gradle produces
+an unsigned preview. Keep keys and properties outside the repository.
+Distribute the preview under a versioned filename and keep `verimots.apk`
+and `web/apk.json` reserved for the original signing certificate.
 
 ## English lexicons
 

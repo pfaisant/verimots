@@ -10,6 +10,7 @@ const paths = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
   history: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-4v6l4 2"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  rack: '<rect x="3" y="6" width="5" height="8" rx="1.2"/><rect x="9.5" y="6" width="5" height="8" rx="1.2"/><rect x="16" y="6" width="5" height="8" rx="1.2"/><path d="M2 18h20"/>',
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>',
 }
 export function icon(name) {

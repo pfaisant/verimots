@@ -1,0 +1,38 @@
+<resources>
+    <string name="preparing_rack">Preparant el faristol…</string>
+    <string name="rack_shuffle">Barreja</string>
+    <string name="rack_undo">Treu l’última fitxa</string>
+    <string name="rack_sort">Ordena de la A a la Z</string>
+    <string name="rack_title">El teu faristol</string>
+    <string name="rack_tap">Toca les fitxes o escriu la paraula</string>
+    <plurals name="rack_count">
+        <item quantity="one">%1$d fitxa de %2$d</item>
+        <item quantity="many">%1$d fitxes de %2$d</item>
+        <item quantity="other">%1$d fitxes de %2$d</item>
+    </plurals>
+    <string name="hub_play">Juga</string>
+    <string name="hub_challenge">Repte setmanal</string>
+    <string name="hub_modes">Pràctica</string>
+    <string name="game_options_label">Accions de la partida</string>
+    <string name="bingo_goal">Troba la paraula que val més punts. Una sola paraula per faristol.</string>
+    <string name="goal_kids">Troba una paraula amb aquestes lletres.</string>
+    <string name="bingo_pass_sure" formatted="false">Confirma · 0 %</string>
+    <string name="training_goal_all">Troba totes les paraules de %1$d fitxes o més.</string>
+    <string name="training_goal_exact">Troba totes les paraules de %1$d fitxes.</string>
+    <string name="training_goal_small">Busca paraules de 2 i 3 fitxes.</string>
+    <string name="progress_recent">Puntuacions recents</string>
+    <string name="preview_profile">Les teves partides es desen a part de Verimots. La sincronització amb Google està disponible a l’aplicació principal.</string>
+    <string name="preview_reviews">Els repassos es desen a Verimots Preview en aquest dispositiu.</string>
+    <plurals name="more_answers">
+        <item quantity="one">Mostra la darrera paraula</item>
+        <item quantity="many">Mostra més paraules · %1$d</item>
+        <item quantity="other">Mostra més paraules · %1$d</item>
+    </plurals>
+    <string name="training_answers">Solucions</string>
+    <string name="training_assist">Amb ajuda · %1$d</string>
+    <string name="joker_closed">Escarràs · 0 punts</string>
+    <string name="point_one">%1$d punt</string>
+    <string name="add_blank">Afegeix un escarràs</string>
+    <string name="remove_blank">Treu l’escarràs</string>
+    <string name="training_rounds">%1$d/%2$d faristols</string>
+</resources>

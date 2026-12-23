@@ -1,0 +1,38 @@
+<resources>
+    <string name="preparing_rack">Preparando el atril…</string>
+    <string name="rack_shuffle">Mezclar</string>
+    <string name="rack_undo">Quitar la última ficha</string>
+    <string name="rack_sort">Ordenar de la A a la Z</string>
+    <string name="rack_title">Tu atril</string>
+    <string name="rack_tap">Toca las fichas o escribe tu palabra</string>
+    <plurals name="rack_count">
+        <item quantity="one">%1$d ficha de %2$d</item>
+        <item quantity="many">%1$d fichas de %2$d</item>
+        <item quantity="other">%1$d fichas de %2$d</item>
+    </plurals>
+    <string name="hub_play">Jugar</string>
+    <string name="hub_challenge">Reto semanal</string>
+    <string name="hub_modes">Práctica</string>
+    <string name="game_options_label">Acciones de la partida</string>
+    <string name="bingo_goal">Encuentra la palabra que más puntúa. Una sola palabra por atril.</string>
+    <string name="goal_kids">Encuentra una palabra con estas letras.</string>
+    <string name="bingo_pass_sure" formatted="false">Confirmar · 0 %</string>
+    <string name="training_goal_all">Encuentra todas las palabras de %1$d fichas o más.</string>
+    <string name="training_goal_exact">Encuentra todas las palabras de %1$d fichas.</string>
+    <string name="training_goal_small">Busca palabras de 2 y 3 fichas.</string>
+    <string name="progress_recent">Puntuaciones recientes</string>
+    <string name="preview_profile">Tus partidas se guardan aparte de Verimots. La sincronización con Google está disponible en la aplicación principal.</string>
+    <string name="preview_reviews">Los repasos se guardan en Verimots Preview en este dispositivo.</string>
+    <plurals name="more_answers">
+        <item quantity="one">Ver la última palabra</item>
+        <item quantity="many">Ver más palabras · %1$d</item>
+        <item quantity="other">Ver más palabras · %1$d</item>
+    </plurals>
+    <string name="training_answers">Soluciones</string>
+    <string name="training_assist">Con ayuda · %1$d</string>
+    <string name="joker_closed">Comodín · 0 puntos</string>
+    <string name="point_one">%1$d pto</string>
+    <string name="add_blank">Añadir comodín</string>
+    <string name="remove_blank">Quitar comodín</string>
+    <string name="training_rounds">%1$d/%2$d atriles</string>
+</resources>

@@ -1,12 +1,16 @@
 package cc.pfa87.ods9;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.UnderlineSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewParent;
-import android.widget.FrameLayout;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -40,7 +44,7 @@ final class Tiles {
                 boolean ba = ca == '?' || ca == '.' || ca == '*';
                 boolean bb = cb == '?' || cb == '.' || cb == '*';
                 if (ba != bb) return ba ? 1 : -1;
-                int c = col.compare(String.valueOf(ca), String.valueOf(cb));
+                int c = col.compare(Lexicon.tileGlyph(ca), Lexicon.tileGlyph(cb));
                 return c != 0 ? c : Integer.compare(a, b);
             });
         }
@@ -50,151 +54,203 @@ final class Tiles {
     }
 
     static void fill(LinearLayout row, String word, Set<Integer> used, View.OnClickListener tap, int bonusIndex, boolean alpha) {
-        fill(row, word, used, tap, bonusIndex, alpha, Collections.emptyMap());
+        fill(row, word, used, tap, bonusIndex, alpha, Collections.emptyMap(), null);
     }
 
     static boolean isBlank(char ch) {
         return ch == '?' || ch == '.' || ch == '*';
     }
 
-    /**
-     * `blankFaces` gives the tile each joker is currently standing for, by rack
-     * index. A joker keeps its own face either way — dashed rim, a gold nick
-     * and 0 points — so it never passes for a letter tile.
-     */
-    static void fill(LinearLayout row, String word, Set<Integer> used, View.OnClickListener tap, int bonusIndex,
-                     boolean alpha, Map<Integer, Character> blankFaces) {
-        Context ctx = row.getContext();
-        float d = ctx.getResources().getDisplayMetrics().density;
-        Object renderToken = new Object();
-        row.setTag(R.id.tile_render_token, renderToken);
+    static void clear(LinearLayout row) {
+        RackLayout layout = (RackLayout) row.getTag(R.id.tile_render_token);
+        if (layout != null) layout.viewport.removeOnLayoutChangeListener(layout);
+        row.setTag(R.id.tile_render_token, null);
         row.removeAllViews();
-        int n = word == null ? 0 : word.length();
-        if (n == 0) return;
+    }
 
-        ViewParent parent = row.getParent();
-        boolean fit = !(parent instanceof HorizontalScrollView);
-        int pad = row.getPaddingLeft() + row.getPaddingRight();
-        int available = row.getWidth() - pad;
-        if (available <= 0 && fit) {
-            // First launch fills the rack before the pane has been measured; a
-            // one-shot post missed that layout and left the rack blank until
-            // the next repaint. Refill on the first real layout instead.
-            row.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                @Override
-                public void onLayoutChange(View v, int l, int t, int r, int b,
-                        int ol, int ot, int or, int ob) {
-                    if (row.getWidth() <= 0) return;
-                    row.removeOnLayoutChangeListener(this);
-                    // Replacing children inside layout can leave them at 0 x 0.
-                    // Defer the refill, and discard it if a newer rack was painted.
-                    row.post(() -> {
-                        if (row.getTag(R.id.tile_render_token) == renderToken)
-                            fill(row, word, used, tap, bonusIndex, alpha, blankFaces);
-                    });
-                }
-            });
+    /** A tap changes a tile face in place. Never tear down the sibling views
+     *  while another finger, keyboard focus or TalkBack is using the rack. */
+    static void fill(LinearLayout row, String word, Set<Integer> used, View.OnClickListener tap, int bonusIndex,
+                     boolean alpha, Map<Integer, Character> blankFaces, int[] customOrder) {
+        RackLayout layout = (RackLayout) row.getTag(R.id.tile_render_token);
+        if (word == null || word.isEmpty()) {
+            clear(row);
+            return;
         }
-        if (available <= 0) {
-            available = ctx.getResources().getDisplayMetrics().widthPixels - (int) (40 * d) - pad;
+        if (layout == null || !word.equals(layout.word) || row.getChildCount() < word.length()) {
+            clear(row);
+            layout = new RackLayout(row, word);
+            row.setTag(R.id.tile_render_token, layout);
         }
-
-        int maxDp = n >= 8 ? 34 : n >= 7 ? 46 : n >= 6 ? 50 : n >= 5 ? 52 : 56;
-        int minDp = 26;
-        int gapPx = (int) ((n >= 8 ? 3 : 5) * d);
-        int sizePx;
-        if (fit) {
-            sizePx = (available - (n - 1) * gapPx) / n;
-            sizePx = Math.max((int) (minDp * d), Math.min((int) (maxDp * d), sizePx));
-            int need = n * sizePx + (n - 1) * gapPx;
-            if (need > available && n > 1) {
-                gapPx = Math.max((int) (2 * d), (available - n * sizePx) / (n - 1));
-            }
-        } else {
-            sizePx = (int) (maxDp * d);
+        if (layout.order == null || layout.alpha != alpha || layout.custom != customOrder) {
+            layout.alpha = alpha;
+            layout.custom = customOrder;
+            layout.order = customOrder != null ? customOrder
+                    : displayOrder(word, alpha, new Locale(Lang.get(row.getContext())));
         }
-        int tileH = Math.round(sizePx * 1.12f);
-        float letterPx = Math.max(13 * d, sizePx * 0.5f);
-        float ptsPx = Math.max(8 * d, sizePx * 0.2f);
-
-        row.setClipChildren(false);
-        row.setClipToPadding(false);
-        Locale loc = new Locale(Lang.get(ctx));
-        int[] order = displayOrder(word, alpha, loc);
-        for (int slot = 0; slot < n; slot++) {
-            int i = order[slot];
-            char ch = word.charAt(i);
-            FrameLayout cell = new FrameLayout(ctx);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sizePx, tileH);
-            if (slot > 0) lp.setMarginStart(gapPx);
-            cell.setLayoutParams(lp);
-            boolean spent = used != null && used.contains(i);
-            boolean blank = isBlank(ch);
-            Character face = blank && blankFaces != null ? blankFaces.get(i) : null;
-            if (blank) {
-                cell.setBackgroundResource(spent ? R.drawable.bg_tile_blank_used
-                        : face != null ? R.drawable.bg_tile_blank_set : R.drawable.bg_tile_blank);
-                // A dashed stroke on a rounded shape needs the software path.
-                cell.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-                cell.setContentDescription(face != null
-                        ? ctx.getString(R.string.joker_tile_set, Lexicon.tileGlyph(face))
-                        : ctx.getString(R.string.joker_tile_free));
-            } else {
-                cell.setBackgroundResource(
-                        i == bonusIndex ? R.drawable.bg_tile_bonus
-                                : spent ? R.drawable.bg_tile_used
-                                        : R.drawable.bg_tile);
-                if (i == bonusIndex) cell.setContentDescription("+1 " + Lexicon.tileGlyph(ch));
-            }
-
-            TextView letter = new TextView(ctx);
-            letter.setGravity(Gravity.CENTER);
-            String glyph = blank ? (face != null ? Lexicon.tileGlyph(face) : "?") : Lexicon.tileGlyph(ch);
-            letter.setText(glyph);
-            letter.setTextColor(ctx.getColor(spent ? R.color.tile_used_ink : R.color.tile_ink));
-            // A digraph (CH, LL, RR) is one tile carrying two letters: shrink the
-            // glyph rather than let it clip or widen the tile.
-            letter.setTextSize(TypedValue.COMPLEX_UNIT_PX, glyph.length() > 1 ? letterPx * 0.62f : letterPx);
-            // The bundled face also supplies the web tiles and launcher V.
-            letter.setTypeface(ctx.getResources().getFont(R.font.verimots_tiles));
-            letter.setIncludeFontPadding(false);
-            letter.setMaxLines(1);
-            letter.setPadding(0, 0, 0, (int) (2 * d));
-            cell.addView(letter, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-
-            TextView pts = new TextView(ctx);
-            pts.setText(blank ? "0" : String.valueOf(Lexicon.letterScore(ch)));
-            pts.setTextColor(spent ? 0x803D3A32 : 0xB31A1408);
-            pts.setTextSize(TypedValue.COMPLEX_UNIT_PX, ptsPx);
-            pts.setTypeface(ctx.getResources().getFont(R.font.verimots_tiles));
-            pts.setIncludeFontPadding(false);
-            FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-            pl.gravity = Gravity.END | Gravity.BOTTOM;
-            pl.setMargins(0, 0, Math.max(2, sizePx / 12), Math.max(2, sizePx / 10));
-            cell.addView(pts, pl);
-
-            if (blank) {
-                View nick = new View(ctx);
-                nick.setBackgroundResource(R.drawable.bg_joker_dot);
-                int dot = Math.max((int) (5 * d), sizePx / 7);
-                FrameLayout.LayoutParams nl = new FrameLayout.LayoutParams(dot, dot);
-                nl.gravity = Gravity.START | Gravity.TOP;
-                nl.setMargins(Math.max(2, sizePx / 12), Math.max(2, sizePx / 10), 0, 0);
-                cell.addView(nick, nl);
-            }
-
-            if (tap != null) {
-                cell.setTag(i);
-                cell.setOnClickListener(tap);
-            }
-            row.addView(cell);
+        for (int slot = 0; slot < word.length(); slot++) {
+            int i = layout.order[slot];
+            Cell cell = (Cell) row.getChildAt(slot);
+            cell.bind(i, word.charAt(i), used != null && used.contains(i),
+                    i == bonusIndex, blankFaces.get(i), tap);
         }
     }
 
+    private static final class RackLayout implements View.OnLayoutChangeListener {
+        final LinearLayout row;
+        final String word;
+        final View viewport;
+        boolean alpha;
+        int[] order;
+        int[] custom;
+
+        RackLayout(LinearLayout row, String word) {
+            this.row = row;
+            this.word = word;
+            viewport = row.getParent() instanceof HorizontalScrollView ? (View) row.getParent() : row;
+            for (int slot = 0; slot < word.length(); slot++) row.addView(new Cell(row.getContext()));
+            resize();
+            viewport.addOnLayoutChangeListener(this);
+        }
+
+        @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+            if (r - l == or - ol || r <= l) return;
+            // Covers first layout, split-screen and rotation without replacing
+            // children inside the layout pass. Ignore detached racks.
+            row.post(() -> {
+                if (row.getTag(R.id.tile_render_token) == this) resize();
+            });
+        }
+
+        void resize() {
+            float d = row.getResources().getDisplayMetrics().density;
+            int n = word.length();
+            int available = viewport.getWidth() - viewport.getPaddingLeft() - viewport.getPaddingRight();
+            if (available <= 0) available = row.getResources().getDisplayMetrics().widthPixels - Math.round(56 * d);
+            int maxWidth = Math.round((n >= 8 ? 42 : n >= 7 ? 49 : n >= 6 ? 54 : 58) * d);
+            int gap = Math.round((n >= 8 ? 3 : 5) * d);
+            // Long checker entries can scroll. Short words should fit in full.
+            int minWidth = viewport == row ? 1 : Math.round(26 * d);
+            int width = Math.max(minWidth, Math.min(maxWidth, (available - (n - 1) * gap) / n));
+            int height = Math.max(Math.round(width * 1.18f), Math.round(48 * d));
+            for (int i = 0; i < n; i++) {
+                View v = row.getChildAt(i);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+                int margin = i == 0 ? 0 : gap;
+                if (lp.width == width && lp.height == height && lp.getMarginStart() == margin) continue;
+                lp.width = width;
+                lp.height = height;
+                lp.setMarginStart(margin);
+                v.setLayoutParams(lp);
+            }
+        }
+    }
+
+    /** One accessible control per tile, including the score and joker mark. */
+    private static final class Cell extends View {
+        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float density;
+        private String glyph;
+        private String points;
+        private boolean spent;
+        private boolean blank;
+        private int background;
+
+        Cell(Context ctx) {
+            super(ctx);
+            density = getResources().getDisplayMetrics().density;
+            ink.setTypeface(getResources().getFont(R.font.verimots_tiles));
+        }
+
+        void bind(int index, char ch, boolean used, boolean bonus, Character face, OnClickListener tap) {
+            boolean sameAction = isClickable() == (tap != null);
+            setTag(index);
+            setOnClickListener(tap);
+            setClickable(tap != null);
+            setFocusable(tap != null);
+            boolean joker = isBlank(ch);
+            String next = joker && face != null ? Lexicon.tileGlyph(face) : Lexicon.tileGlyph(ch);
+            String pts = joker ? "0" : String.valueOf(Lexicon.letterScore(ch));
+            int bg = joker ? (used ? R.drawable.bg_tile_blank_used
+                    : face != null ? R.drawable.bg_tile_blank_set : R.drawable.bg_tile_blank)
+                    : used ? R.drawable.bg_tile_used : bonus ? R.drawable.bg_tile_bonus : R.drawable.bg_tile;
+            if (sameAction && background == bg && next.equals(glyph) && pts.equals(points)) return;
+            boolean animateChange = glyph != null && spent != used && tap != null;
+            spent = used;
+            glyph = next;
+            points = pts;
+            background = bg;
+            if (joker != blank) setLayerType(joker ? LAYER_TYPE_SOFTWARE : LAYER_TYPE_NONE, null);
+            blank = joker;
+            setBackgroundResource(bg);
+            setSelected(used);
+            Context ctx = getContext();
+            String name = joker ? (getParent() instanceof View && ((View) getParent()).getId() == R.id.check_rack_row
+                    ? ctx.getString(R.string.remove_blank)
+                    : tap == null ? ctx.getString(R.string.joker_closed)
+                    : face == null ? ctx.getString(R.string.joker_tile_free)
+                    : ctx.getString(R.string.joker_tile_set, glyph))
+                    : (bonus ? "+1 " : "") + glyph + ", " + pointsLabel(ctx, Lexicon.letterScore(ch));
+            setContentDescription(name);
+            animate().cancel();
+            float offset = used ? 2 * density : 0;
+            if (animateChange && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                animate().translationY(offset).setDuration(90).start();
+            } else setTranslationY(offset);
+            invalidate();
+        }
+
+        @Override public CharSequence getAccessibilityClassName() {
+            return isClickable() ? android.widget.Button.class.getName() : android.widget.TextView.class.getName();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            if (glyph == null) return;
+            float w = getWidth(), h = getHeight() - 3 * density;
+            ink.setTextAlign(Paint.Align.CENTER);
+            ink.setColor(getContext().getColor(spent ? R.color.muted : R.color.tile_ink));
+            ink.setTextSize(Math.min(w, h) * (glyph.length() > 1 ? 0.34f : 0.54f));
+            c.drawText(glyph, w * 0.48f, h * 0.48f - (ink.ascent() + ink.descent()) / 2, ink);
+            ink.setTextAlign(Paint.Align.RIGHT);
+            ink.setColor(spent ? 0xD0BED4C8 : 0xCA312414);
+            ink.setTextSize(Math.max(8 * density, w * 0.21f));
+            // Inside the dashes that go round a blank.
+            c.drawText(points, w - w * (blank ? 0.14f : 0.08f), h - (blank ? 5 : 3) * density, ink);
+            if (blank) {
+                ink.setColor(0xFFE7AE3C);
+                c.drawCircle(w * 0.17f, w * 0.17f, w * 0.0625f, ink);
+            }
+        }
+    }
+
+    private static String pointsLabel(Context context, int points) {
+        return context.getString(points == 1 ? R.string.point_one : R.string.pts_n, points);
+    }
+
+    /** Always show the solution. Underline each letter supplied by a blank,
+     *  taking the full displayed width of CH, L·L and other digraphs. */
+    private static CharSequence answer(String word, int[] jokers) {
+        String shown = Lexicon.display(word);
+        if (jokers == null || jokers.length == 0) return shown;
+        SpannableString styled = new SpannableString(shown);
+        for (int i : jokers) {
+            if (i < 0 || i >= word.length()) continue;
+            int start = Lexicon.display(word.substring(0, i)).length();
+            int end = start + Lexicon.tileGlyph(word.charAt(i)).length();
+            styled.setSpan(new UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return styled;
+    }
+
+    private static ColorStateList resultInk(Context context, int base) {
+        return new ColorStateList(new int[][]{new int[]{android.R.attr.state_selected}, new int[]{}},
+                new int[]{context.getColor(R.color.gold), base});
+    }
+
     /** A flat result row: word and score align without individual cards. */
-    static LinearLayout wordRow(Context ctx, String word, int pts, boolean selected, boolean mine, int inkColor) {
+    static LinearLayout wordRow(Context ctx, Lexicon.Play play, boolean selected, boolean mine, int inkColor) {
+        String word = play.word;
+        int pts = play.pts();
         float d = ctx.getResources().getDisplayMetrics().density;
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -205,11 +261,13 @@ final class Tiles {
         row.setSelected(selected);
         row.setFocusable(true);
         row.setTag(word);
-        String shown = Lexicon.display(word);
-        row.setContentDescription(shown + ", " + pts + " " + ctx.getString(R.string.pts_unit));
+        CharSequence shown = answer(word, play.jokers);
+        row.setContentDescription(shown + ", " + pointsLabel(ctx, pts));
         TextView label = new TextView(ctx);
         label.setText(shown);
-        label.setTextColor(inkColor != 0 ? inkColor : ctx.getColor(selected ? R.color.gold : mine ? R.color.ok : R.color.ink));
+        label.setDuplicateParentStateEnabled(true);
+        if (inkColor != 0) label.setTextColor(inkColor);
+        else label.setTextColor(resultInk(ctx, ctx.getColor(mine ? R.color.ok : R.color.ink)));
         label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         label.setTextSize(13);
         label.setIncludeFontPadding(false);
@@ -223,7 +281,8 @@ final class Tiles {
         score.setTextSize(12);
         score.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         score.setFontFeatureSettings("tnum");
-        score.setTextColor(ctx.getColor(selected ? R.color.gold : R.color.dim));
+        score.setDuplicateParentStateEnabled(true);
+        score.setTextColor(resultInk(ctx, ctx.getColor(R.color.dim)));
         score.setPadding(Math.round(8 * d), 0, 0, 0);
         score.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(score, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -279,25 +338,22 @@ final class Tiles {
     static TextView resultChip(Context ctx, String word, int pts, int[] jokers, int inkColor) {
         float d = ctx.getResources().getDisplayMetrics().density;
         TextView t = new TextView(ctx);
-        String shown = word;
-        if (jokers != null) {
-            char[] a = word.toCharArray();
-            for (int j : jokers) if (j >= 0 && j < a.length) a[j] = '?';
-            shown = new String(a);
-        }
-        String label = Lexicon.display(shown) + "  " + pts;
-        android.text.SpannableString styled = new android.text.SpannableString(label);
+        CharSequence label = android.text.TextUtils.concat(answer(word, jokers), "  " + pts);
+        SpannableString styled = new SpannableString(label);
+        t.setContentDescription(Lexicon.display(word) + ", " + pointsLabel(ctx, pts));
         int numberAt = label.length() - String.valueOf(pts).length();
         styled.setSpan(new android.text.style.RelativeSizeSpan(0.78f), numberAt, label.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new android.text.style.ForegroundColorSpan(ctx.getColor(R.color.muted)), numberAt, label.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         t.setText(styled);
         t.setMinHeight(Math.round(48 * d));
+        t.setMinWidth(Math.round(48 * d));
+        t.setGravity(Gravity.CENTER);
         t.setTextColor(inkColor != 0 ? inkColor : ctx.getColor(R.color.ink));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setLetterSpacing(0.04f);
         t.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
-        t.setBackgroundResource(R.drawable.bg_word_row);
+        t.setBackgroundResource(R.drawable.bg_word_chip);
         t.setTag(word);
         return t;
     }
