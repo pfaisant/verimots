@@ -55,6 +55,24 @@ Android 15 emulator.
 - The beginners' game has its own rules.
 - French says "vous", except in the beginners' game.
 
+## Release
+
+- **Web:** v178 and the landing page deployed on 23 December 2026 from the M6
+  (`dashboard/s`, `dashboard/verimots`, 44 files). The previous files are in
+  `~/Dev/_agent_work/verimots-web-v177-backup-20261223` on the M6.
+- **Google Play:** 5.4.0 (95) sent for review on 23 December 2026, full rollout in
+  the existing countries, notes in French, Catalan, English (UK) and Spanish.
+  Google Play publishes it after approval. No supported device was lost.
+
+| File | SHA-256 |
+| --- | --- |
+| `verimots-5.4.0-95.aab` | `3b776c1513beb20b6fa254ae626239ab0dae768bc777fefab8a833b653115b6f` |
+| `verimots-5.4.0.apk` (not published) | `709e2cfd672e933d3a159603ceaf2eec1e413836f49a124518ac24d0384901a1` |
+| Upload certificate | `8f41eabd2c423d061abcc8e8545ce656094fd6d76745e64d0cd00e68208e25b2` |
+
+Built on Windows without a key, signed on the M1, where both files are kept in
+`~/Dev/verimots-releases/5.4.0-95`.
+
 ## Release steps
 
 1. Merge `improve/20261222-web-landing-apk`, then deploy `web/` and `landing/`
@@ -65,6 +83,13 @@ Android 15 emulator.
    5.4.0. The new ones, and the taller phone frame, come in their own change.
 
 ## Verification
+
+- 305 unit tests, four browser suites, the native engine and sign-in tests. Release
+  lint: 0 errors, 241 warnings.
+- The signed 5.4.0 installed over 5.3.1 on Android 15 kept a favourite and a missed
+  draw. The checker, games, four languages and links were then replayed on it.
+- Live site: every deployed file compared with the commit, a returning visitor moved
+  from v177 to v178 on the first visit.
 
 See `scripts/check-board-browser.mjs` (ranking), `scripts/check-words-browser.mjs`
 (checker), `tests/` and `android/tests/GameTest.java`.
