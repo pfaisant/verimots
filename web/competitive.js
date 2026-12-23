@@ -97,7 +97,8 @@ export async function initGoogleSignIn() {
   if (gsRequest) return gsRequest
   gsRequest = new Promise((resolve, reject) => {
     const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
+    const hl = typeof document !== 'undefined' && document.documentElement?.lang
+    script.src = `https://accounts.google.com/gsi/client${/^(fr|en|es|ca)$/.test(hl || '') ? `?hl=${hl}` : ''}`
     script.async = true
     script.defer = true
     const fail = () => {

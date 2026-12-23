@@ -1,6 +1,6 @@
-import { flagSvg } from './flags.js?v=165'
-import { icon } from './icons.js?v=165'
-import { tileSpec } from './tiles.js?v=165'
+import { flagSvg } from './flags.js?v=166'
+import { icon } from './icons.js?v=166'
+import { tileSpec } from './tiles.js?v=166'
 const LANGS = ['fr', 'en', 'es', 'ca']
 const SECTIONS = ['any', ...LANGS]
 const SCOPES = ['day', '3d', 'week', '7d', '30d', 'all']
@@ -24,7 +24,7 @@ const SCOPES = ['day', '3d', 'week', '7d', '30d', 'all']
         any_short: 'Toutes',
         help: 'Aide', privacy: 'Confidentialité', privacy_href: '/confidentialite.html',
         lang_filter: 'Langue', scope_filter: 'Période',
-        me: (rank, pts) => `Ta place : <b>${rank}</b> · ${pts} pts`,
+        me: (rank, pts) => `Votre place : <b>${rank}</b> · ${pts} pts`,
       },
       en: {
         kicker: 'Leaderboard', title: 'Full leaderboard', back: 'Back', play: 'Play Verimots',
@@ -93,29 +93,35 @@ const SCOPES = ['day', '3d', 'week', '7d', '30d', 'all']
 
 
 const EXTRA = {
-  fr: { categories: 'Catégorie', bingo: 'Bingo', kids: 'Bingo débutant', checks: 'Mots vérifiés', find: 'Trouver un mot', training: 'Combinaisons', refresh: 'Actualiser', loading: 'Chargement du classement…', retry: 'Réessayer', activity: 'Les mots valides comptabilisés depuis cette mise à jour. Les réponses dévoilées ne comptent pas dans les jeux.', checks_rule: 'Nombre de mots valides vérifiés. Les nouvelles recherches sont comptées après une pause dans la saisie.', games_rule: 'Nombre de mots valides trouvés, comptés une fois par tirage. Les réponses dévoilées sont exclues.', words: 'mots', word: 'mot', positions: 'positions', place: 'Ta place', period: 'Période', start: 'Les compteurs de ces catégories démarrent avec cette mise à jour.', empty_play: 'À toi de jouer', published: 'positions publiées' },
+  fr: { categories: 'Catégorie', bingo: 'Bingo', kids: 'Bingo débutant', checks: 'Mots vérifiés', find: 'Trouver un mot', training: 'Combinaisons', refresh: 'Actualiser', loading: 'Chargement du classement…', retry: 'Réessayer', activity: 'Les mots valides comptabilisés depuis cette mise à jour. Les réponses dévoilées ne comptent pas dans les jeux.', checks_rule: 'Nombre de mots valides vérifiés. Les nouvelles recherches sont comptées après une pause dans la saisie.', games_rule: 'Nombre de mots valides trouvés, comptés une fois par tirage. Les réponses dévoilées sont exclues.', words: 'mots', word: 'mot', positions: 'positions', place: 'Votre place', period: 'Période', start: 'Les compteurs de ces catégories démarrent avec cette mise à jour.', empty_play: 'À vous de jouer', published: 'positions publiées' },
   en: { categories: 'Category', bingo: 'Bingo', kids: 'Beginner Bingo', checks: 'Words checked', find: 'Find a word', training: 'Combinations', refresh: 'Refresh', loading: 'Loading leaderboard…', retry: 'Try again', activity: 'Valid words recorded since this update. Revealed game answers do not count.', checks_rule: 'Number of valid words checked. New lookups count after a pause in typing.', games_rule: 'Number of valid words found, counted once per rack. Revealed answers are excluded.', words: 'words', word: 'word', positions: 'standings', place: 'Your place', period: 'Period', start: 'These category counters start with this update.', empty_play: 'Start playing', published: 'published standings' },
-  es: { categories: 'Categoría', bingo: 'Bingo', kids: 'Bingo principiante', checks: 'Palabras verificadas', find: 'Encontrar palabra', training: 'Combinaciones', refresh: 'Actualizar', loading: 'Cargando clasificación…', retry: 'Reintentar', activity: 'Palabras válidas registradas desde esta actualización. Las respuestas reveladas no cuentan en los juegos.', checks_rule: 'Número de palabras válidas verificadas. Las búsquedas cuentan después de una pausa al escribir.', games_rule: 'Palabras válidas encontradas, una vez por atril. Las respuestas reveladas no cuentan.', words: 'palabras', word: 'palabra', positions: 'posiciones', place: 'Tu puesto', period: 'Periodo', start: 'Los contadores de estas categorías empiezan con esta actualización.', empty_play: 'Empieza a jugar', published: 'posiciones publicadas' },
-  ca: { categories: 'Categoria', bingo: 'Bingo', kids: 'Bingo principiant', checks: 'Mots verificats', find: 'Trobar un mot', training: 'Combinacions', refresh: 'Actualitza', loading: 'Carregant la classificació…', retry: 'Torna-ho a provar', activity: 'Mots vàlids registrats des d’aquesta actualització. Les respostes revelades no compten en els jocs.', checks_rule: 'Nombre de mots vàlids verificats. Les cerques compten després d’una pausa en escriure.', games_rule: 'Mots vàlids trobats, un cop per faristol. Les respostes revelades no compten.', words: 'mots', word: 'mot', positions: 'posicions', place: 'La teva posició', period: 'Període', start: 'Els comptadors d’aquestes categories comencen amb aquesta actualització.', empty_play: 'Comença a jugar', published: 'posicions publicades' },
+  es: { categories: 'Categoría', bingo: 'Bingo', kids: 'Bingo principiante', checks: 'Palabras verificadas', find: 'Palabra oculta', training: 'Combinaciones', refresh: 'Actualizar', loading: 'Cargando clasificación…', retry: 'Reintentar', activity: 'Palabras válidas registradas desde esta actualización. Las respuestas reveladas no cuentan en los juegos.', checks_rule: 'Número de palabras válidas verificadas. Las búsquedas cuentan después de una pausa al escribir.', games_rule: 'Palabras válidas encontradas, una vez por atril. Las respuestas reveladas no cuentan.', words: 'palabras', word: 'palabra', positions: 'posiciones', place: 'Tu puesto', period: 'Periodo', start: 'Los contadores de estas categorías empiezan con esta actualización.', empty_play: 'Empieza a jugar', published: 'posiciones publicadas' },
+  ca: { categories: 'Categoria', bingo: 'Bingo', kids: 'Bingo principiant', checks: 'Mots verificats', find: 'Paraula oculta', training: 'Combinacions', refresh: 'Actualitza', loading: 'Carregant la classificació…', retry: 'Torna-ho a provar', activity: 'Mots vàlids registrats des d’aquesta actualització. Les respostes revelades no compten en els jocs.', checks_rule: 'Nombre de mots vàlids verificats. Les cerques compten després d’una pausa en escriure.', games_rule: 'Mots vàlids trobats, un cop per faristol. Les respostes revelades no compten.', words: 'mots', word: 'mot', positions: 'posicions', place: 'La teva posició', period: 'Període', start: 'Els comptadors d’aquestes categories comencen amb aquesta actualització.', empty_play: 'Comença a jugar', published: 'posicions publicades' },
 }
 
 const MORE = {
-  fr: { combined: 'Toutes les activités', activity: 'activité', activities: 'activités', combined_rule: '1 activité par mot vérifié, mot trouvé ou partie de Bingo.', checks_rule: 'Mots valides vérifiés après la saisie.', games_rule: 'Mots trouvés une fois par tirage, hors réponses dévoilées.', previous: 'Page précédente', next: 'Page suivante', checks_short: 'Vérifiés', find_short: 'Trouvés', training_short: 'Combinaisons', bingo_short: 'Bingo', kids_short: 'Débutant' },
-  en: { combined: 'All activities', activity: 'activity', activities: 'activities', combined_rule: '1 activity per word checked, word found or Bingo game.', checks_rule: 'Valid words checked after typing.', games_rule: 'Words found once per rack, excluding revealed answers.', previous: 'Previous page', next: 'Next page', checks_short: 'Checked', find_short: 'Found', training_short: 'Combinations', bingo_short: 'Bingo', kids_short: 'Beginner' },
-  es: { combined: 'Todas las actividades', activity: 'actividad', activities: 'actividades', combined_rule: '1 actividad por palabra verificada, encontrada o partida de Bingo.', checks_rule: 'Palabras válidas verificadas tras escribir.', games_rule: 'Palabras encontradas una vez por atril, sin respuestas reveladas.', previous: 'Página anterior', next: 'Página siguiente', checks_short: 'Verificadas', find_short: 'Encontradas', training_short: 'Combinaciones', bingo_short: 'Bingo', kids_short: 'Principiante' },
-  ca: { combined: 'Totes les activitats', activity: 'activitat', activities: 'activitats', combined_rule: '1 activitat per mot verificat, trobat o partida de Bingo.', checks_rule: 'Mots vàlids verificats després d’escriure.', games_rule: 'Mots trobats un cop per faristol, sense respostes revelades.', previous: 'Pàgina anterior', next: 'Pàgina següent', checks_short: 'Verificats', find_short: 'Trobats', training_short: 'Combinacions', bingo_short: 'Bingo', kids_short: 'Principiant' },
+  fr: { combined: 'Toutes les activités', activity: 'activité', activities: 'activités', combined_rule: '1 activité par mot vérifié, mot trouvé ou partie de Bingo.', checks_rule: 'Mots valides vérifiés après la saisie.', games_rule: 'Mots trouvés une fois par tirage, hors réponses dévoilées.', previous: 'Page précédente', next: 'Page suivante', goto: 'Voir ma place dans la liste', page: (p, n, a, b) => `Page ${p} sur ${n}, places ${a} à ${b}`, checks_short: 'Vérifiés', find_short: 'Trouvés', training_short: 'Combinaisons', bingo_short: 'Bingo', kids_short: 'Débutant' },
+  en: { combined: 'All activities', activity: 'activity', activities: 'activities', combined_rule: '1 activity per word checked, word found or Bingo game.', checks_rule: 'Valid words checked after typing.', games_rule: 'Words found once per rack, excluding revealed answers.', previous: 'Previous page', next: 'Next page', goto: 'Show my place in the list', page: (p, n, a, b) => `Page ${p} of ${n}, ranks ${a} to ${b}`, checks_short: 'Checked', find_short: 'Found', training_short: 'Combinations', bingo_short: 'Bingo', kids_short: 'Beginner' },
+  es: { combined: 'Todas las actividades', activity: 'actividad', activities: 'actividades', combined_rule: '1 actividad por palabra verificada, encontrada o partida de Bingo.', checks_rule: 'Palabras válidas verificadas tras escribir.', games_rule: 'Palabras encontradas una vez por atril, sin respuestas reveladas.', previous: 'Página anterior', next: 'Página siguiente', goto: 'Ver mi puesto en la lista', page: (p, n, a, b) => `Página ${p} de ${n}, puestos ${a} a ${b}`, checks_short: 'Verificadas', find_short: 'Encontradas', training_short: 'Combinaciones', bingo_short: 'Bingo', kids_short: 'Principiante' },
+  ca: { combined: 'Totes les activitats', activity: 'activitat', activities: 'activitats', combined_rule: '1 activitat per mot verificat, trobat o partida de Bingo.', checks_rule: 'Mots vàlids verificats després d’escriure.', games_rule: 'Mots trobats un cop per faristol, sense respostes revelades.', previous: 'Pàgina anterior', next: 'Pàgina següent', goto: 'Mostra el meu lloc a la llista', page: (p, n, a, b) => `Pàgina ${p} de ${n}, llocs ${a} a ${b}`, checks_short: 'Verificats', find_short: 'Trobats', training_short: 'Combinacions', bingo_short: 'Bingo', kids_short: 'Principiant' },
 }
 
 // 12 Nov 2026: podium, player tiles, "your place" and the name call-out.
 const BOARD = {
-  fr: { heading: 'Classement', you: 'Vous', more: (n) => `Afficher ${n} de plus`, updated: 'À jour', rows: (n) => (n === 1 ? '1 joueur classé' : `${n} joueurs classés`), any_rows: (n) => (n === 1 ? '1 position' : `${n} positions`), podium: 'Podium', others: 'Suite du classement', filters: 'Filtres du classement', name_title: 'Vous n’êtes pas encore au classement', name_text: 'Choisissez un nom de joueur, ou connectez-vous avec Google, pour y apparaître.', name_waiting: 'Vos parties sont comptées : elles apparaîtront dès que vous aurez choisi un nom.', numbered_title: 'Vous apparaissez sous un numéro', numbered_text: 'Choisissez le nom de joueur que les autres verront au classement.', name_btn: 'Choisir mon nom', empty_title: 'Personne ici pour l’instant', empty_text: 'Le premier score de cette période prend la tête.', error_text: 'Vérifiez la connexion, puis réessayez.', leader: 'En tête', rank: (n) => `Rang ${n}`, source_apk: 'Application Android', source_mobile: 'Web mobile', source_desktop: 'Web ordinateur' },
-  en: { heading: 'Leaderboard', you: 'You', more: (n) => `Show ${n} more`, updated: 'Up to date', rows: (n) => (n === 1 ? '1 ranked player' : `${n} ranked players`), any_rows: (n) => (n === 1 ? '1 standing' : `${n} standings`), podium: 'Podium', others: 'Rest of the board', filters: 'Leaderboard filters', name_title: 'You are not on the board yet', name_text: 'Choose a player name, or sign in with Google, to appear here.', name_waiting: 'Your games are counted: they will appear as soon as you choose a name.', numbered_title: 'You appear under a number', numbered_text: 'Choose the player name others will see on the board.', name_btn: 'Choose my name', empty_title: 'Nobody here yet', empty_text: 'The first score of this period takes the lead.', error_text: 'Check your connection, then try again.', leader: 'In the lead', rank: (n) => `Rank ${n}`, source_apk: 'Android app', source_mobile: 'Mobile web', source_desktop: 'Desktop web' },
-  es: { heading: 'Clasificación', you: 'Tú', more: (n) => `Mostrar ${n} más`, updated: 'Al día', rows: (n) => (n === 1 ? '1 jugador clasificado' : `${n} jugadores clasificados`), any_rows: (n) => (n === 1 ? '1 posición' : `${n} posiciones`), podium: 'Podio', others: 'Resto de la clasificación', filters: 'Filtros de la clasificación', name_title: 'Aún no estás en la clasificación', name_text: 'Elige un nombre de jugador, o inicia sesión con Google, para aparecer aquí.', name_waiting: 'Tus partidas cuentan: aparecerán en cuanto elijas un nombre.', numbered_title: 'Apareces con un número', numbered_text: 'Elige el nombre de jugador que los demás verán en la clasificación.', name_btn: 'Elegir mi nombre', empty_title: 'Aún no hay nadie', empty_text: 'La primera puntuación de este periodo se pone en cabeza.', error_text: 'Revisa la conexión y vuelve a intentarlo.', leader: 'En cabeza', rank: (n) => `Puesto ${n}`, source_apk: 'Aplicación Android', source_mobile: 'Web móvil', source_desktop: 'Web de escritorio' },
-  ca: { heading: 'Classificació', you: 'Tu', more: (n) => `Mostra’n ${n} més`, updated: 'Al dia', rows: (n) => (n === 1 ? '1 jugador classificat' : `${n} jugadors classificats`), any_rows: (n) => (n === 1 ? '1 posició' : `${n} posicions`), podium: 'Podi', others: 'Resta de la classificació', filters: 'Filtres de la classificació', name_title: 'Encara no ets a la classificació', name_text: 'Tria un nom de jugador, o inicia la sessió amb Google, per sortir-hi.', name_waiting: 'Les teves partides compten: sortiran tan bon punt triïs un nom.', numbered_title: 'Surts amb un número', numbered_text: 'Tria el nom de jugador que els altres veuran a la classificació.', name_btn: 'Tria el meu nom', empty_title: 'Encara no hi ha ningú', empty_text: 'La primera puntuació d’aquest període es posa al capdavant.', error_text: 'Revisa la connexió i torna-ho a provar.', leader: 'Al capdavant', rank: (n) => `Posició ${n}`, source_apk: 'Aplicació Android', source_mobile: 'Web mòbil', source_desktop: 'Web d’ordinador' },
+  fr: { heading: 'Classement', you: 'Vous', updated: 'À jour', rows: (n) => (n === 1 ? '1 joueur classé' : `${n} joueurs classés`), any_rows: (n) => (n === 1 ? '1 position' : `${n} positions`), podium: 'Podium', others: 'Suite du classement', filters: 'Filtres du classement', name_title: 'Vous n’êtes pas encore au classement', name_text: 'Choisissez un nom de joueur, ou connectez-vous avec Google, pour y apparaître.', name_waiting: 'Vos parties sont comptées : elles apparaîtront dès que vous aurez choisi un nom.', numbered_title: 'Vous apparaissez sous un numéro', numbered_text: 'Choisissez le nom de joueur que les autres verront au classement.', name_btn: 'Choisir mon nom', empty_title: 'Personne ici pour l’instant', empty_text: 'Le premier score de cette période prend la tête.', error_text: 'Vérifiez la connexion, puis réessayez.', leader: 'En tête', rank: (n) => `Rang ${n}`, source_apk: 'Application Android', source_mobile: 'Web mobile', source_desktop: 'Web ordinateur' },
+  en: { heading: 'Leaderboard', you: 'You', updated: 'Up to date', rows: (n) => (n === 1 ? '1 ranked player' : `${n} ranked players`), any_rows: (n) => (n === 1 ? '1 standing' : `${n} standings`), podium: 'Podium', others: 'Rest of the board', filters: 'Leaderboard filters', name_title: 'You are not on the board yet', name_text: 'Choose a player name, or sign in with Google, to appear here.', name_waiting: 'Your games are counted: they will appear as soon as you choose a name.', numbered_title: 'You appear under a number', numbered_text: 'Choose the player name others will see on the board.', name_btn: 'Choose my name', empty_title: 'Nobody here yet', empty_text: 'The first score of this period takes the lead.', error_text: 'Check your connection, then try again.', leader: 'In the lead', rank: (n) => `Rank ${n}`, source_apk: 'Android app', source_mobile: 'Mobile web', source_desktop: 'Desktop web' },
+  es: { heading: 'Clasificación', you: 'Tú', updated: 'Al día', rows: (n) => (n === 1 ? '1 jugador clasificado' : `${n} jugadores clasificados`), any_rows: (n) => (n === 1 ? '1 posición' : `${n} posiciones`), podium: 'Podio', others: 'Resto de la clasificación', filters: 'Filtros de la clasificación', name_title: 'Aún no estás en la clasificación', name_text: 'Elige un nombre de jugador, o inicia sesión con Google, para aparecer aquí.', name_waiting: 'Tus partidas cuentan: aparecerán en cuanto elijas un nombre.', numbered_title: 'Apareces con un número', numbered_text: 'Elige el nombre de jugador que los demás verán en la clasificación.', name_btn: 'Elegir mi nombre', empty_title: 'Aún no hay nadie', empty_text: 'La primera puntuación de este periodo se pone en cabeza.', error_text: 'Revisa la conexión y vuelve a intentarlo.', leader: 'En cabeza', rank: (n) => `Puesto ${n}`, source_apk: 'Aplicación Android', source_mobile: 'Web móvil', source_desktop: 'Web de escritorio' },
+  ca: { heading: 'Classificació', you: 'Tu', updated: 'Al dia', rows: (n) => (n === 1 ? '1 jugador classificat' : `${n} jugadors classificats`), any_rows: (n) => (n === 1 ? '1 posició' : `${n} posicions`), podium: 'Podi', others: 'Resta de la classificació', filters: 'Filtres de la classificació', name_title: 'Encara no ets a la classificació', name_text: 'Tria un nom de jugador, o inicia la sessió amb Google, per sortir-hi.', name_waiting: 'Les teves partides compten: sortiran tan bon punt triïs un nom.', numbered_title: 'Surts amb un número', numbered_text: 'Tria el nom de jugador que els altres veuran a la classificació.', name_btn: 'Tria el meu nom', empty_title: 'Encara no hi ha ningú', empty_text: 'La primera puntuació d’aquest període es posa al capdavant.', error_text: 'Revisa la connexió i torna-ho a provar.', leader: 'Al capdavant', rank: (n) => `Posició ${n}`, source_apk: 'Aplicació Android', source_mobile: 'Web mòbil', source_desktop: 'Web d’ordinador' },
 }
 
 const CATEGORY_ICON = { combined: 'grid', checks: 'check', bingo: 'trophy', kids: 'star', find: 'search', training: 'book' }
 const REFRESH_ICON = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg>'
+const PAGE_ICON = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>'
+// A row's height at the usual text size, and the rows of a page that scrolls.
+const ROW = 48
+const SCROLL_ROWS = 6
+// Space and borders around the viewer's own rows, as in board.css.
+const OWN_GAP = 10
 
 // One answer per filter set, shared by the tab and the page: going back to a
 // filter shows what was last seen at once and refreshes it behind.
@@ -158,16 +164,24 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
         <h2 id="lb-title"></h2>
         <p class="lb-sub" id="lb-sub"></p>
       </div>
-      <button type="button" class="lb-refresh" id="lb-refresh">${REFRESH_ICON}<span id="lb-refresh-label"></span></button>
-    </div>
-    <div class="lb-filters" id="lb-filters" role="group">
-      <label class="lb-filter lb-filter-category"><span class="lb-filter-icon" id="lb-category-icon" aria-hidden="true"></span><span class="lb-filter-label" id="lb-category-label"></span><select id="lb-category-select"></select></label>
-      <label class="lb-filter"><span class="lb-filter-icon" id="lb-board-icon" aria-hidden="true"></span><span class="lb-filter-label" id="lb-board-label"></span><select id="lb-board-select"></select></label>
-      <label class="lb-filter"><span class="lb-filter-label" id="lb-scope-label"></span><select id="lb-scope-select"></select></label>
+      <div class="lb-filters" id="lb-filters" role="group">
+        <label class="lb-filter lb-filter-category"><span class="lb-filter-icon" id="lb-category-icon" aria-hidden="true"></span><span class="lb-filter-label" id="lb-category-label"></span><select id="lb-category-select"></select></label>
+        <label class="lb-filter lb-filter-lang"><span class="lb-filter-icon" id="lb-board-icon" aria-hidden="true"></span><span class="lb-filter-label" id="lb-board-label"></span><select id="lb-board-select"></select></label>
+        <label class="lb-filter lb-filter-period"><span class="lb-filter-label" id="lb-scope-label"></span><select id="lb-scope-select"></select></label>
+        <button type="button" class="lb-refresh" id="lb-refresh">${REFRESH_ICON}<span id="lb-refresh-label"></span></button>
+      </div>
     </div>
     <div class="lb-callout" id="lb-callout" hidden></div>
-    <div class="lb-sections" id="lb-sections" aria-live="polite" aria-busy="true"></div>
-    <p class="lb-rule" id="lb-rule"></p>
+    <div class="lb-sections" id="lb-sections" aria-busy="true"></div>
+    <p class="lb-sr" id="lb-status" role="status"></p>
+    <div class="lb-foot">
+      <p class="lb-rule" id="lb-rule"></p>
+      <div class="lb-pager" id="lb-pager" role="group" hidden>
+        <button type="button" id="lb-prev">${PAGE_ICON}</button>
+        <span id="lb-page"></span>
+        <button type="button" id="lb-next">${PAGE_ICON}</button>
+      </div>
+    </div>
     ${standalone ? '<p class="lb-footer"><a href="/" id="lb-play"></a> · <a href="/support.html" id="lb-help"></a> · <a id="lb-privacy"></a></p>' : ''}
   </article>`
   const find = id => root.querySelector(`#${id}`)
@@ -183,11 +197,14 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
   let request = 0
   let controller
   let deadline = 0
-  let shown = 0
+  // Index of the first listed player (the podium's three are apart).
+  let first = 0
   let currentData = null
   let currentAt = 0
-  // The podium takes three; the list then fills about one screen.
-  const firstRows = () => media.matches ? 10 : 15
+  // How many rows and columns fit under the podium: a good guess, then what
+  // fit() measures. The page is then turned, never scrolled. "held" rows are
+  // kept for the viewer under the list, "own" is the most it shows there.
+  let layout = { rows: media.matches ? 7 : 12, cols: 1, held: 0, own: 4 }
   const countMode = () => ['checks', 'find', 'training', 'combined'].includes(category)
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   const num = n => Math.max(0, Math.round(Number(n) || 0))
@@ -209,6 +226,11 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
   find('lb-refresh').setAttribute('aria-label', t.refresh)
   find('lb-refresh').title = t.refresh
   find('lb-filters').setAttribute('aria-label', t.filters)
+  find('lb-pager').setAttribute('aria-label', t.others)
+  for (const [id, label] of [['lb-prev', t.previous], ['lb-next', t.next]]) {
+    find(id).setAttribute('aria-label', label)
+    find(id).title = label
+  }
   for (const [id, label] of Object.entries({ 'board': t.lang_filter, 'category': t.categories, 'scope': t.scope_filter })) {
     find(`lb-${id}-label`).textContent = label
     find(`lb-${id}-select`).setAttribute('aria-label', label)
@@ -257,7 +279,8 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
   function detailHtml(e) {
     if (category === 'combined') {
       const parts = ['checks','find','training','bingo','kids'].filter(k => num(e.breakdown?.[k]) > 0).map(k => `${t[k + '_short']} ${nf.format(num(e.breakdown[k]))}`)
-      return parts.length ? `<span class="lb-breakdown">${esc(parts.join(' · '))}</span>` : ''
+      const text = esc(parts.join(' · '))
+      return parts.length ? `<span class="lb-breakdown" title="${text}">${text}</span>` : ''
     }
     return countMode() ? '' : `<span class="lb-breakdown">${num(e.percent)} % · ${esc(t.plays(Math.max(1,num(e.plays))))}</span>`
   }
@@ -282,19 +305,19 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
     return `<li class="lb-step${mine.some(m => same(e,m)) ? ' is-me' : ''}" data-rank="${rank}">
       <span class="lb-medal" aria-label="${esc(t.rank(rank))}">${rank}</span>
       ${tile(e.pseudo, e.lang)}
-      ${nameHtml(e, mine)}
+      <span class="lb-player">${nameHtml(e, mine)}${detailHtml(e)}</span>
       ${scoreHtml(e)}
-      ${detailHtml(e)}
     </li>`
   }
-  function rowHtml(e, mine, lead) {
+  function rowHtml(e, mine, lead, { head = false, foot = false, at = -1 } = {}) {
     const score = value(e)
-    return `<li data-rank="${num(e.rank)}" class="lb-row${mine.some(m => same(e,m)) ? ' is-me' : ''}">
+    return `<li data-rank="${num(e.rank)}" class="lb-row${mine.some(m => same(e,m)) ? ' is-me' : ''}${head ? ' is-head' : ''}${foot ? ' is-foot' : ''}">
       <span class="lb-rank">${num(e.rank)}</span>
       ${tile(e.pseudo, e.lang)}
       <span class="lb-player">${nameHtml(e, mine)}${detailHtml(e)}</span>
       ${scoreHtml(e)}
       <span class="lb-bar" aria-hidden="true" style="--w:${Math.max(2, Math.min(100, 100 * score / lead)).toFixed(1)}%"></span>
+      ${at < 0 ? '' : `<button type="button" class="lb-goto" data-goto="${at}" title="${esc(t.goto)}" aria-label="${esc(t.goto)}"></button>`}
     </li>`
   }
   function calloutHtml(data) {
@@ -312,29 +335,101 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
     if (data.date) parts.push(data.date)
     return parts.join(' · ')
   }
+  const standings = data => ({
+    top: Array.isArray(data.top) ? data.top : [],
+    mine: data.mine?.length ? data.mine : data.me ? [data.me] : [],
+  })
   function render(data) {
-    const top = Array.isArray(data.top) ? data.top : []
-    const mine = data.mine?.length ? data.mine : data.me ? [data.me] : []
+    const { top, mine } = standings(data)
     if (!top.length) {
+      first = 0
+      paintPager(0, 0)
       return `<section class="lb-section"><div class="lb-empty">${icon(countMode() ? 'search' : 'trophy')}<strong>${esc(t.empty_title)}</strong><p>${esc(t.empty_text)}</p><a class="lb-cta lb-play-link" href="${esc(playUrl())}">${esc(t.empty_play)}</a></div></section>`
     }
     const lead = Math.max(1,...top.map(value))
     const podium = top.slice(0, 3)
     const rest = top.slice(3)
-    shown = Math.max(Math.min(rest.length, firstRows() - 3), Math.min(shown, rest.length))
-    const visible = rest.slice(0, shown)
+    const size = layout.rows * layout.cols
+    const pages = Math.max(1, Math.ceil(rest.length / size))
+    // The same player stays on screen in another window; a shorter board
+    // takes its last page.
+    first = Math.max(0, Math.min(first, rest.length - 1))
+    const page = Math.floor(first / size)
+    const from = page * size
+    const visible = rest.slice(from, from + size)
+    // A single page is only as tall as its players; several keep one height,
+    // so that the arrows stay under the finger.
+    const rows = pages > 1 ? layout.rows : Math.min(layout.rows, Math.ceil(rest.length / layout.cols))
     // The viewer's own rows stay in sight when they are further down.
     const own = mine.filter(m => ![...podium, ...visible].some(e => same(e,m)))
+      .sort((a, b) => num(a.rank) - num(b.rank)).slice(0, layout.own)
+    // On the page that holds them, the list takes their place: the arrows do
+    // not move from one page to the next.
+    const spare = pages > 1 ? Math.max(0, layout.held - own.length) : 0
     let html = `<section class="lb-section"><ol class="lb-podium" data-count="${podium.length}" aria-label="${esc(t.podium)}">${podium.map(e => podiumHtml(e,mine)).join('')}</ol>`
-    if (visible.length) html += `<ol class="lb-list${board === 'any' ? ' is-any' : ''}" start="4" aria-label="${esc(t.others)}">${visible.map(e => rowHtml(e,mine,lead)).join('')}</ol>`
-    const left = rest.length - shown
-    if (left > 0) html += `<button type="button" class="lb-more" data-more="1">${esc(t.more(Math.min(20, left)))}</button>`
-    if (own.length) html += `<ol class="lb-list lb-own${board === 'any' ? ' is-any' : ''}" aria-label="${esc(t.place)}">${own.map(e => rowHtml(e,mine,lead)).join('')}</ol>`
+    if (visible.length) html += `<ol class="lb-list${board === 'any' ? ' is-any' : ''}" start="${from + 4}" style="--rows:${rows};--cols:${layout.cols};--spare:${spare}${spare && !own.length ? `;--gap:${OWN_GAP}px` : ''}" aria-label="${esc(t.others)}">${visible.map((e, i) => rowHtml(e, mine, lead, { head: i % rows === 0, foot: (i + 1) % rows === 0 })).join('')}</ol>`
+    if (own.length) html += `<ol class="lb-list lb-own${board === 'any' ? ' is-any' : ''}" aria-label="${esc(t.place)}">${own.map((e, i) => rowHtml(e, mine, lead, { foot: i === own.length - 1, at: rest.findIndex(r => same(r, e)) })).join('')}</ol>`
+    paintPager(page, pages)
     return html + '</section>'
+  }
+  /** Read out by a screen reader: one short sentence, never the whole list. */
+  function announce(text) { find('lb-status').textContent = text }
+  function paintPager(page, pages) {
+    find('lb-pager').hidden = pages < 2
+    find('lb-page').textContent = `${page + 1} / ${pages}`
+    // aria-disabled, not disabled: the focus stays on the arrow at either end.
+    find('lb-prev').setAttribute('aria-disabled', String(page < 1))
+    find('lb-next').setAttribute('aria-disabled', String(page >= pages - 1))
+  }
+  /**
+   * Rows and columns for the room left between the podium and the footer.
+   * Worked out from the window and the players only, never from what is
+   * drawn now: the same window always gives the same pages.
+   */
+  function room() {
+    const list = root.querySelector('.lb-list:not(.lb-own)')
+    const box = list?.getBoundingClientRect?.()
+    if (!box?.width) return null
+    const card = root.querySelector('.lb'), foot = root.querySelector('.lb-foot'), pager = find('lb-pager')
+    // Text enlarged in the browser needs taller rows.
+    const tall = Math.max(0, ...[...root.querySelectorAll('.lb-row .lb-player')].map(el => el.offsetHeight))
+    const row = Math.max(ROW, tall + 10)
+    root.style.setProperty('--row', `${row}px`)
+    const was = pager.hidden
+    const space = hidden => {
+      pager.hidden = hidden
+      const below = card.getBoundingClientRect().bottom - foot.getBoundingClientRect().top + 8 + (parseFloat(getComputedStyle(document.body).paddingBottom) || 0)
+      return window.innerHeight - (list.getBoundingClientRect().top + window.scrollY) - below - 3
+    }
+    const alone = space(true), paged = space(false)
+    pager.hidden = was
+    const { top, mine } = standings(currentData)
+    const cols = box.width >= 700 && top.length > 9 ? 2 : 1
+    const count = (height, held) => Math.floor((height - (held ? held * row + OWN_GAP : 0)) / row)
+    // One player can hold a place in each language. On a short window only the
+    // best one is kept under the list; the language filter shows the others.
+    const own = Math.max(1, Math.floor(paged / row / 4))
+    const apart = mine.filter(m => !top.slice(0, 3).some(e => same(e, m)))
+    const unlisted = Math.min(own, apart.filter(m => !top.some(e => same(e, m))).length)
+    // Everybody on one page, without the arrows?
+    const whole = count(alone, unlisted)
+    if (whole >= 1 && top.length - 3 <= whole * cols) return { rows: whole, cols, held: unlisted, own }
+    const held = Math.min(own, apart.length)
+    const rows = count(paged, held)
+    // Too short a window for a list: that one scrolls.
+    return { rows: rows < 1 ? SCROLL_ROWS : rows, cols, held, own }
+  }
+  /** Draw the list again when the window asks for another number of rows. */
+  function fit() {
+    if (!currentData) return
+    const next = room()
+    if (!next || Object.keys(next).every(key => next[key] === layout[key])) return
+    layout = next
+    find('lb-sections').innerHTML = render(currentData)
   }
   function skeleton() {
     const row = '<li class="lb-row lb-ghost" aria-hidden="true"><span></span><span></span><span></span><span></span></li>'
-    return `<section class="lb-section" aria-label="${esc(t.loading)}"><ol class="lb-podium lb-ghosts" data-count="3" aria-hidden="true"><li class="lb-step" data-rank="1"></li><li class="lb-step" data-rank="2"></li><li class="lb-step" data-rank="3"></li></ol><ol class="lb-list">${row.repeat(4)}</ol><p class="lb-sr lb-loading">${esc(t.loading)}</p></section>`
+    return `<section class="lb-section" aria-label="${esc(t.loading)}"><ol class="lb-podium lb-ghosts" data-count="3" aria-hidden="true"><li class="lb-step" data-rank="1"></li><li class="lb-step" data-rank="2"></li><li class="lb-step" data-rank="3"></li></ol><ol class="lb-list" style="--rows:${layout.rows}">${row.repeat(layout.rows)}</ol></section>`
   }
   function show(data, at) {
     currentData = data
@@ -342,9 +437,14 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
     const box = find('lb-sections')
     box.innerHTML = render(data)
     find('lb-sub').textContent = summary(data)
+    announce(summary(data))
     const callout = find('lb-callout')
     callout.innerHTML = calloutHtml(data)
     callout.hidden = !callout.innerHTML
+    fit()
+    // Once more when the page has settled: a late stylesheet, or the padding
+    // of the previous tab, can still be there on the first measure.
+    if (typeof requestAnimationFrame === 'function') setTimeout(() => { if (root.isConnected) fit() }, 120)
   }
   async function load(key) {
     // The standalone page starts this request before its modules arrive.
@@ -373,11 +473,19 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
     const stored = boardCache.get(key)
     if (stored) {
       show(stored.data, stored.at)
-      if (!force && Date.now() - stored.at < FRESH_MS) { box.setAttribute('aria-busy', 'false'); return }
+      if (!force && Date.now() - stored.at < FRESH_MS) {
+        box.setAttribute('aria-busy', 'false')
+        root.classList.remove('is-loading')
+        return
+      }
     } else {
       currentData = null
       find('lb-sub').textContent = t[scope]
       box.innerHTML = skeleton()
+      // Nothing left from the previous board: its pages, its call-out.
+      find('lb-callout').hidden = true
+      paintPager(0, 0)
+      announce(t.loading)
     }
     box.setAttribute('aria-busy', 'true')
     root.classList.add('is-loading')
@@ -391,7 +499,7 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
       if (ticket !== request) return
       // What was on screen stays: a failed refresh is not an empty board.
       if (!stored) {
-        find('lb-callout').hidden = true
+        announce(t.unavailable)
         box.innerHTML = `<div class="lb-empty lb-error">${icon('info')}<strong>${esc(t.unavailable)}</strong><p>${esc(t.error_text)}</p><button type="button" class="lb-cta" id="lb-retry">${esc(t.retry)}</button></div>`
       }
     } finally {
@@ -410,29 +518,48 @@ export function mountLeaderboard(root, { lang, standalone = false, onPlay, onNam
       if (attr === 'board') board = value
       else if (attr === 'category') category = value
       else scope = value
-      shown = 0
+      first = 0
       syncUrl(); paint()
     }, { signal: events.signal })
   }
   find('lb-refresh').addEventListener('click', () => paint({ force: true }), { signal: events.signal })
   find('lb-sections').addEventListener('click', e => {
-    if (e.target.closest('#lb-retry')) { paint({ force: true }); return }
-    const button = e.target.closest('button[data-more]')
-    if (!button || !currentData) return
-    const from = shown
-    shown += 20
-    const box = find('lb-sections')
-    box.innerHTML = render(currentData)
-    // Keyboard and screen-reader users continue from the first new row.
-    const next = box.querySelectorAll('.lb-list:not(.lb-own) > li')[from]
-    if (next) { next.setAttribute('tabindex', '-1'); next.focus({preventScroll: true}) }
+    if (e.target.closest('#lb-retry')) paint({ force: true })
+    // The viewer's row, under the list, leads to the page that holds it.
+    const place = e.target.closest('button[data-goto]')
+    if (place && currentData) {
+      first = Number(place.dataset.goto)
+      turn()
+      find('lb-prev').focus()
+    }
   }, { signal: events.signal })
+  for (const [id, step] of [['lb-prev', -1], ['lb-next', 1]]) {
+    find(id).addEventListener('click', () => {
+      if (!currentData || find(id).getAttribute('aria-disabled') === 'true') return
+      const size = layout.rows * layout.cols
+      first = Math.max(0, (Math.floor(first / size) + step) * size)
+      turn()
+    }, { signal: events.signal })
+  }
+  function turn() {
+    find('lb-sections').innerHTML = render(currentData)
+    const size = layout.rows * layout.cols, page = Math.floor(first / size), count = currentData.top.length
+    announce(t.page(page + 1, Math.ceil((count - 3) / size), page * size + 4, Math.min(count, (page + 1) * size + 3)))
+    fit()
+  }
+  // Another window size, or the tab coming into view: count the rows again.
+  if (typeof ResizeObserver === 'function') {
+    const watcher = new ResizeObserver(() => fit())
+    watcher.observe(root)
+    window.addEventListener('resize', () => fit(), { signal: events.signal })
+    events.signal.addEventListener('abort', () => watcher.disconnect())
+  }
   find('lb-callout').addEventListener('click', e => {
     if (e.target.closest('#lb-name')) onName?.()
   }, { signal: events.signal })
   media.addEventListener('change', () => {
     paintControls()
-    if (currentData) find('lb-sections').innerHTML = render(currentData)
+    if (currentData) { find('lb-sections').innerHTML = render(currentData); fit() }
   }, { signal: events.signal })
   // Coming back to the page after a while shows the board as it is now.
   document.addEventListener('visibilitychange', () => {
@@ -472,7 +599,7 @@ if (typeof document !== 'undefined' && document.body.classList.contains('leaderb
   mountLeaderboard(document.querySelector('main'), {
     standalone: true,
     onName: async () => {
-      const { openNameDialog } = await import('./player.js?v=165')
+      const { openNameDialog } = await import('./player.js?v=166')
       openNameDialog({ mode: 'gate', lang: document.documentElement.lang, dismissable: true })
     },
   })

@@ -21,7 +21,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fadingEdgeLength="28dp"
-        android:requiresFadingEdge="none"
+        android:requiresFadingEdge="vertical"
         android:fillViewport="true"
         android:clipToPadding="true"
         android:overScrollMode="never"
@@ -32,11 +32,6 @@
             android:orientation="vertical"
             android:paddingBottom="12dp">
 
-    <Space
-        android:id="@+id/table_top_space"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="0.55" />
     <LinearLayout
         android:id="@+id/game_heading"
         android:layout_width="match_parent"
@@ -113,8 +108,8 @@
             android:maxLines="1"
             android:minWidth="48dp"
             android:paddingHorizontal="8dp"
-            android:textColor="@color/dim"
-            android:textSize="11sp" />
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/training_progress"
@@ -127,8 +122,7 @@
             android:gravity="end|center_vertical"
             android:maxLines="1"
             android:textColor="@color/gold"
-            android:textSize="12sp"
-            android:maxWidth="90dp" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView android:id="@+id/game_loading"
@@ -714,7 +708,7 @@
                                 android:fontFamily="sans-serif-medium" android:gravity="center"
                                 android:hint="@string/play_hint" android:imeOptions="actionDone|flagNoExtractUi"
                                 android:importantForAutofill="no" android:inputType="textCapCharacters|textNoSuggestions"
-                                android:letterSpacing="0.08" android:maxLength="24" android:paddingStart="14dp"
+                                android:letterSpacing="0.08" android:maxLength="24" android:paddingStart="48dp"
                                 android:paddingEnd="48dp" android:textColor="@color/ink" android:textColorHint="@color/dim"
                                 android:textSize="20sp" android:textStyle="bold" />
                             <ImageButton android:id="@+id/review_clear" style="@style/IconAction"

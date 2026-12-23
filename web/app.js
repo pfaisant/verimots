@@ -1,14 +1,14 @@
-import { mountLeaderboard } from './leaderboard.js?v=20261130-v1'
-import { polishIcons, icon } from './icons.js?v=165'
-import { activityId, recordActivity } from './activity.js?v=165'
-import { initGame, parseRack, readRackAlpha, setRackAlpha, linkifyDef, backBtn, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=165'
-import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=165'
-import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=165'
-import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, needsPlayerName, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=165'
-import { openNameDialog, watchPlayerName, nameTile } from './player.js?v=165'
-import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=165'
-import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=165'
-import { initReviews } from './review.js?v=165'
+import { mountLeaderboard } from './leaderboard.js?v=20261222-v1'
+import { polishIcons, icon } from './icons.js?v=166'
+import { activityId, recordActivity } from './activity.js?v=166'
+import { initGame, parseRack, readRackAlpha, setRackAlpha, linkifyDef, backBtn, playPoints, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=166'
+import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=166'
+import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=166'
+import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, needsPlayerName, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=166'
+import { openNameDialog, watchPlayerName, nameTile } from './player.js?v=166'
+import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=166'
+import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=166'
+import { initReviews } from './review.js?v=166'
 
 function letterValues() {
   return tileValues(getLang())
@@ -39,7 +39,6 @@ function effectiveEdition() {
 const q = document.getElementById('q')
 const clearBtn = document.getElementById('clear')
 const live = document.getElementById('live')
-const hint = document.getElementById('hint')
 const qLabel = document.getElementById('q-label')
 const brandSub = document.getElementById('brand-sub')
 const verdict = document.getElementById('verdict')
@@ -52,8 +51,10 @@ const addJoker = document.getElementById('add-joker') || document.getElementById
 const qJoker = document.getElementById('q-joker')
 const qGem = document.getElementById('q-gem')
 const search = document.getElementById('search')
-const advToggle = document.getElementById('adv-toggle')
-const advNav = document.getElementById('adv-nav')
+const listsFind = document.getElementById('lists-find')
+const listsShort = document.getElementById('lists-short')
+const modeSwitch = document.getElementById('mode-switch')
+const relatedEl = document.getElementById('related')
 const histBtn = document.getElementById('hist-btn')
 const histCount = document.getElementById('hist-count')
 const histSheet = document.getElementById('hist-sheet')
@@ -68,15 +69,19 @@ const multiInfinitives = document.getElementById('find-infinitives')
 const multiHideInflections = document.getElementById('find-hide-inflections')
 
 const inApp = new URLSearchParams(location.search).get('app') === '1'
-const worker = new Worker('worker.js?v=165', { type: 'module' })
+const worker = new Worker('worker.js?v=166', { type: 'module' })
 let seq = 0
 const pending = new Map()
 let ready = false
-let advanced = false
 let nav = 'game'
 let openedPlayThisSession = false
 let linkedGame = new URLSearchParams(location.search).get('play')
-let findMode = 'exact'
+// A link to a draw opens that draw, whatever was played before in this tab.
+// A reload keeps the game it was in.
+let linkedDraw = performance.getEntriesByType?.('navigation')[0]?.type === 'navigate'
+// How Listes searches. A word to check is always looked up as it is written.
+const FIND_MODES = ['prefix', 'suffix', 'has', 'multi']
+let findMode = 'prefix'
 let listKind = '2'
 let rackLen = 'all'
 let meta = null
@@ -85,6 +90,11 @@ let checkActivityTimer = 0
 let lastCountedCheck = ''
 let lastShare = null
 let wordStack = []
+// Where to go back to after opening a word from the rack's results.
+let rackReturn = null
+let rackBack = null
+// The word whose letters are on the rack, asked for under its verdict.
+let lettersFrom = ''
 let writingUrl = false
 let gameRack = ''
 let gameCat = ''
@@ -134,7 +144,6 @@ worker.onerror = () => {
   }
   pending.clear()
   setLive(t('lex_fail'))
-  if (hint) hint.textContent = t('lex_fail')
 }
 
 function normalize(value, opts = {}) {
@@ -146,6 +155,9 @@ function normalize(value, opts = {}) {
     .normalize('NFC')
     .replace(/ñ/gi, nTilde)
     .replace(/ç/gi, getLang() === 'ca' ? cCedilla : 'c')
+    // Tiles spell a ligature with two letters: cœur is COEUR.
+    .replace(/œ/gi, 'oe')
+    .replace(/æ/gi, 'ae')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
@@ -182,7 +194,7 @@ function tilesHtml(word, jokers = [], opts = {}) {
   const tokens = tileTokens(String(word || ''), getLang(), getEsEdition())
   const order = Array.isArray(opts.order) ? opts.order : tokens.map((_, i) => i)
   const values = letterValues()
-  return `<div class="tiles">${order.map((i) => {
+  return `<div class="tiles" style="--count:${order.length}">${order.map((i) => {
     const token = tokens[i]
     if (token == null) return ''
     const blank = jk.has(i) || token === '?'
@@ -271,13 +283,18 @@ function foldKeyClient(value) {
 }
 
 function wordLink(word) {
+  // The verdict belongs to one list: the link opens the same one.
   const u = new URL(location.origin + location.pathname)
   u.searchParams.set('w', word)
+  u.searchParams.set('lang', getLang())
+  u.searchParams.set('dict', getDict())
+  if (getLang() === 'es') u.searchParams.set('ed', getEsEdition())
   return u.toString()
 }
 
 function shareMessage(share) {
   const link = wordLink(share.word)
+  if (share.unplayable) return `Verimots · ${dictLabel()}\n\n*${t('share_unplayable', share.word, dictLabel())}*\n\n${link}`
   if (share.ok) {
     const def = share.def ? `\n${share.def}\n` : '\n'
     return `Verimots · ${dictLabel()}\n\n*${t('share_valid', share.word, dictLabel())}*\n${t('letters_pts', tlen(share.word), share.score)}\n${def}\n${link}`
@@ -406,6 +423,13 @@ function setLive(text) {
   live.textContent = text
 }
 
+// The verdict for screen readers, once the player has stopped typing.
+let announceTimer = 0
+function announce(text = '') {
+  clearTimeout(announceTimer)
+  if (text) announceTimer = setTimeout(() => setLive(text), 700)
+}
+
 function paintHistBtn() {
   const n = loadHistory().length
   if (!histCount) return
@@ -502,7 +526,7 @@ function recordWords(entries) {
   if (histSheet && !histSheet.hidden) renderHistory()
   const owner = getCurrentUser()?.sub
   if (owner) {
-    import('./competitive.js?v=165').then(({ saveHistoryWord }) => {
+    import('./competitive.js?v=166').then(({ saveHistoryWord }) => {
       if (getCurrentUser()?.sub !== owner || clearingHistory) return
       for (const entry of entries) if (entry?.word) saveHistoryWord(entry, { owner })
     }).catch(() => {})
@@ -517,7 +541,7 @@ async function syncCloudHistory() {
   const owner = getCurrentUser().sub
   const revision = historyRevision
   try {
-    const { fetchHistory } = await import('./competitive.js?v=165')
+    const { fetchHistory } = await import('./competitive.js?v=166')
     const remote = await fetchHistory()
     if (!remote.ok || revision !== historyRevision || getCurrentUser()?.sub !== owner) return
     mergeHistory(remote.history)
@@ -572,8 +596,11 @@ function writeUrl() {
   const p = new URLSearchParams()
   p.set('lang', getLang())
   p.set('dict', getDict())
-  const word = normalize(q.value)
+  // On the rack, a Spanish separator (L·L is two tiles) is part of the letters.
+  const word = normalize(q.value, { rack: nav === 'rack' })
   if (nav !== 'game' && word) p.set('w', word)
+  else if (nav === 'check') p.set('vue', 'check')
+  if (getLang() === 'es' && getEsEdition() === 'na') p.set('ed', 'na')
   if (inApp) p.set('app', '1')
   if (nav === 'game') {
     p.set('vue', 'jeu')
@@ -583,12 +610,13 @@ function writeUrl() {
   if (nav === 'rack') p.set('vue', 'tiroir')
   if (nav === 'info') p.set('vue', 'info')
   if (nav === 'board') p.set('vue', 'classement')
-  if (advanced) {
-    p.set('adv', '1')
-    if (nav !== 'check' && nav !== 'game' && nav !== 'rack') p.set('vue', nav)
-    if (nav === 'check' && findMode !== 'exact') p.set('t', findMode)
-    if (nav === 'rack' && rackLen !== 'all') p.set('len', rackLen)
+  if (nav === 'lists') {
+    p.set('vue', 'lists')
+    if (findMode === 'multi') p.delete('w')
+    else if (!word) p.set('len', listKind)
+    if (findMode !== 'prefix') p.set('t', findMode)
   }
+  if (nav === 'rack' && rackLen !== 'all') p.set('len', rackLen)
   const next = p.toString() ? `?${p}` : location.pathname
   const now = location.pathname + location.search
   if (next === now || next === location.pathname && !location.search) {
@@ -604,8 +632,8 @@ function writeUrl() {
 
 function readUrl() {
   const p = new URLSearchParams(location.search)
-  const word = normalize(p.get('w') || p.get('mot') || '')
-  advanced = p.get('adv') === '1' || p.get('mode') === 'avance'
+  const vueRack = ['tiroir', 'rack'].includes(p.get('vue'))
+  const word = normalize(p.get('w') || p.get('mot') || '', { rack: vueRack })
   const vue = p.get('vue')
   if (word && !vue) {
     nav = 'check'
@@ -623,38 +651,42 @@ function readUrl() {
               ? vue
               : 'game'
   }
-  if (!advanced && nav !== 'game' && nav !== 'info' && nav !== 'board') nav = 'check'
-  findMode = ['prefix', 'suffix', 'has', 'multi', 'exact'].includes(p.get('t')) ? p.get('t') : 'exact'
-  if (p.get('len') && /^\d+$/.test(p.get('len'))) rackLen = p.get('len')
+  // Searches shared from the former advanced mode (adv=1&t=prefix) open in Listes.
+  const find = FIND_MODES.includes(p.get('t')) ? p.get('t') : ''
+  if (find && nav === 'check') nav = 'lists'
+  if (nav === 'lists') findMode = find || 'prefix'
+  // "len" is the list shown on Listes, the word length asked for on the rack.
+  const len = p.get('len') || ''
+  if (nav === 'lists') listKind = ['2', '3', 'values'].includes(len) ? len : '2'
+  else if (nav === 'rack') rackLen = /^(?:[2-9]|1[0-5])$/.test(len) ? len : 'all'
   if (word) q.value = word
   return word
 }
 
 function syncChrome() {
   const placeholders = {
-    check: findMode === 'exact' ? t('placeholder') : t('placeholder_find'),
+    check: t('placeholder'),
+    lists: t('placeholder_find'),
     rack: t('placeholder_rack'),
-  }
-  const hints = {
-    exact: t('hint_exact'),
-    prefix: t('hint_prefix'),
-    suffix: t('hint_suffix'),
-    has: t('hint_has'),
-    multi: t('hint_multi'),
   }
   const keepClosed = nav === 'game' && document.body.classList.contains('game-closed')
   // State classes owned by game.js survive the rebuild.
   const keep = ['auth-gate', 'has-chart'].filter((c) => document.body.classList.contains(c)).map((c) => ` ${c}`).join('')
-  document.body.className = `${advanced ? 'advanced' : 'simple'} view-${nav}${inApp ? ' in-app' : ''}${keepClosed ? ' game-closed' : ''}${boardSplit() ? ' game-split' : ''}${isKids() ? ' kids' : ''}${isTraining() ? ' training' : ''}${keep}`
+  document.body.className = `view-${nav}${inApp ? ' in-app' : ''}${keepClosed ? ' game-closed' : ''}${boardSplit() ? ' game-split' : ''}${isKids() ? ' kids' : ''}${isTraining() ? ' training' : ''}${keep}`
   if (brandSub) {
     brandSub.textContent = dictLabel()
     brandSub.setAttribute('aria-label', `${t('dict_open')} · ${dictLabel()}`)
   }
   paintDictPop()
+  const dictLine = document.getElementById('dict-line')
+  if (dictLine) {
+    dictLine.innerHTML = `<strong>${escapeHtml(dictLabel())}</strong> · ${escapeHtml(t(`board_lang_${getLang()}`))}`
+    dictLine.setAttribute('aria-label', `${t('dict_open')} · ${dictLabel()}`)
+  }
   if (nav === 'board') mountBoardPage(true)
   const brandHome = document.getElementById('brand-home')
   if (brandHome) {
-    brandHome.href = `https://verimots.pfa87.cc/?lang=${getLang()}`
+    brandHome.href = `https://verimots.hackdict.com/?lang=${getLang()}`
     brandHome.setAttribute('aria-label', t('home'))
   }
   document.title =
@@ -672,20 +704,20 @@ function syncChrome() {
       el.setAttribute('href', dictsPage())
     }
   })
-  if (advToggle) advToggle.setAttribute('aria-pressed', advanced ? 'true' : 'false')
-  advNav.hidden = !advanced || nav === 'game' || nav === 'board'
-  search.hidden = nav === 'game' || nav === 'lists' || nav === 'info' || nav === 'board'
+  if (modeSwitch) modeSwitch.hidden = nav !== 'check' && nav !== 'rack' && nav !== 'lists'
+  // "Combiner" has its own fields.
+  search.hidden = nav === 'game' || nav === 'info' || nav === 'board' || (nav === 'lists' && findMode === 'multi')
   document.querySelectorAll('#tabs [data-tab]').forEach((btn) => {
     const key = btn.dataset.tab
     const on =
       key === nav ||
       (nav === 'rack' && key === 'check') ||
-      (nav === 'lists' && key === 'info')
+      (nav === 'lists' && key === 'check')
     btn.setAttribute('aria-current', on ? 'page' : 'false')
   })
   paintLoginTab()
   paintDicts()
-  qLabel.textContent = nav === 'rack' ? t('q_label_rack') : t('q_label')
+  qLabel.textContent = t({ rack: 'q_label_rack', lists: 'q_label_find' }[nav] || 'q_label')
   q.placeholder = placeholders[nav] || placeholders.check
   // Multi-character tiles need room: the longest 15-tile Catalan word runs to
   // 19 characters, and eight L·L tiles in a rack to 24.
@@ -695,12 +727,7 @@ function syncChrome() {
       ? (nav === 'rack' ? 26 : 21)
       : nav === 'rack' ? 16 : 15
   if (qJoker) qJoker.hidden = nav !== 'rack'
-  if (qGem) qGem.hidden = getLang() !== 'ca' || (nav !== 'rack' && nav !== 'check')
-  if (hint) {
-    hint.textContent = hints[findMode] || hints.exact
-    // The exact check speaks for itself — the "Dans la liste ?" line was noise.
-    hint.hidden = findMode === 'exact'
-  }
+  if (qGem) qGem.hidden = getLang() !== 'ca' || (nav !== 'rack' && nav !== 'check' && nav !== 'lists')
   if (multiTools) multiTools.hidden = findMode !== 'multi'
   if (multiInfinitives) {
     const supported = getLang() !== 'en'
@@ -710,7 +737,7 @@ function syncChrome() {
     if (label) label.hidden = !supported
   }
   rackPreview.hidden = nav !== 'rack'
-  document.querySelectorAll('#adv-nav [data-nav]').forEach((btn) => {
+  document.querySelectorAll('#mode-switch [data-nav]').forEach((btn) => {
     btn.setAttribute('aria-current', btn.dataset.nav === nav ? 'page' : 'false')
   })
   document.querySelectorAll('.find-tools [data-find]').forEach((b) => {
@@ -726,14 +753,12 @@ async function paintApkLink() {
 }
 
 function setNav(name) {
-  if (name === 'rack' && !advanced) name = 'check'
   const changed = nav !== name
   nav = name
-  if (name !== 'check') findMode = 'exact'
   syncChrome()
   showPanel(name)
   if (changed) window.scrollTo(0, 0)
-  if (name === 'lists') renderLists()
+  if (name === 'lists') run()
   if (name === 'info') {
     renderStudy()
     void refreshAccount()
@@ -743,7 +768,8 @@ function setNav(name) {
   if (name === 'check' || name === 'rack') {
     renderRackPreview()
     run()
-    q.focus()
+    // Back on a list of results, the keyboard would cover them.
+    if (!rackBack) q.focus()
   }
   writeUrl()
 }
@@ -827,13 +853,13 @@ accountBtn?.querySelector('.acct-pic')?.addEventListener('error', (event) => {
 // rename, link Google or sign out. With no answer from the server yet (offline),
 // the Options card and its Google button remain the way in.
 function openPlayerDialog() {
-  if (needsPlayerName()) return openNameDialog({ mode: 'gate', lang: getLang() })
+  if (needsPlayerName()) return openNameDialog({ mode: 'gate', lang: getLang(), dismissable: true })
   if (getCurrentUser()) return openNameDialog({ mode: 'account', lang: getLang() })
   setNav('info')
   requestAnimationFrame(() => {
     const prompt = document.getElementById('login-prompt')
     const target = prompt && !prompt.hidden ? prompt : document.getElementById('game-user')
-    target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    target?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   })
   void refreshAccount()
   return null
@@ -867,22 +893,14 @@ document.addEventListener('verimots-account', paintLoginTab)
 document.addEventListener('verimots-session', (event) => game.setUser(event.detail))
 document.getElementById('login-retry')?.addEventListener('click', () => game.mountAccountSignIn())
 
-function setAdvanced(on) {
-  advanced = on
-  if (!advanced && nav !== 'game' && nav !== 'info' && nav !== 'board') {
-    nav = 'check'
-    findMode = 'exact'
-  }
-  syncChrome()
-  showPanel(nav)
-  if (nav === 'lists') renderLists()
-  if (nav === 'info') renderStudy()
-  if (nav === 'check' || nav === 'rack') run()
-  writeUrl()
-}
-
 function blankCount(raw) {
   return [...raw].filter((c) => c === '?' || c === '.' || c === '*').length
+}
+
+/** A bag holds two jokers: typed, pasted and linked racks keep the first two. */
+function capBlanks(raw) {
+  let blanks = 0
+  return [...raw].filter((c) => !(c === '?' || c === '.' || c === '*') || ++blanks <= 2).join('')
 }
 
 function multiFilters() {
@@ -918,7 +936,7 @@ function addGeminateTile() {
 }
 
 function renderRackPreview() {
-  const raw = normalize(q.value, { rack: true })
+  const raw = capBlanks(normalize(q.value, { rack: true }))
   if (nav !== 'rack') {
     rackPreview.hidden = true
     rackPreview.innerHTML = ''
@@ -927,12 +945,10 @@ function renderRackPreview() {
   rackPreview.hidden = false
   const blanks = blankCount(raw)
   const n = tlen(raw)
-  const canAdd = blanks < 2 && n < 16
   const tiles = raw
     ? tilesHtml(raw, [], { tap: true })
     : `<div class="tiles"></div>`
   rackPreview.innerHTML = `${tiles}
-    <button type="button" class="tile add-blank" id="rack-add-blank" ${canAdd ? '' : 'disabled'} aria-label="${escapeHtml(t('add_blank'))}">?<small>+</small></button>
     <p class="preview-cap">${raw ? escapeHtml(t('tiles_n', n)) : escapeHtml(t('rack_empty_hint'))}${blanks ? ` · ${escapeHtml(t('blanks_n', blanks))}` : ''}</p>`
 }
 
@@ -944,7 +960,7 @@ let dailySeen = false
 // random one each time the field is cleared or the shuffle is tapped.
 async function renderDaily(random = dailySeen) {
   if (!dailyEl) return
-  if (nav !== 'check' || findMode !== 'exact' || normalize(q.value) || !ready) {
+  if (nav !== 'check' || normalize(q.value) || !ready) {
     dailyEl.hidden = true
     return
   }
@@ -1013,10 +1029,68 @@ dailyEl?.addEventListener('click', (e) => {
   }
 })
 
+// One tile longer in front or behind, anagrams, or the closest real words.
+// The verdict is on screen before this arrives, and stays where it is.
+function relatedChip(word, tile = '', front = false) {
+  const text = !tile
+    ? escapeHtml(word)
+    : front
+      ? `<b>${escapeHtml(tile)}</b>${escapeHtml(word.slice(tile.length))}`
+      : `${escapeHtml(word.slice(0, -tile.length))}<b>${escapeHtml(tile)}</b>`
+  return `<button type="button" class="chip" data-word="${escapeHtml(word)}">${text}</button>`
+}
+
+function relatedGroup(title, chips) {
+  return chips.length ? `<div class="related-group"><h3>${escapeHtml(title)}</h3><div class="words">${chips.join('')}</div></div>` : ''
+}
+
+function lettersButton(word) {
+  return `<button type="button" class="letters-btn" data-letters="${escapeHtml(word)}">${icon('rack')}<span>${escapeHtml(t('letters_cta'))}</span></button>`
+}
+
+function renderRelated(word, related) {
+  if (!relatedEl) return
+  relatedEl.hidden = !related
+  if (!related) {
+    relatedEl.innerHTML = ''
+    return
+  }
+  const defs = verdict.querySelector('#defs')
+  if (defs) defs.before(relatedEl)
+  else verdict.after(relatedEl)
+  const count = related.ok ? related.front.length + related.back.length + related.anagrams.length : related.near.length
+  const groups = related.ok
+    ? [
+      relatedGroup(t('hooks_front'), related.front.map((hook) => relatedChip(hook.word, hook.tile, true))),
+      relatedGroup(t('hooks_back'), related.back.map((hook) => relatedChip(hook.word, hook.tile))),
+      relatedGroup(t('anagrams_title'), related.anagrams.map((other) => relatedChip(other))),
+    ].join('')
+    : `<div class="words">${related.near.map((other) => relatedChip(other)).join('')}</div>`
+  // Folded until asked for: at the table, a verdict must not hand out words.
+  relatedEl.innerHTML = (count
+    ? `<details class="related-more" data-key="${escapeHtml(relatedKey(word))}"${relatedOpened.has(relatedKey(word)) ? ' open' : ''}>
+        <summary>${escapeHtml(t(related.ok ? 'related_title' : 'near_title'))}<span class="related-count">${count}</span></summary>
+        <div class="related-body">${groups}</div>
+      </details>`
+    : `<p class="related-none">${escapeHtml(t(related.ok ? 'related_none' : 'near_none'))}</p>`) + lettersButton(word)
+}
+
+// Words unfolded under a verdict are open again on the way back to it, and only
+// then: at the table, a word looked up again must not hand out its own.
+const relatedOpened = new Set()
+const relatedKey = (word) => `${getDict()} ${word}`
+relatedEl?.addEventListener('click', (e) => {
+  const more = e.target.closest('summary')?.parentElement
+  if (more) relatedOpened[more.open ? 'delete' : 'add'](more.dataset.key)
+})
+
 function renderCheck(word, result) {
   findOut.hidden = true
+  if (!word || !ready) renderRelated('', null)
   if (!word) {
+    announce('')
     verdict.hidden = true
+    delete verdict.dataset.shown
     verdict.className = 'verdict idle'
     lastShare = null
     renderDaily()
@@ -1032,19 +1106,38 @@ function renderCheck(word, result) {
   lastShare = {
     word: result.word || word,
     ok: Boolean(result.ok),
+    unplayable: Boolean(result.unplayable),
     score: result.score || 0,
     def: firstDef(result.definition),
   }
-  const back = wordStack.length ? backBtn(wordStack[wordStack.length - 1], escapeHtml) : ''
+  // The definition arrives after the verdict: fill it in without rebuilding
+  // the card, so that a focused button or an open menu is left alone.
+  const shown = `${getDict()}:${getEsEdition()}:${lastShare.word}`
+  if (result.definition && verdict.dataset.shown === shown) {
+    const defs = document.getElementById('defs')
+    if (defs) defs.outerHTML = defsHtml(result.definition)
+    verdict.querySelector('.wa-mini')?.setAttribute('href', waHref(lastShare))
+    if (result.definition.url) verdict.querySelector('[data-wiki]')?.setAttribute('href', result.definition.url)
+    return
+  }
+  verdict.dataset.shown = shown
+  announce(`${lastShare.word} · ${lastShare.unplayable
+    ? t('listed_unplayable', dictLabel())
+    : lastShare.ok ? `${t('playable', dictLabel())} · ${t('letters_pts', result.tiles ?? tlen(lastShare.word), lastShare.score)}` : t('not_in_list', dictLabel())}`)
+  const back = wordStack.length
+    ? backBtn(wordStack[wordStack.length - 1], escapeHtml)
+    : rackReturn
+      ? backBtn(rackReturn.letters || t('nav_lists'), escapeHtml).replace('data-def-back=', `aria-label="${escapeHtml(rackReturn.letters ? t('rack_back', rackReturn.letters) : t('lists_back'))}" data-rack-back data-def-back=`)
+      : ''
   // Tiles already spell the word — no duplicate headline. Star sits top-right,
   // share is a small round WhatsApp icon like in the games.
   const waMini = `<a class="wa-mini" href="${escapeHtml(waHref(lastShare))}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(lastShare.ok ? t('share_wa') : t('share_refuse'))}" title="${escapeHtml(lastShare.ok ? t('share_wa') : t('share_refuse'))}">${WA_ICON}</a>`
   if (result.ok) {
-    verdict.className = 'verdict ok'
+    verdict.className = result.unplayable ? 'verdict warn' : 'verdict ok'
     verdict.innerHTML = `
       ${back}
       <div class="verdict-head">
-        <div class="status">${t('playable', dictLabel())}</div>
+        <div class="status">${t(result.unplayable ? 'listed_unplayable' : 'playable', dictLabel())}</div>
         ${favButtonHtml(result.word, result.score, escapeHtml)}
       </div>
       ${tilesHtml(result.word)}
@@ -1052,7 +1145,7 @@ function renderCheck(word, result) {
         <span>${result.unplayable ? t('unplayable_kw') : t('letters_pts', result.tiles ?? tlen(result.word), result.score)}</span>
         <span class="meta-actions">
           ${waMini}
-          <a href="${escapeHtml(result.definition?.url || wikiUrl(result.word, result.definition?.lemma))}" target="_blank" rel="noopener noreferrer">${t('wiki')}</a>
+          <a data-wiki href="${escapeHtml(result.definition?.url || wikiUrl(result.word, result.definition?.lemma))}" target="_blank" rel="noopener noreferrer">${t('wiki')}</a>
         </span>
       </div>
       ${defsHtml(result.definition)}`
@@ -1064,50 +1157,88 @@ function renderCheck(word, result) {
         <div class="status">${t('not_in_list', dictLabel())}</div>
         ${waMini}
       </div>
-      <p class="word">${(result && result.word) || word}</p>
-      <p class="empty">${t('not_a_form')}</p>`
+      <p class="word">${escapeHtml((result && result.word) || word)}</p>`
   }
 }
 
-function renderGroups(target, groups, emptyText, summary) {
+// A rack with two jokers makes thousands of words: each length opens with the
+// best few, and the rest on request.
+const GROUP_LIMIT = 40
+const GROUP_STEP = 400
+const groupTotal = (group) => group.total ?? group.words.length
+function groupChips(words) {
+  return words.map((entry) => {
+    const w = typeof entry === 'string' ? { word: entry, score: '', jokers: [] } : entry
+    const jokers = new Set(w.jokers || [])
+    const letters = tileTokens(w.word, getLang(), getEsEdition())
+      .map((glyph, i) => (jokers.has(i) ? `<span class="jk">${escapeHtml(glyph)}</span>` : escapeHtml(glyph)))
+      .join('')
+    return `<button type="button" class="chip" data-word="${escapeHtml(w.word)}">${letters}${w.score !== '' ? `<span class="pts">${playPoints(w.word, w.score)}</span>` : ''}</button>`
+  }).join('')
+}
+function moreButton(group, i, shown) {
+  const left = groupTotal(group) - shown
+  const step = Math.min(GROUP_STEP, group.words.length - shown)
+  if (left <= 0) return ''
+  if (step <= 0) return `<p class="more-refine">${escapeHtml(t('more_refine', left))}</p>`
+  return `<button type="button" class="more-words" data-more="${i}">${escapeHtml(step < left ? t('more_words_step', step, left) : t('more_words', left))}</button>`
+}
+const shownGroups = new WeakMap()
+function bindMore(target) {
+  target.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-more]')
+    const group = button && shownGroups.get(target)?.[Number(button.dataset.more)]
+    if (!group) return
+    const box = button.previousElementSibling
+    const shown = box.children.length
+    // A long list grows in steps, so that no tap freezes the page.
+    box.insertAdjacentHTML('beforeend', groupChips(group.words.slice(shown, shown + GROUP_STEP)))
+    box.children[shown]?.focus({ preventScroll: true })
+    button.outerHTML = moreButton(group, button.dataset.more, box.children.length)
+  })
+}
+bindMore(rackOut)
+bindMore(findOut)
+bindMore(listsFind)
+
+function renderGroups(target, groups, emptyText, summary, open = {}) {
+  shownGroups.set(target, groups || [])
   if (!groups || !groups.length) {
     target.innerHTML = `<p class="empty">${emptyText}</p>`
     return
   }
-  const total = groups.reduce((n, g) => n + g.words.length, 0)
+  const total = groups.reduce((n, g) => n + groupTotal(g), 0)
   target.innerHTML = `<p class="result-sum">${summary || escapeHtml(t('words_n', total))}</p>` +
-    groups.map((g) => `
+    groups.map((g, i) => {
+      const bonus = g.len === 7 && typeof g.words[0] === 'object' ? ` · ${escapeHtml(t('bonus_incl'))}` : ''
+      // Back from a word, a group is as open as the player left it.
+      const shown = Math.max(GROUP_LIMIT, open[g.len] || 0)
+      return `
       <div class="group">
-        <h3>${escapeHtml(t('tiles_n', g.len))} · ${g.words.length}</h3>
-        <div class="words">${g.words.map((entry) => {
-          const w = typeof entry === 'string' ? { word: entry, score: '', jokers: [] } : entry
-          const letters = tileTokens(w.word, getLang(), getEsEdition())
-            .map((glyph, i) =>
-              (w.jokers || []).includes(i) ? `<span class="jk" title="${glyph}">?</span>` : glyph
-            )
-            .join('')
-          return `<button type="button" class="chip" data-word="${w.word}" title="${w.word}">${letters}${w.score !== '' ? `<span class="pts">${w.score}</span>` : ''}</button>`
-        }).join('')}</div>
-      </div>`).join('')
+        <h3>${escapeHtml(t('tiles_n', g.len))} · ${groupTotal(g)}${bonus}</h3>
+        <div class="words" data-len="${g.len}">${groupChips(g.words.slice(0, shown))}</div>${moreButton(g, i, shown)}
+      </div>`
+    }).join('')
 }
 
-function renderFind(words, query) {
-  verdict.hidden = true
-  findOut.hidden = false
+function renderFind({ words, counts = {}, total = words.length }, query, open) {
   if (!words.length) {
-    findOut.innerHTML = `<p class="empty">${escapeHtml(t('find_none', query))}</p>`
+    listsFind.innerHTML = `<p class="empty">${escapeHtml(t('find_none', query))}</p>`
+    announce(t('find_none', query))
     return
   }
   const groups = []
   const by = new Map()
   for (const w of words) {
-    if (!by.has(w.length)) by.set(w.length, [])
-    by.get(w.length).push(w)
+    const len = tlen(w)
+    if (!by.has(len)) by.set(len, [])
+    by.get(len).push(w)
   }
   for (const len of [...by.keys()].sort((a, b) => a - b)) {
-    groups.push({ len, words: by.get(len) })
+    groups.push({ len, words: by.get(len), total: counts[len] })
   }
-  renderGroups(findOut, groups, '', t('find_summary', words.length, query))
+  renderGroups(listsFind, groups, '', escapeHtml(t('find_summary', total, query)), open)
+  announce(t('find_summary', total, query))
 }
 
 const dictPop = document.getElementById('dict-pop')
@@ -1246,6 +1377,8 @@ const gameReviewEl = document.getElementById('game-review')
 // Révisions (review.js) and the game's closed state; set once the game engine exists.
 let reviews = null
 let gameClosed = () => false
+// Asks a player without a name for one; set at start-up (player.js).
+let askPlayerName = () => {}
 
 function getLevel() {
   try {
@@ -1273,6 +1406,7 @@ function setLevel(next) {
 function showGameView(view = 'menu') {
   if (gameMenuEl) gameMenuEl.hidden = view !== 'menu'
   if (gamePlayEl) gamePlayEl.hidden = view !== 'play'
+  if (view === 'play') askPlayerName()
   if (gameStudyEl) gameStudyEl.hidden = view !== 'study'
   if (gameReviewEl) gameReviewEl.hidden = view !== 'review'
   // The review player reuses the play classes; a closed round must not fold it.
@@ -1387,6 +1521,11 @@ async function enterGame() {
   const fromUrl = challengeFromUrl()
   if (parseRack(fromUrl.rack).length >= 2) {
     openedPlayThisSession = true
+    if (linkedDraw) {
+      setGameMode('defi')
+      syncChrome()
+    }
+    linkedDraw = false
     showGameView('play')
     if (ready) game.open(fromUrl)
     return
@@ -1475,6 +1614,9 @@ function metaList(kind) {
 }
 
 function renderLists() {
+  document.querySelectorAll('.list-switch [data-list]').forEach((b) => {
+    b.setAttribute('aria-pressed', b.dataset.list === listKind ? 'true' : 'false')
+  })
   if (listKind === 'values') {
     const spec = tileSpec(getLang(), getEsEdition())
     listsOut.innerHTML = `<div class="values">${spec.order.map((ch) => {
@@ -1515,7 +1657,7 @@ async function run() {
   catch {
     if (nav !== requestView || q.value !== normalize(requestQuery, { rack: nav === 'rack' })) return
     setLive(t('lex_fail'))
-    const target = nav === 'rack' ? rackOut : verdict
+    const target = nav === 'rack' ? rackOut : nav === 'lists' ? listsFind : verdict
     target.hidden = false
     target.innerHTML = `<p role="alert" class="empty">${escapeHtml(t('lex_fail'))}</p>`
   }
@@ -1523,8 +1665,11 @@ async function run() {
 
 async function runQuery() {
   clearTimeout(checkActivityTimer)
-  const raw = normalize(q.value, { rack: nav === 'rack' })
+  const typed = normalize(q.value, { rack: nav === 'rack' })
+  const raw = nav === 'rack' ? capBlanks(typed) : typed
   q.value = raw
+  // The previous answer is no longer on screen: it must not be read out.
+  announce()
   clearBtn.hidden = raw.length === 0
   renderRackPreview()
   if (addJoker) addJoker.disabled = blankCount(raw) >= 2 || tlen(raw) >= 16
@@ -1532,11 +1677,16 @@ async function runQuery() {
   if (qGem) qGem.disabled = tlen(raw) >= 16
   writeUrl()
 
-  if (nav === 'lists' || nav === 'info' || nav === 'game') return
+  if (nav === 'info' || nav === 'game') return
 
-  if (nav === 'check' && findMode === 'exact') {
+  if (nav === 'check') {
     findOut.hidden = true
-    if (!raw || /[?.*]/.test(raw)) {
+    if (/[?.*]/.test(raw)) {
+      lastCountedCheck = ''
+      await runPattern(raw)
+      return
+    }
+    if (!raw) {
       lastCountedCheck = ''
       renderCheck('', null)
       return
@@ -1547,53 +1697,70 @@ async function runQuery() {
     }
     const result = await ask('check', { word: raw })
     if (staleResult(result)) return
-    if (normalize(q.value) !== raw || nav !== 'check' || findMode !== 'exact') return
+    if (normalize(q.value) !== raw || nav !== 'check') return
     renderCheck(raw, result)
+    void showRelated(raw)
     if (!result.ok) lastCountedCheck = ''
     if (result.ok) {
       const checkLang = getLang()
       const checkDict = getDict()
       const checkKey = `${checkLang}:${checkDict}:${raw}`
       checkActivityTimer = setTimeout(() => {
-        if (nav !== 'check' || findMode !== 'exact' || normalize(q.value) !== raw || getDict() !== checkDict || checkKey === lastCountedCheck) return
+        if (nav !== 'check' || normalize(q.value) !== raw || getDict() !== checkDict || checkKey === lastCountedCheck) return
         lastCountedCheck = checkKey
         recordWords([{word: result.word || raw, pts: result.score || 0, src: 'dico'}])
         void recordActivity({id: activityId(), category: 'checks', lang: checkLang, dict: checkDict, word: result.word || raw})
       }, 900)
       const definition = await loadDefinition(raw)
-      if (definition && !staleResult(result) && normalize(q.value) === raw && nav === 'check' && findMode === 'exact') {
+      if (definition && !staleResult(result) && normalize(q.value) === raw && nav === 'check') {
         renderCheck(raw, { ...result, definition })
       }
     }
     return
   }
 
-  if (nav === 'check') {
-    verdict.hidden = true
-    if (dailyEl) dailyEl.hidden = true
-    const filters = findMode === 'multi' ? multiFilters() : null
-    if (findMode === 'multi' ? !hasMultiFilter(filters) : raw.length < 2) {
-      findOut.hidden = false
-      findOut.innerHTML = `<p class="empty">${t('find_min')}</p>`
+  if (nav === 'lists') {
+    const mode = findMode
+    const filters = mode === 'multi' ? multiFilters() : null
+    // Nothing asked for yet: the short words everyone learns first.
+    const short = !filters && !raw
+    listsShort.hidden = !short
+    listsFind.hidden = short
+    if (short) {
+      listsFind.innerHTML = ''
+      renderLists()
+      comeBack(listsOut)
+      return
+    }
+    if (filters && !hasMultiFilter(filters)) {
+      listsFind.innerHTML = `<p class="empty">${escapeHtml(t('hint_multi'))}</p>`
       return
     }
     if (!ready) {
-      findOut.hidden = false
-      findOut.innerHTML = `<p class="pending">${escapeHtml(t('loading_lex'))}</p>`
+      listsFind.innerHTML = `<p class="pending">${escapeHtml(t('loading_lex'))}</p>`
       return
     }
-    const result = await ask('find', { mode: findMode, q: raw, filters })
-    if (staleResult(result)) return
-    if (normalize(q.value) === raw && nav === 'check') {
-      const summary = findMode === 'multi'
-        ? [filters.start, filters.has, filters.end, filters.length || ''].filter(Boolean).join(' · ')
-        : raw
-      renderFind(result.words, summary)
-    }
+    const result = await ask('find', { mode, q: raw, filters })
+    if (staleResult(result) || normalize(q.value) !== raw || nav !== 'lists' || findMode !== mode) return
+    const summary = filters
+      ? [filters.start, filters.has, filters.end, filters.length || ''].filter(Boolean).join(' · ')
+      : raw
+    renderFind(result, summary, rackBack?.open)
+    comeBack(listsFind)
     return
   }
 
   if (nav === 'rack') {
+    // As many lengths as the letters allow, seven at least.
+    const longest = Math.max(7, tlen(raw))
+    if (Number(rackLen) > longest) {
+      rackLen = 'all'
+      writeUrl()
+    }
+    document.querySelectorAll('.len-chips [data-len]').forEach((b) => {
+      b.hidden = Number(b.dataset.len) > longest
+      b.setAttribute('aria-pressed', b.dataset.len === rackLen ? 'true' : 'false')
+    })
     if (tlen(raw) < 2) {
       renderRackEmpty()
       return
@@ -1613,21 +1780,65 @@ async function runQuery() {
       rackOut,
       result.groups,
       t('rack_none'),
-      t('rack_summary', n)
+      t('rack_summary', n),
+      rackBack?.open
     )
+    if (lettersFrom) rackOut.insertAdjacentHTML('afterbegin', backBtn(lettersFrom, escapeHtml).replace('data-def-back=', `aria-label="${escapeHtml(t('rack_back', lettersFrom))}" data-letters-back=`))
+    announce(n ? t('rack_summary', n) : t('rack_none'))
+    comeBack(rackOut)
   }
+}
+
+/** Back from a word: the same place in the results, on the word that was opened. */
+function comeBack(target) {
+  const back = rackBack
+  rackBack = null
+  if (!back) return
+  window.scrollTo(0, back.y)
+  target.querySelector(`.chip[data-word="${CSS.escape(back.word)}"]`)?.focus({ preventScroll: true })
+}
+
+// The follow-up to a verdict, unless the field has moved on meanwhile.
+async function showRelated(raw) {
+  const current = () => nav === 'check' && normalize(q.value) === raw
+  let related = null
+  try { related = await ask('related', { word: raw }) } catch { /* The verdict stands on its own. */ }
+  if (current() && !(related && staleResult(related))) renderRelated(raw, related)
+}
+
+// "JUKEBO?": each ? is one letter at that place. In any order is the rack's job.
+async function runPattern(raw) {
+  verdict.hidden = true
+  if (dailyEl) dailyEl.hidden = true
+  renderRelated('', null)
+  findOut.hidden = false
+  if (!ready) {
+    findOut.innerHTML = `<p class="pending">${escapeHtml(t('loading_lex'))}</p>`
+    return
+  }
+  const letters = tlen(raw) >= 2 && blankCount(raw) <= 2
+  if (tlen(raw) < 2 || blankCount(raw) === tlen(raw)) {
+    findOut.innerHTML = `<p class="empty">${escapeHtml(t('pattern_hint'))}</p>`
+    return
+  }
+  const result = await ask('find', { mode: 'pattern', q: raw })
+  if (staleResult(result) || normalize(q.value) !== raw || nav !== 'check') return
+  const n = result.total
+  announce(n ? t('pattern_sum', n) : t('pattern_none'))
+  if (n) renderGroups(findOut, [{ len: tlen(raw), words: result.words, total: n }], '', escapeHtml(t('pattern_sum', n)))
+  else findOut.innerHTML = `<p class="empty">${escapeHtml(t('pattern_none'))}</p>`
+  if (letters) findOut.insertAdjacentHTML('beforeend', lettersButton(raw))
 }
 
 function schedule() {
   clearTimeout(debounce)
-  debounce = setTimeout(run, nav === 'check' && findMode === 'exact' ? 40 : 140)
+  debounce = setTimeout(run, nav === 'check' ? 40 : 140)
 }
 
 async function showCompoundDef(lemma) {
   const current = normalize(q.value)
   setHistOpen(false)
   setNav('check')
-  findMode = 'exact'
   const definition = await loadDefinition(lemma, { stable: true })
   if (current && ready) {
     const result = await ask('check', { word: current })
@@ -1656,20 +1867,40 @@ function openWord(word, opts = {}) {
   }
   const next = normalize(original)
   const current = normalize(q.value)
+  if (nav === 'rack' || nav === 'lists') {
+    const open = Object.fromEntries([...(nav === 'rack' ? rackOut : listsFind).querySelectorAll('.words[data-len]')].map((box) => [box.dataset.len, box.children.length]))
+    rackReturn = { nav, letters: normalize(q.value, { rack: nav === 'rack' }), len: rackLen, y: window.scrollY, open, word: next, from: lettersFrom }
+  }
+  else if (!opts.fromDef) rackReturn = null
   if (opts.fromDef && current && current !== next) wordStack.push(current)
-  else if (!opts.fromDef) wordStack = []
+  else if (!opts.fromDef) startAfresh()
   q.value = next
-  findMode = 'exact'
-  if (next.length >= 2) recordWords([{ word: next, pts: 0, src: 'dico' }])
   setHistOpen(false)
   setNav('check')
+}
+
+/** Back from a word to the rack or the list it came from, at the same place. */
+function backToRack() {
+  rackBack = rackReturn
+  rackReturn = null
+  wordStack = []
+  q.value = rackBack.letters
+  rackLen = rackBack.len
+  lettersFrom = rackBack.from
+  setNav(rackBack.nav)
+}
+
+/** Another lookup: no way back, and nothing left unfolded. */
+function startAfresh() {
+  wordStack = []
+  lettersFrom = ''
+  relatedOpened.clear()
 }
 
 function popWord() {
   const prev = wordStack.pop()
   if (!prev) return
   q.value = prev
-  findMode = 'exact'
   setNav('check')
 }
 
@@ -1677,11 +1908,10 @@ function applyUrl() {
   readUrl()
   syncChrome()
   showPanel(nav)
-  if (nav === 'lists') renderLists()
   if (nav === 'info') renderStudy()
   if (nav === 'game') enterGame()
   mountBoardPage(nav === 'board')
-  if (nav === 'check' || nav === 'rack') run()
+  if (nav === 'check' || nav === 'rack' || nav === 'lists') run()
 }
 
 const feedbackSheet = document.getElementById('feedback-sheet')
@@ -1814,7 +2044,7 @@ document.getElementById('hist-clear')?.addEventListener('click', async () => {
   if (error) error.hidden = true
   try {
     if (owner) {
-      const { clearCloudHistory } = await import('./competitive.js?v=165')
+      const { clearCloudHistory } = await import('./competitive.js?v=166')
       if (getCurrentUser()?.sub !== owner) return
       const result = await clearCloudHistory({ owner })
       if (!result?.ok || getCurrentUser()?.sub !== owner) throw new Error('clear_failed')
@@ -1858,7 +2088,6 @@ document.getElementById('brand-home')?.addEventListener('click', (e) => {
   e.preventDefault()
   if (histSheet && !histSheet.hidden) setHistOpen(false)
   q.value = ''
-  findMode = 'exact'
   setNav('game')
 })
 document.getElementById('settings-dicts')?.addEventListener('click', (e) => {
@@ -1887,10 +2116,12 @@ dictPop?.addEventListener('click', (e) => {
   switchDict(next)
 })
 
-advToggle?.addEventListener('click', () => setAdvanced(!advanced))
-
-document.querySelectorAll('#adv-nav [data-nav]').forEach((btn) => {
-  btn.addEventListener('click', () => setNav(btn.dataset.nav))
+document.querySelectorAll('#mode-switch [data-nav]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    startAfresh()
+    rackReturn = null
+    setNav(btn.dataset.nav)
+  })
 })
 
 document.querySelectorAll('#tabs [data-tab]').forEach((btn) => {
@@ -1909,7 +2140,9 @@ document.querySelectorAll('.find-tools [data-find]').forEach((btn) => {
     findMode = btn.dataset.find
     syncChrome()
     run()
-    q.focus()
+    // Nothing typed yet: the next thing to do is to write.
+    if (findMode === 'multi') multiStart?.focus()
+    else if (!q.value) q.focus()
   })
 })
 
@@ -1922,10 +2155,8 @@ document.getElementById('find-apply')?.addEventListener('click', run)
 document.querySelectorAll('.list-switch [data-list]').forEach((btn) => {
   btn.addEventListener('click', () => {
     listKind = btn.dataset.list
-    document.querySelectorAll('.list-switch [data-list]').forEach((b) => {
-      b.setAttribute('aria-selected', b === btn ? 'true' : 'false')
-    })
     renderLists()
+    writeUrl()
   })
 })
 
@@ -1957,6 +2188,16 @@ document.body.addEventListener('click', (e) => {
     paintFavStar(fav)
     return
   }
+  if (e.target.closest('[data-letters-back]')) {
+    q.value = lettersFrom
+    lettersFrom = ''
+    setNav('check')
+    return
+  }
+  if (e.target.closest('[data-rack-back]') && nav === 'check' && rackReturn) {
+    backToRack()
+    return
+  }
   const back = e.target.closest('[data-def-back]')
   if (back && nav === 'check') {
     popWord()
@@ -1965,10 +2206,6 @@ document.body.addEventListener('click', (e) => {
   const formOf = e.target.closest('[data-form-of]')
   if (formOf && nav === 'check') {
     openWord(formOf.dataset.formOf, { fromDef: true })
-    return
-  }
-  if (e.target.closest('#rack-add-blank')) {
-    addBlankToRack()
     return
   }
   const tile = e.target.closest('[data-rack-i]')
@@ -1980,6 +2217,16 @@ document.body.addEventListener('click', (e) => {
     q.value = decodeRack(codes.join(''), getLang(), getEsEdition())
     run()
     q.focus()
+    return
+  }
+  const letters = e.target.closest('[data-letters]')
+  if (letters) {
+    wordStack = []
+    lettersFrom = nav === 'check' ? normalize(q.value) : ''
+    q.value = letters.dataset.letters
+    rackLen = 'all'
+    setNav('rack')
+    window.scrollTo(0, 0)
     return
   }
   const ex = e.target.closest('[data-example]')
@@ -1995,17 +2242,24 @@ document.body.addEventListener('click', (e) => {
   }
   const chip = e.target.closest('[data-word]')
   if (!chip || chip.closest('#panel-game') || chip.hasAttribute('data-def-tab')) return
-  openWord(chip.dataset.word)
+  // A suggestion under the verdict keeps a way back to the word it came from.
+  openWord(chip.dataset.word, { fromDef: !!chip.closest('#related') })
 })
 
+document.getElementById('dict-line')?.addEventListener('click', () => {
+  setNav('info')
+  brandSub?.focus()
+})
 clearBtn.addEventListener('click', () => {
+  startAfresh()
   q.value = ''
   lastCountedCheck = ''
   q.focus()
   run()
 })
 q.addEventListener('input', () => {
-  wordStack = []
+  startAfresh()
+  rackReturn = null
   schedule()
 })
 q.addEventListener('keydown', (e) => {
@@ -2080,8 +2334,7 @@ async function reloadLexicon() {
   setLive(liveCount(result.count))
   paintAboutCount(result.count)
   reviews?.refresh()
-  if (nav === 'check' || nav === 'rack') run()
-  else if (nav === 'lists') renderLists()
+  if (nav === 'check' || nav === 'rack' || nav === 'lists') run()
   else if (nav === 'info') renderStudy()
   else if (nav === 'game') {
     if (linkedGame) await enterGame()
@@ -2168,9 +2421,17 @@ async function boot() {
   paintHistBtn()
   showPanel(nav)
   if (nav === 'game') enterGame()
-  // A player is a name or a Google account. The dialog appears once the server
-  // has said this device has neither; offline, the app stays usable as it is.
-  if (!inApp) watchPlayerName({ lang: getLang })
+  // A player is a name or a Google account. A game with a weekly ranking asks
+  // for it once the server has said this device has neither; the solo games,
+  // words, racks, lists and boards never do, and offline everything stays open.
+  // No name: back to the choice of games.
+  if (!inApp) {
+    askPlayerName = watchPlayerName({
+      lang: getLang,
+      wanted: () => nav === 'game' && !!gamePlayEl && !gamePlayEl.hidden && (isCompetitive() || isKids()),
+      onDismiss: () => { if (nav === 'game') showGameView('menu') },
+    })
+  }
   void refreshAccount()
   try {
     await loadMeta()
@@ -2185,22 +2446,27 @@ async function boot() {
     ready = true
     setLive(liveCount(result.count))
     paintAboutCount(result.count)
-    if (nav === 'check' || nav === 'rack') run()
-    else if (nav === 'lists') renderLists()
+    if (nav === 'check' || nav === 'rack' || nav === 'lists') run()
     else if (nav === 'info') renderStudy()
     else if (nav === 'game') enterGame()
     else if (nav === 'board') mountBoardPage(true)
   } catch (err) {
     setLive(t('lex_fail'))
     paintAboutCount(t('lex_fail'))
-    if (hint) hint.textContent = t('lex_fail')
     console.error(err)
   }
   paintLevel()
 }
 
 if ('serviceWorker' in navigator && !inApp) {
-  navigator.serviceWorker.register('sw.js?v=20260923-v5').catch(() => {})
+  navigator.serviceWorker.register('sw.js?v=20261222-v1').catch(() => {})
+  // Once the app is idle, complete the word lists for playing offline, the one
+  // in use first. A data-saving connection keeps only the lists it opens.
+  navigator.serviceWorker.ready.then((registration) => {
+    if (navigator.connection?.saveData) return
+    const file = { ods: 'ods9', csw: 'yawl', wow24: 'wow24', rla: 'rla-es', disc: 'disc-ca' }[getDict()]
+    setTimeout(() => registration.active?.postMessage({ type: 'keep-words', first: `${file}.txt.gz` }), 4000)
+  }).catch(() => {})
 }
 
 window.addEventListener('resize', () => {
@@ -2262,7 +2528,7 @@ function syncModal() {
   const old = modalActive
   modalActive = open
   document.body.classList.toggle('has-dialog', !!open)
-  for (const area of document.querySelectorAll('body > .top, body > main, body > .chrome-bar')) area.inert = !!open
+  for (const area of document.querySelectorAll('body > .top, body > main, body > .chrome-bar, body > .site-status')) area.inert = !!open
   if (open) {
     if (!old) modalReturn = open.contains(document.activeElement) ? lastOutsideFocus : document.activeElement
     const card = open.querySelector('.hist-card')

@@ -147,6 +147,9 @@ public final class Lexicon {
     private final ArrayList<String> discoverPool = new ArrayList<>();
     @SuppressWarnings("unchecked")
     private final ArrayList<String>[] byLen = new ArrayList[16];
+    // Every word of the list by length, those the tiles cannot write included
+    // (K and W on the international Spanish set). The same lists as byLen elsewhere.
+    private final ArrayList<String>[] listed;
     private final Random rng = new Random();
     private ArrayList<String> bingo;
     private ArrayList<String> bingoRich;
@@ -189,6 +192,8 @@ public final class Lexicon {
         String hardSet = ca ? HARD_CA : na ? HARD_ES_NA : es ? HARD_ES : HARD_DEFAULT;
         for (int i = 0; i < hardSet.length(); i++) hardMask[letterIndex(hardSet.charAt(i))] = true;
         for (int i = 0; i < byLen.length; i++) byLen[i] = new ArrayList<>();
+        this.listed = chTile ? new ArrayList[byLen.length] : byLen;
+        if (chTile) for (int i = 0; i < listed.length; i++) listed[i] = new ArrayList<>();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(raw, StandardCharsets.UTF_8), 64 * 1024)) {
             String line;
             while ((line = r.readLine()) != null) {
@@ -199,6 +204,7 @@ public final class Lexicon {
                 // FISE has no K/W tiles and a blank may not stand for them: such
                 // words stay checkable but never enter racks, deals or anagrams.
                 if (!unplayable(word)) byLen[word.length()].add(word);
+                if (chTile) listed[word.length()].add(word);
             }
         }
         // ES/CA digraph folding changes the sort order. Keep byLen in file
@@ -426,22 +432,64 @@ public final class Lexicon {
         return word != null && Collections.binarySearch(lookup, word) >= 0;
     }
 
-    public List<String> find(String mode, String query, int limit) {
-        ArrayList<String> out = new ArrayList<>();
-        if (query == null || query.length() < 1) return out;
-        int cap = Math.max(1, limit);
-        for (int len = Math.max(2, query.length()); len < byLen.length && out.size() < cap; len++) {
-            for (String w : byLen[len]) {
-                boolean hit = false;
-                if ("prefix".equals(mode)) hit = w.startsWith(query);
-                else if ("suffix".equals(mode)) hit = w.endsWith(query);
-                else if ("has".equals(mode)) hit = w.contains(query);
+    /** Words of one length found by a search: every match counted, the first ones kept. */
+    static final class Group {
+        final int length;
+        final int total;
+        final List<String> words;
+
+        Group(int length, int total, List<String> words) {
+            this.length = length;
+            this.total = total;
+            this.words = words;
+        }
+    }
+
+    /**
+     * Words by length, the shortest first. "prefix", "suffix" and "has" look for
+     * the letters as they are written, in every word of the list; "pattern" takes
+     * one tile for each '?' and "short" lists every two and three-tile word, both
+     * among the words the tiles can write. At most {@code cap} words are kept per
+     * length.
+     */
+    List<Group> list(String mode, String query, int cap) {
+        ArrayList<Group> out = new ArrayList<>();
+        boolean small = "short".equals(mode);
+        boolean pattern = "pattern".equals(mode);
+        if (!small && (query == null || query.isEmpty())) return out;
+        boolean tiles = small || pattern;
+        // An L also begins LLAMA and a C begins CHICO, whatever tile they are played with.
+        String letters = tiles ? "" : display(query);
+        int from = pattern ? Math.max(2, query.length()) : 2;
+        int to = small ? 3 : pattern ? query.length() : byLen.length - 1;
+        for (int len = from; len <= Math.min(to, byLen.length - 1); len++) {
+            ArrayList<String> kept = new ArrayList<>();
+            int total = 0;
+            for (String w : tiles ? byLen[len] : listed[len]) {
+                boolean hit = small || pattern && fits(w, query)
+                        || "prefix".equals(mode) && written(w).startsWith(letters)
+                        || "suffix".equals(mode) && written(w).endsWith(letters)
+                        || "has".equals(mode) && written(w).contains(letters);
                 if (!hit) continue;
-                out.add(w);
-                if (out.size() >= cap) break;
+                total++;
+                if (kept.size() < cap) kept.add(w);
             }
+            if (total > 0) out.add(new Group(len, total, kept));
         }
         return out;
+    }
+
+    /** The word in letters; a word without a two-letter tile is its own spelling. */
+    private static String written(String word) {
+        for (int i = 0; i < word.length(); i++) if (word.charAt(i) <= '9') return display(word);
+        return word;
+    }
+
+    private static boolean fits(String word, String pattern) {
+        for (int i = 0; i < pattern.length(); i++) {
+            if (pattern.charAt(i) != '?' && pattern.charAt(i) != word.charAt(i)) return false;
+        }
+        return true;
     }
 
     private static final int[] LETTER_INDEX = new int[256];
@@ -508,7 +556,19 @@ public final class Lexicon {
         return normalize(raw, false, instance);
     }
 
+    /** A rack holds two blanks at most, like the bag. */
     public static String normalizeRack(String raw) {
+        String rack = normalize(raw, true, instance);
+        StringBuilder out = new StringBuilder(rack.length());
+        int blanks = 0;
+        for (int i = 0; i < rack.length(); i++) {
+            if (rack.charAt(i) != '?' || ++blanks <= 2) out.append(rack.charAt(i));
+        }
+        return out.toString();
+    }
+
+    /** A word with '?' for the unknown tiles, as many as needed. */
+    static String normalizePattern(String raw) {
         return normalize(raw, true, instance);
     }
 
@@ -539,6 +599,11 @@ public final class Lexicon {
                 continue;
             }
             if (c == 'ŀ') c = 'Ŀ';
+            if (c == 'œ' || c == 'Œ' || c == 'æ' || c == 'Æ') {
+                // Ligatures have no accent to strip: "cœur" is played CŒUR = COEUR.
+                b.append(c == 'œ' || c == 'Œ' ? "OE" : "AE");
+                continue;
+            }
             if (c >= 'a' && c <= 'z') c = (char) (c - 32);
             if (c >= 'A' && c <= 'Z' || c == 'Ñ') b.append(c);
             else if (ca && (c == NY || c == QU || c == GEM || c == SEP || c == 'Ŀ')) b.append(c);

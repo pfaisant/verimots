@@ -5,7 +5,8 @@
  * each, so lengths, joker indexes and shuffles are tile-correct. Messages
  * come in and go out in display form.
  */
-import { dealKids, kidsAnagrams } from './kids.js?v=165'
+import { dealKids, kidsAnagrams } from './kids.js?v=166'
+import { hooks, anagramsOf, nearWords } from './related.js?v=166'
 import {
   tileSpec,
   encodeTiles,
@@ -16,7 +17,7 @@ import {
   usesHardTiles,
   unplayableWord,
   normalizeEsEdition,
-} from './tiles.js?v=165'
+} from './tiles.js?v=166'
 
 const LANGS = ['fr', 'en', 'es', 'ca']
 
@@ -310,6 +311,24 @@ function anagrams(rack, minLen, maxLen) {
   return groups
 }
 
+// What to look at after a verdict: words one tile longer and anagrams when the
+// word is accepted, the closest real words when it is not.
+function relatedWords(value) {
+  const word = enc(value)
+  const playable = (w) => wordSet.has(w) && !unplayableWord(w, currentLang, currentEdition)
+  const ok = wordSet.has(word)
+  if (word.length < 2 || word.length > 15) return { ok, front: [], back: [], anagrams: [], near: [] }
+  if (!ok) return { ok, front: [], back: [], anagrams: [], near: nearWords(word, playable, SPEC.order).map(decodeWord) }
+  const { front, back } = hooks(word, playable, SPEC.order)
+  return {
+    ok,
+    front: front.map((tile) => ({ tile: decodeWord(tile), word: decodeWord(tile + word) })),
+    back: back.map((tile) => ({ tile: decodeWord(tile), word: decodeWord(word + tile) })),
+    anagrams: anagramsOf(word, byLen[word.length] || []).map(decodeWord),
+    near: [],
+  }
+}
+
 function likelyInfinitive(word, lang) {
   if (lang === 'fr') return /(?:ER|IR|RE|OIR)$/.test(word)
   if (lang === 'es') return /(?:AR|ER|IR)$/.test(word)
@@ -331,17 +350,27 @@ function likelyInflection(word, lang) {
   return /(?:ED|ING)$/.test(word)
 }
 
-function matchFind(mode, q, filters = {}) {
-  if (!q && mode !== 'multi') return []
+// Every match is counted; the page receives the first ones of each length.
+const FIND_LIMIT = 1000
+function matchFind(mode, q, options) {
+  const filters = options || {}
   const out = []
-  const limit = 400
+  const counts = {}
+  let total = 0
+  const keep = (len, word) => {
+    counts[len] = (counts[len] || 0) + 1
+    total++
+    if (counts[len] <= FIND_LIMIT) out.push(word())
+  }
+  const found = () => ({ words: out, counts, total })
+  if (!q && mode !== 'multi') return found()
   if (mode === 'pattern') {
     const pattern = enc(q)
     const source = [...pattern].map((ch) => isBlank(ch) ? '.' : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('')
     const re = new RegExp('^' + source + '$')
     const pool = byLen[pattern.length] || []
-    for (const w of pool) if (re.test(w)) { out.push(decodeWord(w)); if (out.length >= limit) break }
-    return out
+    for (const w of pool) if (re.test(w)) keep(w.length, () => decodeWord(w))
+    return found()
   }
   const start = String(filters.start || (mode === 'prefix' ? q : '')).toUpperCase()
   const has = String(filters.has || (mode === 'has' ? q : '')).toUpperCase()
@@ -353,13 +382,13 @@ function matchFind(mode, q, filters = {}) {
     if (start && !word.startsWith(start)) continue
     if (has && !word.includes(has)) continue
     if (end && !word.endsWith(end)) continue
-    if (length && tileCount(word, currentLang, currentEdition) !== length) continue
+    const tiles = tileCount(word, currentLang, currentEdition)
+    if (length && tiles !== length) continue
     if (infinitives && !likelyInfinitive(word, currentLang)) continue
     if (hideInflections && likelyInflection(word, currentLang)) continue
-    out.push(word)
-    if (out.length >= limit) break
+    keep(tiles, () => word)
   }
-  return out
+  return found()
 }
 
 function normalizeDict(dict, lang) {
@@ -488,6 +517,10 @@ async function handle(msg) {
     })
     return
   }
+  if (msg.type === 'related') {
+    self.postMessage({ type: 'related', id: msg.id, ...relatedWords(msg.word), ...base })
+    return
+  }
   if (msg.type === 'anagram') {
     const rack = enc(msg.rack)
     const groups = anagrams(rack, Number(msg.min) || 2, Number(msg.max) || rack.length || 15)
@@ -523,8 +556,7 @@ async function handle(msg) {
   }
   if (msg.type === 'find') {
     const q = String(msg.q || '').toUpperCase()
-    const wordsOut = matchFind(msg.mode, q, msg.filters)
-    self.postMessage({ type: 'find', id: msg.id, words: wordsOut, q, mode: msg.mode, ...base })
+    self.postMessage({ type: 'find', id: msg.id, ...matchFind(msg.mode, q, msg.filters), q, mode: msg.mode, ...base })
     return
   }
   self.postMessage({ type: 'error', id: msg.id, error: 'unknown ' + msg.type, lang: currentLang })

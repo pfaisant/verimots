@@ -71,6 +71,9 @@ final class CompetitiveMode {
     private CancellationSignal credentialCancellation;
     /** A Google attempt is running (sheet, server or browser round trip). */
     private boolean signInPending;
+    /** The browser has the sign-in, and since then this screen has gone out of sight. */
+    private boolean browserOpen;
+    private boolean browserLeft;
     /** The last attempt ended without an account: Options offers the browser and the log. */
     private boolean signInTrouble;
 
@@ -135,6 +138,20 @@ final class CompetitiveMode {
         if (active() && !signInPending && nameNeeded != null) nameNeeded.run();
     }
 
+    void stopped() {
+        browserLeft = browserOpen;
+    }
+
+    /** Back on screen. A browser that handed nothing back was closed or left there: the player can
+     *  be asked for a name again. Its page stays valid, so finishing it later still signs in. */
+    void resumed() {
+        if (browserLeft) {
+            browserOpen = browserLeft = false;
+            signInFailed("back from the browser without a sign-in");
+        }
+        refreshSession();
+    }
+
     /** Confirm saved identity without turning a network failure into a sign-out. */
     void refreshSession() {
         refreshSession(false);
@@ -197,11 +214,12 @@ final class CompetitiveMode {
 
     /** The name dialog has named this device's player (a new one, or the guest it had). */
     void playerNamed(JSONObject user, String sessionToken) {
+        // Kept even when the screen is closing: the server already knows the name.
+        Session.save(activity, sessionToken, user);
         if (!active()) return;
         authGeneration++;
         sessionOffline = false;
         sessionCheckedAt = System.currentTimeMillis();
-        Session.save(activity, sessionToken, user);
         notifySessionChanged();
     }
 
@@ -228,6 +246,7 @@ final class CompetitiveMode {
         if (credentialCancellation != null) credentialCancellation.cancel();
         signInPending = true;
         signInTrouble = false;
+        browserOpen = browserLeft = false;
         DiagLog.i("auth", "Google sign-in tapped (session: " + (loggedIn() ? "Google" : guest() ? "guest" : "none") + ")");
         requestGoogle(true, onSuccess);
     }
@@ -349,6 +368,8 @@ final class CompetitiveMode {
         signInTrouble = true;
         try {
             activity.startActivity(intent);
+            browserOpen = true;
+            browserLeft = false;
             DiagLog.i("auth", "browser sign-in opened (" + uri.getPath() + ", lang " + lang + ")");
             notifySessionChanged();
         } catch (Exception e) {
@@ -371,12 +392,15 @@ final class CompetitiveMode {
     void finishWebSignIn(String token, String state, Runnable onSuccess) {
         if (!active() || token == null || token.isEmpty()) return;
         DiagLog.i("auth", "browser handed the sign-in back to the app");
+        browserOpen = browserLeft = false;
         if (!consumeBrowserState(state)) {
             Toast.makeText(activity, R.string.google_unavailable, Toast.LENGTH_SHORT).show();
             signInFailed("browser hand-back refused: it does not match the last attempt started here, or is over 10 minutes old");
             return;
         }
         final int generation = ++authGeneration;
+        // Until the server has confirmed it, a check of the old session must not end this one.
+        signInPending = true;
         RemoteApi.fetchMe(token, new RemoteApi.AuthCb() {
             @Override
             public void ok(JSONObject user, String sessionToken) {
@@ -412,6 +436,7 @@ final class CompetitiveMode {
         authGeneration++;
         signInPending = false;
         signInTrouble = false;
+        browserOpen = browserLeft = false;
         if (credentialCancellation != null) credentialCancellation.cancel();
         activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit()
                 .remove(KEY_BROWSER_STATE).remove(KEY_BROWSER_STARTED).apply();

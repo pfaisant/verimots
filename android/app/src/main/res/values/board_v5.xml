@@ -32,7 +32,7 @@
     <string name="lb_short_kids">Débutant</string>
     <string name="lb_positions">positions</string>
     <string name="lb_published">positions publiées</string>
-    <string name="lb_place" formatted="true">Ta place : #%1$d · %2$s</string>
-    <string name="lb_empty_play">À toi de jouer</string>
+    <string name="lb_place" formatted="true">Votre place : #%1$d · %2$s</string>
+    <string name="lb_empty_play">À vous de jouer</string>
     <string name="lb_title">Classement</string>
 </resources>

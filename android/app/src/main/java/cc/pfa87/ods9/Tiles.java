@@ -96,28 +96,6 @@ final class Tiles {
         }
     }
 
-    /** The checker can append a blank. Reserve room for that control when
-     *  fitting the rack, including after rotation and split-screen resizing. */
-    static void addBlankAction(LinearLayout row, View.OnClickListener add) {
-        RackLayout layout = (RackLayout) row.getTag(R.id.tile_render_token);
-        if (layout == null || row.getChildCount() > layout.word.length()) return;
-        float d = row.getResources().getDisplayMetrics().density;
-        int size = Math.round(48 * d);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.setMarginStart(Math.round(6 * d));
-        TextView button = new TextView(row.getContext());
-        button.setGravity(Gravity.CENTER);
-        button.setText(R.string.add_blank_symbol);
-        button.setContentDescription(row.getResources().getString(R.string.add_blank));
-        button.setTextColor(row.getContext().getColor(R.color.gold));
-        button.setTextSize(14);
-        button.setBackgroundResource(R.drawable.bg_pill);
-        button.setFocusable(true);
-        button.setOnClickListener(add);
-        row.addView(button, lp);
-        layout.resize();
-    }
-
     private static final class RackLayout implements View.OnLayoutChangeListener {
         final LinearLayout row;
         final String word;
@@ -149,10 +127,6 @@ final class Tiles {
             int n = word.length();
             int available = viewport.getWidth() - viewport.getPaddingLeft() - viewport.getPaddingRight();
             if (available <= 0) available = row.getResources().getDisplayMetrics().widthPixels - Math.round(56 * d);
-            if (row.getChildCount() > n) {
-                LinearLayout.LayoutParams action = (LinearLayout.LayoutParams) row.getChildAt(n).getLayoutParams();
-                available -= action.width + action.getMarginStart();
-            }
             int maxWidth = Math.round((n >= 8 ? 42 : n >= 7 ? 49 : n >= 6 ? 54 : 58) * d);
             int gap = Math.round((n >= 8 ? 3 : 5) * d);
             // Long checker entries can scroll. Short words should fit in full.
@@ -240,7 +214,8 @@ final class Tiles {
             ink.setTextAlign(Paint.Align.RIGHT);
             ink.setColor(spent ? 0xD0BED4C8 : 0xCA312414);
             ink.setTextSize(Math.max(8 * density, w * 0.21f));
-            c.drawText(points, w - w * 0.08f, h - 3 * density, ink);
+            // Inside the dashes that go round a blank.
+            c.drawText(points, w - w * (blank ? 0.14f : 0.08f), h - (blank ? 5 : 3) * density, ink);
             if (blank) {
                 ink.setColor(0xFFE7AE3C);
                 c.drawCircle(w * 0.17f, w * 0.17f, w * 0.0625f, ink);
@@ -371,12 +346,14 @@ final class Tiles {
         styled.setSpan(new android.text.style.ForegroundColorSpan(ctx.getColor(R.color.muted)), numberAt, label.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         t.setText(styled);
         t.setMinHeight(Math.round(48 * d));
+        t.setMinWidth(Math.round(48 * d));
+        t.setGravity(Gravity.CENTER);
         t.setTextColor(inkColor != 0 ? inkColor : ctx.getColor(R.color.ink));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setLetterSpacing(0.04f);
         t.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
-        t.setBackgroundResource(R.drawable.bg_word_row);
+        t.setBackgroundResource(R.drawable.bg_word_chip);
         t.setTag(word);
         return t;
     }

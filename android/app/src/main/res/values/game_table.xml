@@ -1,13 +1,12 @@
 <resources>
-    <string name="add_blank_symbol" translatable="false">\?+</string>
     <string name="rack_fraction" translatable="false">%1$d / %2$d</string>
     <string name="round_percent" translatable="false">%1$d%%</string>
     <string name="preparing_rack">Préparation du tirage…</string>
     <string name="rack_shuffle">Mélanger</string>
     <string name="rack_undo">Retirer la dernière tuile</string>
     <string name="rack_sort">Trier les lettres de A à Z</string>
-    <string name="rack_title">Ton tirage</string>
-    <string name="rack_tap">Touche les lettres ou écris ton mot</string>
+    <string name="rack_title">Le tirage</string>
+    <string name="rack_tap">Touchez les lettres ou écrivez un mot</string>
     <plurals name="rack_count">
         <item quantity="one">%1$d tuile sur %2$d</item>
         <item quantity="other">%1$d tuiles sur %2$d</item>
@@ -16,12 +15,14 @@
     <string name="hub_challenge">Défi de la semaine</string>
     <string name="hub_modes">Entraînement</string>
     <string name="game_options_label">Actions de la partie</string>
-    <string name="bingo_goal">Vise le meilleur score. Sept tuiles valent 50 points de bonus.</string>
-    <string name="training_goal_all">Trouve tous les mots de %1$d lettres ou plus.</string>
-    <string name="training_goal_exact">Trouve tous les mots de %1$d lettres.</string>
-    <string name="training_goal_small">Trouve les mots de 2 et 3 lettres.</string>
+    <string name="bingo_goal">Trouvez le mot qui rapporte le plus. Un seul mot par tirage.</string>
+    <string name="goal_kids">Trouve un mot avec ces lettres.</string>
+    <string name="bingo_pass_sure" formatted="false">Confirmer · 0 %</string>
+    <string name="training_goal_all">Trouvez tous les mots de %1$d lettres ou plus.</string>
+    <string name="training_goal_exact">Trouvez tous les mots de %1$d lettres.</string>
+    <string name="training_goal_small">Trouvez les mots de 2 et 3 lettres.</string>
     <string name="progress_recent">Résultats récents</string>
-    <string name="preview_profile">Tes parties restent séparées de Verimots. La synchronisation Google est disponible dans l’application principale.</string>
+    <string name="preview_profile">Vos parties restent séparées de Verimots. La synchronisation Google est disponible dans l’application principale.</string>
     <string name="preview_reviews">Révisions enregistrées dans Verimots Preview sur cet appareil.</string>
     <plurals name="more_answers">
         <item quantity="one">Afficher le dernier mot</item>

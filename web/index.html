@@ -4,30 +4,30 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Verimots — Défi de la semaine</title>
-  <meta name="description" content="Verimots : la liste des mots (plus de 400 000 formes) pour vérifier, chercher dans le tiroir et jouer au défi. Définitions automatiques avec une connexion Internet." />
+  <meta name="description" content="Verimots : la liste des mots (plus de 400 000 formes) pour vérifier un mot, trouver quoi jouer avec vos lettres et vous entraîner. Définitions automatiques avec une connexion Internet." />
   <meta name="theme-color" content="#141e19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Verimots" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="canonical" href="https://s.pfa87.cc/" />
-  <link rel="icon" href="favicon.svg?v=165" type="image/svg+xml" />
+  <link rel="canonical" href="https://s.hackdict.com/" />
+  <link rel="icon" href="favicon.svg?v=166" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="manifest" href="manifest.webmanifest?v=165" />
+  <link rel="manifest" href="manifest.webmanifest?v=166" />
   <meta property="og:title" content="Verimots — Vérificateur de mots" />
-  <meta property="og:description" content="Liste de mots maintenue par la communauté. Vérifiez un mot, cherchez dans le tiroir, jouez au défi." />
-  <meta property="og:url" content="https://s.pfa87.cc/" />
+  <meta property="og:description" content="Liste de mots maintenue par la communauté. Vérifiez un mot, trouvez quoi jouer avec vos lettres, lancez un défi." />
+  <meta property="og:url" content="https://s.hackdict.com/" />
   <meta property="og:type" content="website" />
-  <link rel="stylesheet" href="app.css?v=20261123-v1" />
-  <link rel="stylesheet" href="board.css?v=20261123-v1" />
+  <link rel="stylesheet" href="app.css?v=20261222-v1" />
+  <link rel="stylesheet" href="board.css?v=20261222-v1" />
 </head>
 <body class="simple view-game">
   <a class="skip" href="#main" data-i18n="skip">Aller au contenu</a>
   <p class="sr" id="live" aria-live="polite" data-i18n="loading">Chargement…</p>
   <header class="top">
     <div class="brand">
-      <a class="brand-home" id="brand-home" href="https://verimots.pfa87.cc/?lang=fr" data-i18n-aria="home" aria-label="Accueil">
-        <img class="mark" src="favicon.svg?v=165" width="44" height="44" alt="" />
+      <a class="brand-home" id="brand-home" href="https://verimots.hackdict.com/?lang=fr" data-i18n-aria="home" aria-label="Accueil">
+        <img class="mark" src="favicon.svg?v=166" width="44" height="44" alt="" />
         <h1>Verimots</h1>
       </a>
     </div>
@@ -48,12 +48,6 @@
   </header>
 
   <div class="chrome-bar" id="chrome-bar">
-    <nav class="adv-nav" id="adv-nav" hidden data-i18n-aria="advanced" aria-label="Mode avancé">
-      <button type="button" data-nav="check" data-i18n="nav_check">Vérifier</button>
-      <button type="button" data-nav="rack" data-i18n="nav_rack">Tiroir</button>
-      <button type="button" data-nav="lists" data-i18n="nav_lists">Listes</button>
-      <button type="button" data-nav="info" data-i18n="nav_info">Options</button>
-    </nav>
     <nav class="tabs" id="tabs" role="navigation" data-i18n-aria="pages" aria-label="Pages">
       <button type="button" class="tab" data-tab="check">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.24 4.24-1.41 1.42-4.25-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg>
@@ -76,6 +70,11 @@
 
 
   <main id="main" tabindex="-1">
+    <nav class="mode-switch" id="mode-switch" hidden data-i18n-aria="mode_aria" aria-label="Que chercher ?">
+      <button type="button" data-nav="check" data-i18n="nav_word">Un mot</button>
+      <button type="button" data-nav="rack" data-i18n="nav_letters">Mes lettres</button>
+      <button type="button" data-nav="lists" data-i18n="nav_lists">Listes</button>
+    </nav>
     <section class="search" id="search" aria-label="Saisie" hidden>
       <label class="sr" for="q" id="q-label" data-i18n="q_label">Mot à vérifier</label>
       <div class="field">
@@ -96,14 +95,49 @@
         <button type="button" class="joker-key gem-key" id="q-gem" hidden data-i18n-aria="add_gem" aria-label="Ajouter une tuile L·L">L·L</button>
         <button type="button" class="clear" id="clear" hidden data-i18n-aria="clear" aria-label="Effacer">×</button>
       </div>
-      <p class="search-help" data-i18n="hint_exact">Dans la liste ? Sans accents.</p>
+      <p class="search-help"><button type="button" class="dict-line" id="dict-line"></button> <span class="search-hint" data-i18n="hint_exact">Les accents sont facultatifs.</span></p>
       <div id="rack-preview" class="rack-preview" hidden></div>
     </section>
 
     <section class="panel" id="panel-check" data-panel="check" hidden>
-      <div class="find-tools adv-only" role="group" data-i18n-aria="find_type" aria-label="Type de recherche" hidden>
-        <button type="button" data-find="exact" aria-pressed="true" data-i18n="find_exact">Ce mot</button>
-        <button type="button" data-find="prefix" aria-pressed="false" data-i18n="find_prefix">Commence</button>
+      <div id="daily" class="daily" hidden></div>
+      <div id="verdict" class="verdict idle" hidden></div>
+      <section id="related" class="related" data-i18n-aria="related_aria" aria-label="Autour de ce mot" hidden></section>
+      <div id="find-out" class="results" hidden></div>
+    </section>
+
+    <section class="panel" id="panel-rack" data-panel="rack" hidden>
+      <div class="rack-help" id="rack-help">
+        <p class="game-kicker" data-i18n="rack_kicker">Mes lettres</p>
+        <h2 data-i18n="rack_title">Que pouvez-vous jouer ?</h2>
+        <p data-i18n="rack_help">Tapez vos lettres. Un blanc se note ? — jusqu’à deux. Touchez ? pour en poser un.</p>
+        <p><span data-i18n="example">Exemple :</span> <button type="button" class="text-ex" data-example="AERTIN?">AERTIN?</button></p>
+      </div>
+      <div class="rack-bar">
+        <div class="len-chips" role="group" data-i18n-aria="len_aria" aria-label="Longueur des mots">
+          <button type="button" data-len="all" aria-pressed="true" data-i18n="len_all">Toutes</button>
+          <button type="button" data-len="2" aria-pressed="false">2</button>
+          <button type="button" data-len="3" aria-pressed="false">3</button>
+          <button type="button" data-len="4" aria-pressed="false">4</button>
+          <button type="button" data-len="5" aria-pressed="false">5</button>
+          <button type="button" data-len="6" aria-pressed="false">6</button>
+          <button type="button" data-len="7" aria-pressed="false">7</button>
+          <button type="button" data-len="8" aria-pressed="false" hidden>8</button>
+          <button type="button" data-len="9" aria-pressed="false" hidden>9</button>
+          <button type="button" data-len="10" aria-pressed="false" hidden>10</button>
+          <button type="button" data-len="11" aria-pressed="false" hidden>11</button>
+          <button type="button" data-len="12" aria-pressed="false" hidden>12</button>
+          <button type="button" data-len="13" aria-pressed="false" hidden>13</button>
+          <button type="button" data-len="14" aria-pressed="false" hidden>14</button>
+          <button type="button" data-len="15" aria-pressed="false" hidden>15</button>
+        </div>
+      </div>
+      <div id="rack-out" class="results"></div>
+    </section>
+
+    <section class="panel" id="panel-lists" data-panel="lists" hidden>
+      <div class="find-tools" role="group" data-i18n-aria="find_type" aria-label="Type de recherche">
+        <button type="button" data-find="prefix" aria-pressed="true" data-i18n="find_prefix">Commence</button>
         <button type="button" data-find="suffix" aria-pressed="false" data-i18n="find_suffix">Finit</button>
         <button type="button" data-find="has" aria-pressed="false" data-i18n="find_has">Contient</button>
         <button type="button" data-find="multi" aria-pressed="false" data-i18n="find_multi">Combiner</button>
@@ -128,40 +162,16 @@
           <button type="button" id="find-apply" data-i18n="find_apply">Rechercher</button>
         </div>
       </div>
-      <p class="hint" id="hint" data-i18n="hint_exact">Dans la liste ? Sans accents.</p>
-      <div id="daily" class="daily" hidden></div>
-      <div id="verdict" class="verdict idle" hidden></div>
-      <div id="find-out" class="results" hidden></div>
-    </section>
-
-    <section class="panel" id="panel-rack" data-panel="rack" hidden>
-      <div class="rack-help" id="rack-help">
-        <p class="game-kicker" data-i18n="rack_kicker">Tiroir</p>
-        <h2 data-i18n="rack_title">Que pouvez-vous jouer ?</h2>
-        <p data-i18n="rack_help">Tapez vos lettres. Un blanc se note ? — jusqu’à deux. Touchez ? pour en poser un.</p>
-        <p>Exemple : <button type="button" class="text-ex" data-example="AERTIN?">AERTIN?</button></p>
-      </div>
-      <div class="rack-bar">
-        <div class="len-chips" role="group" aria-label="Longueur des mots">
-          <button type="button" data-len="all" aria-pressed="true">Toutes</button>
-          <button type="button" data-len="2" aria-pressed="false">2</button>
-          <button type="button" data-len="3" aria-pressed="false">3</button>
-          <button type="button" data-len="4" aria-pressed="false">4</button>
-          <button type="button" data-len="5" aria-pressed="false">5</button>
-          <button type="button" data-len="6" aria-pressed="false">6</button>
-          <button type="button" data-len="7" aria-pressed="false">7</button>
+      <div id="lists-find" class="results" hidden></div>
+      <div id="lists-short">
+        <p class="lists-hint" data-i18n="short_words">Les mots de 2 et 3 lettres. Écrivez des lettres pour chercher.</p>
+        <div class="list-switch" role="group" data-i18n-aria="nav_lists" aria-label="Listes">
+          <button type="button" data-list="2" aria-pressed="true" data-i18n="list_twos">2 lettres</button>
+          <button type="button" data-list="3" aria-pressed="false" data-i18n="list_threes">3 lettres</button>
+          <button type="button" data-list="values" aria-pressed="false" data-i18n="list_values">Valeurs</button>
         </div>
+        <div id="lists-out"></div>
       </div>
-      <div id="rack-out" class="results"></div>
-    </section>
-
-    <section class="panel adv-only" id="panel-lists" data-panel="lists" hidden>
-      <div class="list-switch" role="tablist" aria-label="Listes">
-        <button type="button" data-list="2" aria-selected="true">2 lettres</button>
-        <button type="button" data-list="3" aria-selected="false">3 lettres</button>
-        <button type="button" data-list="values" aria-selected="false">Valeurs</button>
-      </div>
-      <div id="lists-out"></div>
     </section>
 
     <section class="panel" id="panel-board" data-panel="board" hidden>
@@ -186,41 +196,37 @@
         <div id="dict-pop" class="dict-pop" hidden role="listbox"></div>
       </div>
           </div>
-          <p class="fine" data-i18n="settings_dicts_help">Une liste communautaire par langue. L’anglais propose CSW (plus proche liste publique) et WGPO WOW24.</p>
+          <p class="fine" data-i18n="settings_dicts_help">Listes et sources différentes selon la langue.</p>
           <p class="fine"><a class="legal-link" href="/dictionnaires.html" data-i18n="dicts_learn">Voir les listes en détail</a></p>
           <div class="es-edition" id="ca-tiles" hidden>
-            <p class="fine" data-i18n="ca_tiles_help">NY, QU et L·L sont des tuiles uniques, et le Ç a la sienne.</p>
+            <p class="fine" data-i18n="ca_tiles_help">NY, QU et L·L sont des tuiles uniques, et le Ç a la sienne. Il n’y a pas de tuile K, W ni Y : le Y n’apparaît que dans NY.</p>
           </div>
           <div class="es-edition" id="es-edition" hidden>
-            <p class="settings-label" data-i18n="es_edition_label">Fichas en español</p>
+            <p class="settings-label" data-i18n="es_edition_label">Jetons espagnols</p>
             <div class="es-edition-opts" role="radiogroup" data-i18n-aria="es_edition_label" aria-label="Fichas en español">
               <button type="button" class="dict-opt es-edition-opt" data-es-edition="fise" role="radio" aria-checked="true" aria-pressed="true">
-                <strong class="dict-name" data-i18n="es_edition_fise">Internacional (FISE) · 100 fichas</strong>
+                <strong class="dict-name" data-i18n="es_edition_fise">Internationale (FISE) · 100 jetons</strong>
               </button>
               <button type="button" class="dict-opt es-edition-opt" data-es-edition="na" role="radio" aria-checked="false" aria-pressed="false">
-                <strong class="dict-name" data-i18n="es_edition_na">Norteamérica · 103 fichas</strong>
+                <strong class="dict-name" data-i18n="es_edition_na">Amérique du Nord · 103 jetons</strong>
               </button>
             </div>
-            <p class="fine" data-i18n="es_edition_help">CH, LL y RR son fichas únicas.</p>
-            <p class="fine" data-i18n="es_edition_ranked">La clasificación en línea usa siempre la edición internacional.</p>
+            <p class="fine" data-i18n="es_edition_help">CH, LL et RR sont des jetons uniques. L’édition internationale n’a ni K ni W ; l’édition nord-américaine les ajoute mais n’a pas de jeton CH.</p>
+            <p class="fine" data-i18n="es_edition_ranked">Le classement en ligne utilise l’édition internationale.</p>
           </div>
           <label class="opt-row">
             <input type="checkbox" id="opt-alpha-btn" />
             <span class="adv-row-text"><span data-i18n="opt_alpha_btn">Trier les tirages A–Z</span><small data-i18n="opt_alpha_help">Ordre alphabétique dans les jeux et les révisions</small></span>
           </label>
-          <button type="button" class="opt-row adv-row" id="adv-toggle" aria-pressed="false">
-            <span class="adv-row-text"><span data-i18n="advanced">Mode avancé</span><small data-i18n="advanced_help">Tiroir, motifs et listes</small></span>
-            <span class="adv-switch" aria-hidden="true"></span>
-          </button>
         </div>
         <div class="info-overview">
           <div class="info-head">
             <h2 data-i18n="about_title">À propos de Verimots</h2>
             <p class="info-lex" id="about-lex">Chargement…</p>
           </div>
-          <p class="info-lead" data-i18n="about_p1">La liste choisie (2 à 15 lettres) vérifie un mot, le tiroir et le défi. Les définitions demandent une connexion Internet.</p>
-          <p class="fine info-note" data-i18n="about_p2">Les définitions sont extraites du Wiktionnaire (source libre, parfois fautive) et demandent une connexion Internet, comme le partage.</p>
-          <p class="fine info-note" data-i18n="about_p3">Liste communautaire. Pas Larousse, ni affilié à Scrabble, Mattel, Hasbro ou une fédération.</p>
+          <p class="info-lead" data-i18n="about_p1">Vérifiez vos mots et jouez hors ligne après le chargement des listes.</p>
+          <p class="fine info-note" data-i18n="about_p2">Définitions du Wiktionnaire (CC BY-SA 4.0), disponibles en ligne.</p>
+          <p class="fine info-note" data-i18n="about_p3">Projet indépendant, gratuit et sans publicité. Les sources, licences et différences avec les listes officielles sont détaillées dans Dictionnaires.</p>
           <div class="info-actions">
             <button type="button" class="info-action" id="about-hist">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M3 10a9 9 0 1 1 2 8M3 4v6h6m3-4v6l4 2"/></svg>
@@ -298,18 +304,18 @@
         <div class="game-menu-grid">
           <button type="button" class="game-menu-item" data-game="competitive">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h12v2h3v3a4 4 0 0 1-4 4h-.35A5.5 5.5 0 0 1 13 15.4V18h3v3H8v-3h3v-2.6A5.5 5.5 0 0 1 7.35 12H7a4 4 0 0 1-4-4V5h3V3zm0 4v2a2 2 0 0 0 1.27 1.86A9 9 0 0 1 6 7H6zm12 0h-.01a9 9 0 0 1-1.26 3.86A2 2 0 0 0 18 9V7z"/></svg>
-            <strong data-i18n="menu_comp">Bingo compétitif</strong>
+            <strong data-i18n="menu_comp">Bingo</strong>
             <span class="game-menu-sub" data-i18n="menu_comp_blurb">Le mot le plus payant, classement de la semaine</span>
           </button>
           <button type="button" class="game-menu-item" data-game="find">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.24 4.24-1.41 1.42-4.25-4.25A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg>
             <strong data-i18n="menu_find">Trouver un mot</strong>
-            <span class="game-menu-sub" data-i18n="menu_find_blurb">Un mot caché dans le tirage</span>
+            <span class="game-menu-sub" data-i18n="menu_find_blurb">Cherchez le meilleur score, à votre rythme</span>
           </button>
           <button type="button" class="game-menu-item" data-game="training">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4a1 1 0 0 1 .7.3l3 3-1.4 1.4L13 7.4V14h-2V7.4L9.7 8.7 8.3 7.3l3-3A1 1 0 0 1 12 4zM5 16h2v2H5v-2zm4 0h2v2H9v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2z"/></svg>
             <strong data-i18n="menu_training">Combinaisons</strong>
-            <span class="game-menu-sub" data-i18n="training_blurb">Trouve tous les mots du tirage</span>
+            <span class="game-menu-sub" data-i18n="training_blurb">Tous les mots du tirage</span>
           </button>
           <button type="button" class="game-menu-item" data-game="study">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5.4c2-1.1 4-1.5 6-.9.8.2 1.4.6 2 1.1v13.2c-.6-.5-1.2-.9-2-1.1-2-.6-4-.2-6 .9V5.4zm16 0v13.2c-2-1.1-4-1.5-6-.9-.8.2-1.4.6-2 1.1V5.6c.6-.5 1.2-.9 2-1.1 2-.6 4-.2 6 .9z"/></svg>
@@ -319,7 +325,7 @@
           <button type="button" class="game-menu-item game-menu-review" data-game="review">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.75 6h-2.08A6 6 0 1 0 18 14h2.06A8 8 0 1 1 12 4zm7-1v6h-6l2.2-2.2A6 6 0 0 0 12 6V4a8 8 0 0 1 4.62 1.47z"/><path fill="currentColor" d="M11 8h2v4.4l3 1.8-1 1.7-4-2.4z"/></svg>
             <strong data-i18n="menu_review">Révisions</strong>
-            <span class="game-menu-sub" id="menu-review-sub">Les tirages que tu rates reviennent ici</span>
+            <span class="game-menu-sub" id="menu-review-sub">Les tirages ratés reviennent ici</span>
             <span class="review-badge" id="menu-review-badge" hidden></span>
           </button>
         </div>
@@ -339,10 +345,10 @@
           <div class="auth-gate-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3h12v2h3v3a4 4 0 0 1-4 4h-.35A5.5 5.5 0 0 1 13 15.4V18h3v3H8v-3h3v-2.6A5.5 5.5 0 0 1 7.35 12H7a4 4 0 0 1-4-4V5h3V3zm0 4v2a2 2 0 0 0 1.27 1.86A9 9 0 0 1 6 7H6zm12 0h-.01a9 9 0 0 1-1.26 3.86A2 2 0 0 0 18 9V7z"/></svg>
           </div>
-          <h2 data-i18n="auth_gate_title">Connexion requise</h2>
-          <p data-i18n="auth_gate_text">Le Bingo est classé : connecte-toi avec Google pour jouer et apparaître au classement de la semaine.</p>
+          <h2 data-i18n="auth_gate_title">Connexion facultative</h2>
+          <p data-i18n="auth_gate_text">Le Bingo se joue sans compte. Google permet de retrouver vos progrès sur vos autres appareils.</p>
           <div id="google-signin-btn" class="google-signin-area"></div>
-          <p class="auth-help fine" data-i18n="auth_gate_note">Sans compte, tu peux jouer à Trouver un mot, Combinaisons et Petits Mots.</p>
+          <p class="auth-help fine" data-i18n="auth_gate_note">Tous les jeux restent accessibles sans connexion Google.</p>
         </div>
       </div>
       <div class="play-main">
@@ -365,16 +371,23 @@
         </div>
       </div>
       <div class="play-table" id="play-table">
+        <p class="game-goal" id="game-goal" hidden></p>
+        <div id="game-rack" class="game-rack" aria-label="Lettres du tirage"></div>
+        <p class="joker-note" id="joker-note" hidden></p>
+        <div class="joker-pick" id="joker-pick" role="group" aria-labelledby="joker-pick-title" hidden></div>
         <div class="game-rack-tools" id="game-rack-tools">
-          <button type="button" id="game-skip" class="rack-tool" hidden data-i18n="play_skip">Passer</button>
+          <button type="button" id="game-shuffle" class="rack-tool">
+            <svg class="rack-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h2.5C11 6 13 18 18 18h3m-3-3 3 3-3 3M3 18h2.5c1.7 0 3-1.4 4.5-3.4M14 9.4C15.4 7.4 16.6 6 18 6h3m-3-3 3 3-3 3"/></svg>
+            <span data-i18n="rack_shuffle">Mélanger</span>
+          </button>
           <button type="button" id="game-alpha" class="rack-tool rack-alpha-btn" aria-pressed="false" data-i18n-aria="rack_alpha_aria" aria-label="Trier le tirage par ordre alphabétique">
             <svg class="rack-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h11M3 12h8M3 18h5M18 5v14m0 0-3-3m3 3 3-3"/></svg>
             <span data-i18n="rack_alpha">A–Z</span>
           </button>
+          <button type="button" id="game-undo" class="rack-tool rack-undo" data-i18n-aria="rack_undo" aria-label="Retirer la dernière lettre" disabled>
+            <svg class="rack-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-7-7 7-7Zm3 4 6 6m-6 0 6-6"/></svg>
+          </button>
         </div>
-        <div id="game-rack" class="game-rack" aria-label="Lettres du tirage"></div>
-        <p class="joker-note" id="joker-note" hidden></p>
-        <div class="joker-pick" id="joker-pick" role="group" aria-labelledby="joker-pick-title" hidden></div>
         <form id="game-form" class="game-form">
           <label class="sr" for="game-q" data-i18n="play_label">Votre meilleur mot</label>
           <span class="game-field">
@@ -388,6 +401,16 @@
         <div class="game-live-row">
           <p class="game-live" id="game-live" aria-live="polite"></p>
         </div>
+        <div class="round-exits" id="round-exits">
+          <button type="button" id="game-skip" class="find-tool" hidden data-i18n="play_skip">Passer</button>
+          <div class="find-tools-row" id="find-tools-row" hidden>
+            <button type="button" class="find-tool" id="find-giveup" data-i18n="find_giveup">Abandonner · voir le mot</button>
+          </div>
+          <div class="training-status" id="training-status" hidden>
+            <button type="button" id="training-reveal-word" class="training-tool" data-i18n="training_reveal_word">Dévoiler un mot</button>
+            <button type="button" id="training-reveal" class="training-tool" data-i18n="training_reveal">Voir les réponses</button>
+          </div>
+        </div>
         <div id="training-found" class="training-answers training-found" hidden></div>
         <div id="training-def-box" class="training-def-box" hidden></div>
       </div>
@@ -400,13 +423,6 @@
           <div class="game-actions" id="game-actions">
             <div class="game-actions-panel" id="game-actions-panel" role="group" aria-label="Options du jeu" data-i18n-aria="game_options" hidden>
               <p class="game-actions-title" data-i18n="game_options">Options du jeu</p>
-        <div class="find-tools-row" id="find-tools-row" hidden>
-          <button type="button" class="find-tool find-tool-quiet" id="find-giveup" data-i18n="find_giveup">Abandonner · voir le mot</button>
-        </div>
-        <div class="training-status" id="training-status" hidden>
-          <button type="button" id="training-reveal-word" class="training-tool" data-i18n="training_reveal_word">Dévoiler un mot</button>
-          <button type="button" id="training-reveal" class="training-tool" data-i18n="training_reveal">Voir les réponses</button>
-        </div>
           <button type="button" id="training-info" class="training-info" aria-haspopup="dialog" data-i18n-aria="training_rules_title" aria-label="Combinaisons — les règles" data-i18n="game_rules">Règles du jeu</button>
               <button type="button" id="game-rules" data-i18n="game_rules">Règles du jeu</button>
           <a
@@ -455,7 +471,7 @@
           <button type="button" class="rev-start" id="review-start" hidden></button>
           <details class="rev-how-box" id="review-how">
             <summary data-i18n="rev_how_title">Comment ça marche ?</summary>
-            <p class="fine rev-how" data-i18n="rev_how">Quand le meilleur mot t’échappe (Bingo, Trouver un mot) ou qu’il te manque des mots (Combinaisons), le tirage arrive ici. Retrouve les mots sans aide : il revient demain, puis dans 3, 7 et 21 jours, et il est maîtrisé.</p>
+            <p class="fine rev-how" data-i18n="rev_how">Quand le meilleur mot vous échappe (Bingo, Trouver un mot) ou qu’il vous manque des mots (Combinaisons), le tirage arrive ici. Retrouvez les mots sans aide : il revient demain, puis dans 3, 7 et 21 jours, et il est maîtrisé.</p>
           </details>
           <div class="rev-list" id="review-list"></div>
         </div>
@@ -625,7 +641,7 @@
   <!-- Visitors for this site, same shape as games.pfa87.cc (site-status.js). -->
   <footer class="site-status" id="site-status" aria-label="Visites de Verimots">
     <div class="site-status-inner">
-      <span class="site-status-brand"><img src="favicon.svg?v=165" alt="" width="16" height="16" />Verimots</span>
+      <span class="site-status-brand"><img src="favicon.svg?v=166" alt="" width="16" height="16" />Verimots</span>
       <div class="site-status-periods" role="group" aria-label="Période">
         <button type="button" data-period="1d" aria-pressed="true">1J</button>
         <button type="button" data-period="7d" aria-pressed="false">7J</button>
@@ -650,9 +666,8 @@
     </div>
   </aside>
 
-  <script src="analytics.js?v=165"></script>
-  <script src="site-status.js?v=2" defer></script>
-  <script src="app.js?v=20261123-v1" type="module"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="analytics.js?v=166"></script>
+  <script src="site-status.js?v=3" defer></script>
+  <script src="app.js?v=20261222-v1" type="module"></script>
 </body>
 </html>

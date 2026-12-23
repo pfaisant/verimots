@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Player name dialog (PlayerNameDialog). Wording follows dashboard/s/player.js; this app says "tu". -->
+<!-- Player name dialog (PlayerNameDialog). Wording follows web/player.js. -->
 <resources>
-    <string name="pn_gate_title">Choisis ton nom de joueur</string>
+    <string name="pn_gate_title">Choisissez votre nom de joueur</string>
     <string name="pn_gate_lead">C’est le nom affiché au classement. Ni e‑mail ni mot de passe.</string>
     <plurals name="pn_waiting">
-        <item quantity="one">Ton activité déjà jouée apparaîtra sous ce nom.</item>
-        <item quantity="other">Tes %d activités déjà jouées apparaîtront sous ce nom.</item>
+        <item quantity="one">Votre activité déjà jouée apparaîtra sous ce nom.</item>
+        <item quantity="other">Vos %d activités déjà jouées apparaîtront sous ce nom.</item>
     </plurals>
-    <string name="pn_account_title">Ton nom de joueur</string>
-    <string name="pn_account_lead">Il est affiché au classement. Tu peux le changer ici.</string>
+    <string name="pn_account_title">Votre nom de joueur</string>
+    <string name="pn_account_lead">Il est affiché au classement. Vous pouvez le changer ici.</string>
     <string name="pn_label">Nom de joueur</string>
     <string name="pn_placeholder">Ex. Lettré42</string>
     <string name="pn_rules">3 à 20 caractères : lettres, chiffres, espaces.</string>
@@ -19,20 +19,20 @@
     <string name="pn_short">Encore un peu : 3 caractères au moins.</string>
     <string name="pn_long">20 caractères au plus.</string>
     <string name="pn_chars">Lettres, chiffres, espaces et . _ - ’ seulement, sans signe au début ni à la fin.</string>
-    <string name="pn_letters">Ajoute au moins une lettre.</string>
-    <string name="pn_reserved">Ce nom n’est pas disponible. Choisis-en un autre.</string>
-    <string name="pn_too_many">Trop d’essais. Réessaie dans quelques minutes.</string>
-    <string name="pn_network">Serveur injoignable. Vérifie la connexion, puis réessaie.</string>
+    <string name="pn_letters">Ajoutez au moins une lettre.</string>
+    <string name="pn_reserved">Ce nom n’est pas disponible. Choisissez-en un autre.</string>
+    <string name="pn_too_many">Trop d’essais. Réessayez dans quelques minutes.</string>
+    <string name="pn_network">Serveur injoignable. Vérifiez la connexion, puis réessayez.</string>
     <string name="pn_start">Jouer</string>
     <string name="pn_save">Enregistrer</string>
     <string name="pn_saving">Un instant…</string>
     <string name="pn_later">Continuer hors ligne</string>
     <string name="pn_or">ou</string>
     <string name="pn_google">Continuer avec Google</string>
-    <string name="pn_google_gate">Avec Google, tes progrès te suivent sur tous tes appareils.</string>
-    <string name="pn_google_link">Connecte-toi avec Google pour retrouver ton nom et tes progrès sur tous tes appareils.</string>
-    <string name="pn_google_on">Connecté avec Google : tes progrès te suivent sur tous tes appareils.</string>
-    <string name="pn_fine">Préfère un pseudonyme à ton nom complet. Il se change à tout moment dans Options.</string>
+    <string name="pn_google_gate">Avec Google, vos progrès vous suivent sur tous vos appareils.</string>
+    <string name="pn_google_link">Connectez-vous avec Google pour retrouver votre nom et vos progrès sur tous vos appareils.</string>
+    <string name="pn_google_on">Connecté avec Google : vos progrès vous suivent sur tous vos appareils.</string>
+    <string name="pn_fine">Préférez un pseudonyme à votre nom complet. Il se change à tout moment dans Options.</string>
     <string name="pn_edit">Modifier le nom de joueur</string>
-    <string name="player_account">Ton nom de joueur</string>
+    <string name="player_account">Votre nom de joueur</string>
 </resources>

@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://verimots.pfa87.cc/sitemap.xml
-Sitemap: https://verimots.pfa87.cc/sitemap.txt
+Sitemap: https://verimots.hackdict.com/sitemap.xml
+Sitemap: https://verimots.hackdict.com/sitemap.txt

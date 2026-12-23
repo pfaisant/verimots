@@ -9,8 +9,8 @@
   .local/ (Git ignored). Never commit credentials or signing keys.
 - .local/archive/20260921 contains preserved historical work; moves.json
   maps old paths. Do not treat archived clones as active workspaces.
-- web/apk.json describes the published 5.1.1/89. The source also carries the
-  unpublished joker picker, so the next Android upload needs a new
+- web/apk.json describes the default direct download, still 5.1.1/89. Google
+  Play has its own version: check the Play Console before choosing a
   versionCode. Git synchronization alone must not publish artifacts.
 - Run npm test for source changes. For native changes, also perform an
   Android build when the SDK/signing environment is available.

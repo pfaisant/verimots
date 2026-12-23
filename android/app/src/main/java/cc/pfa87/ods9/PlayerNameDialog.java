@@ -29,9 +29,9 @@ import java.util.Random;
 /**
  * The player's name, as on the web (dashboard/s/player.js): a name of the
  * player's choice, checked with the server while it is typed, or Google.
- * A gate (first = true, forced) opens when the server knows no named player
- * for this device and cannot be dismissed, except once the connection is lost:
- * the checker works offline. From Options (first = false) it renames.
+ * It opens over a ranked game when the server knows no named player for this
+ * device (first = true) and can be closed: the caller then leaves that game.
+ * From Options (first = false) it renames.
  */
 final class PlayerNameDialog extends Dialog {
     interface Listener {
@@ -39,11 +39,13 @@ final class PlayerNameDialog extends Dialog {
 
         /** The player prefers a Google account. */
         void google();
+
+        /** The privacy policy, read before a name is given. */
+        void privacy();
     }
 
     private final Activity activity;
     private final boolean first;
-    private final boolean forced;
     private final Listener listener;
     private final String current;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -58,21 +60,24 @@ final class PlayerNameDialog extends Dialog {
     private Runnable pendingCheck;
     private int ticket;
     private boolean busy;
+    private boolean answered;
+    private boolean offline;
     private boolean retriedSession;
+    /** What waits while the server saves the name. */
+    private final java.util.List<View> held = new java.util.ArrayList<>();
     /** The name the server last called free; only that one enables the button. */
     private String freeName = "";
 
-    PlayerNameDialog(Activity activity, boolean first, boolean forced, String currentName, int waiting,
+    PlayerNameDialog(Activity activity, boolean first, String currentName, int waiting,
                      boolean linked, Listener listener) {
         super(activity);
         this.activity = activity;
         this.first = first;
-        this.forced = first && forced;
         this.listener = listener;
         this.current = first || currentName == null ? "" : currentName.trim();
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        setCancelable(!this.forced);
-        setCanceledOnTouchOutside(!this.forced);
+        // A stray tap beside the card must not close a game that has just opened.
+        setCanceledOnTouchOutside(!first);
 
         LinearLayout card = column();
         card.setBackgroundResource(R.drawable.bg_card);
@@ -97,16 +102,16 @@ final class PlayerNameDialog extends Dialog {
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         headingParams.setMarginStart(dp(14));
         hero.addView(heading, headingParams);
-        if (!this.forced) {
-            ImageButton close = new ImageButton(activity);
-            close.setImageResource(R.drawable.ic_clear);
-            close.setBackgroundResource(R.drawable.bg_icon_action);
-            close.setContentDescription(activity.getString(R.string.close_dialog));
-            close.setOnClickListener(v -> dismiss());
-            LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(48), dp(48));
-            closeParams.setMarginStart(dp(6));
-            hero.addView(close, closeParams);
-        }
+        ImageButton close = new ImageButton(activity);
+        close.setImageResource(R.drawable.ic_clear);
+        close.setBackgroundResource(R.drawable.bg_icon_action);
+        // Over a game, closing the question leaves that game.
+        close.setContentDescription(activity.getString(first ? R.string.menu_back : R.string.close_dialog));
+        close.setOnClickListener(v -> dismiss());
+        held.add(close);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        closeParams.setMarginStart(dp(6));
+        hero.addView(close, closeParams);
         card.addView(hero);
 
         if (first && waiting > 0) {
@@ -138,7 +143,8 @@ final class PlayerNameDialog extends Dialog {
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(PlayerName.MAX + 4)});
         input.setPadding(dp(14), 0, dp(4), 0);
         input.setContentDescription(activity.getString(R.string.pn_label));
-        field.addView(input, new LinearLayout.LayoutParams(0, dp(52), 1));
+        input.setMinHeight(dp(52));
+        field.addView(input, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         count = text("0/" + PlayerName.MAX, 11, R.color.dim);
         count.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         field.addView(count);
@@ -147,6 +153,8 @@ final class PlayerNameDialog extends Dialog {
         dice.setBackgroundResource(R.drawable.bg_icon_action);
         dice.setContentDescription(activity.getString(R.string.pn_dice));
         dice.setOnClickListener(v -> fill(PlayerName.propose(Lang.get(activity), random)));
+        held.add(input);
+        held.add(dice);
         LinearLayout.LayoutParams diceParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         diceParams.setMarginStart(dp(6));
         diceParams.setMarginEnd(dp(2));
@@ -168,7 +176,11 @@ final class PlayerNameDialog extends Dialog {
 
         later = button(R.string.pn_later, false);
         later.setVisibility(View.GONE);
-        later.setOnClickListener(v -> dismiss());
+        later.setOnClickListener(v -> {
+            offline = true;
+            answer();
+        });
+        held.add(later);
         card.addView(later, sized(48, 8));
 
         if (BuildConfig.GOOGLE_SIGN_IN && !linked) {
@@ -178,9 +190,10 @@ final class PlayerNameDialog extends Dialog {
             card.addView(or, top(14));
             TextView google = button(R.string.pn_google, false);
             google.setOnClickListener(v -> {
-                dismiss();
+                answer();
                 listener.google();
             });
+            held.add(google);
             card.addView(google, sized(48, 10));
         }
         if (BuildConfig.GOOGLE_SIGN_IN) {
@@ -194,6 +207,13 @@ final class PlayerNameDialog extends Dialog {
         fine.setGravity(Gravity.CENTER);
         fine.setLineSpacing(0, 1.3f);
         card.addView(fine, top(12));
+        TextView privacy = text(activity.getString(R.string.privacy_title), 13, R.color.gold);
+        privacy.setGravity(Gravity.CENTER);
+        privacy.setMinHeight(dp(48));
+        privacy.setBackgroundResource(R.drawable.bg_row_tap);
+        privacy.setFocusable(true);
+        privacy.setOnClickListener(v -> listener.privacy());
+        card.addView(privacy, top(0));
 
         ScrollView scroll = new ScrollView(activity);
         scroll.setFillViewport(true);
@@ -235,6 +255,38 @@ final class PlayerNameDialog extends Dialog {
         super.onStop();
     }
 
+    /** Opened over a ranked game, rather than from Options. */
+    boolean asksFirst() {
+        return first;
+    }
+
+    /** A name, Google or "continue offline" was chosen; closing the dialog is not an answer. */
+    boolean answered() {
+        return answered;
+    }
+
+    /** "Continue offline": this round is played without a name. */
+    boolean offline() {
+        return offline;
+    }
+
+    private void answer() {
+        answered = true;
+        dismiss();
+    }
+
+    /** While the server saves the name, the dialog stays: closed then, the player would not know it was taken. */
+    private void setBusy(boolean on) {
+        busy = on;
+        setCancelable(!on);
+        for (View view : held) {
+            view.setEnabled(!on);
+            view.setAlpha(on ? 0.42f : 1f);
+        }
+        submit.setText(on ? R.string.pn_saving : first ? R.string.pn_start : R.string.pn_save);
+        ready();
+    }
+
     private String name() {
         return PlayerName.tidy(input.getText().toString());
     }
@@ -254,7 +306,9 @@ final class PlayerNameDialog extends Dialog {
         String name = name();
         boolean on = !busy && !name.isEmpty() && name.equals(freeName);
         submit.setEnabled(on);
-        submit.setAlpha(on ? 1f : 0.42f);
+        // Still readable while it waits for a free name.
+        submit.setBackgroundResource(on ? R.drawable.bg_gold_btn : R.drawable.bg_quiet_button);
+        submit.setTextColor(activity.getColor(on ? R.color.tile_ink : R.color.dim));
     }
 
     private void offer(JSONArray names) {
@@ -267,7 +321,7 @@ final class PlayerNameDialog extends Dialog {
             chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             chip.setBackgroundResource(R.drawable.bg_pill_quiet);
             chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(dp(40));
+            chip.setMinHeight(dp(48));
             chip.setPadding(dp(14), 0, dp(14), 0);
             chip.setOnClickListener(v -> fill(name));
             ideas.addView(chip);
@@ -286,9 +340,9 @@ final class PlayerNameDialog extends Dialog {
         else if ("too_many".equals(error)) say(R.string.pn_too_many, R.color.no);
         else {
             say(R.string.pn_network, R.color.no);
-            // The connection went after the gate opened: the checker works
-            // offline, so let the player through. The gate returns with the server.
-            if (forced) later.setVisibility(View.VISIBLE);
+            // The connection went after the dialog opened: the round can go on
+            // offline. The question returns with the server.
+            if (first) later.setVisibility(View.VISIBLE);
         }
         ready();
     }
@@ -329,7 +383,7 @@ final class PlayerNameDialog extends Dialog {
                 if ("offline".equals(error) || "too_many".equals(error)) {
                     // The check is a courtesy: with no answer, let the player try to save.
                     freeName = name;
-                    if (forced && "offline".equals(error)) later.setVisibility(View.VISIBLE);
+                    if (first && "offline".equals(error)) later.setVisibility(View.VISIBLE);
                     say("offline".equals(error) ? R.string.pn_network : R.string.pn_rules,
                             "offline".equals(error) ? R.color.no : R.color.dim);
                     ready();
@@ -340,6 +394,7 @@ final class PlayerNameDialog extends Dialog {
     }
 
     private void fill(String name) {
+        if (busy) return;
         input.setText(name);
         input.setSelection(input.getText().length());
         review(true);
@@ -352,23 +407,23 @@ final class PlayerNameDialog extends Dialog {
             review(true);
             return;
         }
-        busy = true;
         ticket++;
         if (pendingCheck != null) ui.removeCallbacks(pendingCheck);
-        submit.setText(R.string.pn_saving);
-        ready();
+        setBusy(true);
+        final String session = Session.token(activity);
         RemoteApi.choosePseudo(name, new RemoteApi.NameCb() {
             @Override public void ok(JSONObject user, String sessionToken) {
-                busy = false;
-                if (!isShowing()) return;
-                dismiss();
-                listener.named(user, sessionToken);
+                setBusy(false);
+                // A Google sign-in finished first: that account is the player.
+                boolean replaced = !session.equals(Session.token(activity));
+                if (isShowing()) answer();
+                // A link can have closed the dialog meanwhile: the name is the player's all the same.
+                if (!replaced) listener.named(user, sessionToken);
             }
 
             @Override public void refused(String error, String reason, JSONArray suggestions) {
-                busy = false;
+                setBusy(false);
                 if (!isShowing()) return;
-                submit.setText(first ? R.string.pn_start : R.string.pn_save);
                 if ("session_changed".equals(error) && !retriedSession) {
                     // The saved session is no longer the server's: start from a new player.
                     retriedSession = true;
@@ -412,7 +467,8 @@ final class PlayerNameDialog extends Dialog {
         view.setBackgroundResource(primary ? R.drawable.bg_gold_btn : R.drawable.bg_pill_quiet);
         view.setClickable(true);
         view.setFocusable(true);
-        view.setMaxLines(1);
+        view.setPadding(dp(14), dp(6), dp(14), dp(6));
+        view.setMaxLines(2);
         return view;
     }
 
@@ -423,7 +479,10 @@ final class PlayerNameDialog extends Dialog {
     }
 
     private LinearLayout.LayoutParams sized(int height, int margin) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(height));
+        // A large text needs the room of a second line.
+        float scale = Math.max(1f, activity.getResources().getConfiguration().fontScale);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(Math.round(height * scale)));
         params.topMargin = dp(margin);
         return params;
     }

@@ -1,35 +1,40 @@
 const STR = {
   fr: {
     title: 'Verimots — Vérificateur de mots et défi de lettres',
-    desc: 'Vérifie un mot, cherche sur un tiroir et joue un défi. Listes françaises, anglaises, espagnoles et catalanes hors ligne. Indépendant de Scrabble, Mattel et Hasbro.',
+    desc: 'Vérifiez un mot, trouvez quoi jouer avec vos lettres et entraînez-vous hors ligne en français, anglais, espagnol et catalan. Indépendant de Scrabble, Mattel et Hasbro.',
     kicker: 'Web et Android',
-    headline: "Les mots, à vous de jouer.",
+    headline: "Les mots, à vous de jouer.",
     lead: "Vérifiez un mot, trouvez quoi jouer avec vos lettres, lancez un défi. Gratuit, sans pub.",
-    lead2: 'Vérifier un mot, le tiroir et le défi marchent sans réseau.',
-    stat_fr_n: '407 128',
+    try_label: 'Ce mot est-il jouable ?',
+    try_hint: 'Tapez un mot',
+    try_go: 'Vérifier',
+    play: 'Jouer une partie',
+    ok: (n) => `Jouable · ${n} pts`,
+    u1t: 'Un mot contesté ?',
+    u1: 'Le verdict tout de suite, avec les points et la définition. Puis les rallonges, les anagrammes et les mots proches.',
+    u1a: 'Vérifier un mot',
+    u2t: 'Quoi jouer avec vos lettres ?',
+    u2: 'Tous les mots possibles, rangés par longueur, avec leur score. Jusqu’à deux jokers.',
+    u2a: 'Entrer mes lettres',
+    u3t: 'S’entraîner, se mesurer',
+    u3: 'Le Bingo et son classement de la semaine, les Combinaisons, un niveau débutant. Les tirages ratés reviennent en révision.',
+    u3a: 'Choisir un jeu',
+    u4t: 'Retenir les petits mots',
+    u4: 'Dix mots de 2 lettres et douze de 3 lettres par jour, avec leur définition. Et les listes complètes.',
+    u4a: 'Voir les mots de 2 lettres',
     stat_fr: 'Français',
-    stat_en_n: '257 218',
     stat_en: 'Anglais',
-    stat_es_n: '608 169',
     stat_es: 'Espagnol',
-    stat_ca_n: '584 095',
     stat_ca: 'Catalan',
-    play: 'Jouer',
     play_kicker: 'Disponible sur',
     play_store: 'Google Play',
     app_kicker: 'Application Android',
     app_title: 'Verimots sur votre téléphone',
     app_fact1: 'Gratuite, sans pub',
-    app_fact2: 'Listes incluses : vérifier, tiroir et défi sans réseau',
+    app_fact2: 'Listes incluses : vérifier, chercher et jouer sans réseau',
+    lang_label: 'Langue',
     app_fact3: 'Français, anglais, espagnol, catalan',
     apk: 'Télécharger l’APK',
-    apk_meta: (d) => d || '',
-    f1t: 'Hors ligne',
-    f1: "Les listes se chargent une fois, puis tout marche sans réseau, sauf définitions et classements.",
-    f2t: "Entraînement et compétition",
-    f2: "Par longueur, joker ou lettres difficiles. Un classement par langue, chaque semaine.",
-    f3t: 'Mode débutant',
-    f3: "Des mots faciles comme CHEVAUX, un indice si besoin, hors du classement adulte.",
     faq_title: 'Questions fréquentes',
     faq1q: 'Verimots, c’est Scrabble ?',
     faq1a: 'Non. Verimots est un vérificateur de mots et un défi de lettres indépendant. Scrabble est une marque de Mattel et Hasbro. Aucune affiliation, aucun partenariat.',
@@ -44,7 +49,6 @@ const STR = {
     open_app: 'Ouvrir l’app',
     promo_play: "Lire la vidéo (30 s)",
     promo_time: "0:30",
-    visiteurs: (v) => `Visiteurs : ${v.aujourdhui} aujourd’hui · ${v.mois} ce mois-ci · ${v.annee} cette année`,
   },
   en: {
     title: 'Verimots — Offline word checker and letter challenge',
@@ -52,31 +56,36 @@ const STR = {
     kicker: 'Web and Android',
     headline: "Your letters. Your next word.",
     lead: "Check a word, find a play from your letters, take a challenge. Free, no ads.",
-    lead2: 'Checking a word, the rack and the challenge work with no network.',
-    stat_fr_n: '407,128',
+    try_label: 'Is this word playable?',
+    try_hint: 'Type a word',
+    try_go: 'Check',
+    play: 'Play a round',
+    ok: (n) => `Playable · ${n} pts`,
+    u1t: 'Challenged on a word?',
+    u1: 'The verdict at once, with its points and definition. Then its hooks, anagrams and close words.',
+    u1a: 'Check a word',
+    u2t: 'What can your letters make?',
+    u2: 'Every possible word, sorted by length, with its score. Up to two blanks.',
+    u2a: 'Enter my letters',
+    u3t: 'Train and compete',
+    u3: 'Bingo with its weekly leaderboard, Combinations, a beginner level. Racks you missed come back for review.',
+    u3a: 'Choose a game',
+    u4t: 'Learn the short words',
+    u4: 'Ten 2-letter and twelve 3-letter words a day, with their definitions. And the full lists.',
+    u4a: 'See the 2-letter words',
     stat_fr: 'French',
-    stat_en_n: '257,218',
     stat_en: 'English',
-    stat_es_n: '608,169',
     stat_es: 'Spanish',
-    stat_ca_n: '584,095',
     stat_ca: 'Catalan',
-    play: 'Play',
     play_kicker: 'Get it on',
     play_store: 'Google Play',
     app_kicker: 'Android app',
     app_title: 'Verimots on your phone',
     app_fact1: 'Free, no ads',
     app_fact2: 'Word lists built in: check, rack and challenge work offline',
+    lang_label: 'Language',
     app_fact3: 'French, English, Spanish, Catalan',
     apk: 'Download the APK',
-    apk_meta: (d) => d || '',
-    f1t: "Offline",
-    f1: "Lists load once, then everything works offline except definitions and leaderboards.",
-    f2t: "Training and competition",
-    f2: "By length, blank or hard letters. A weekly leaderboard for each language.",
-    f3t: 'Beginner mode',
-    f3: "Easy words like HORSES, a hint when needed, kept off the adult board.",
     faq_title: 'Common questions',
     faq1q: 'Is Verimots Scrabble?',
     faq1a: 'No. Verimots is an independent word checker and letter challenge. Scrabble is a trademark of Mattel and Hasbro. No affiliation, no partnership.',
@@ -90,8 +99,7 @@ const STR = {
     privacy: 'Privacy',
     open_app: 'Open the app',
     promo_play: "Play the video (30 s, in French)",
-    promo_time: "0:30 · in French",
-    visiteurs: (v) => `Visitors: ${v.aujourdhui} today · ${v.mois} this month · ${v.annee} this year`,
+    promo_time: "0:30 · FR",
   },
   es: {
     title: 'Verimots — Verificador de palabras y reto de letras',
@@ -99,31 +107,36 @@ const STR = {
     kicker: 'Web y Android',
     headline: "Tus letras. Tu próxima palabra.",
     lead: "Comprueba una palabra, busca qué jugar con tus letras, acepta un reto. Gratis, sin anuncios.",
-    lead2: 'Comprobar una palabra, el atril y el reto funcionan sin red.',
-    stat_fr_n: '407.128',
+    try_label: '¿Se puede jugar esta palabra?',
+    try_hint: 'Una palabra',
+    try_go: 'Comprobar',
+    play: 'Jugar una partida',
+    ok: (n) => `Válida · ${n} ptos`,
+    u1t: '¿Una palabra dudosa?',
+    u1: 'El veredicto al momento, con los puntos y la definición. Después, los ganchos, los anagramas y las palabras parecidas.',
+    u1a: 'Comprobar una palabra',
+    u2t: '¿Qué jugar con tus letras?',
+    u2: 'Todas las palabras posibles, ordenadas por longitud, con su puntuación. Hasta dos comodines.',
+    u2a: 'Escribir mis letras',
+    u3t: 'Entrenar y competir',
+    u3: 'El Bingo con su clasificación semanal, las Combinaciones, un nivel para principiantes. Los repartos fallados vuelven para repasarlos.',
+    u3a: 'Elegir un juego',
+    u4t: 'Aprender las palabras cortas',
+    u4: 'Diez palabras de 2 letras y doce de 3 cada día, con su definición. Y las listas completas.',
+    u4a: 'Ver las palabras de 2 letras',
     stat_fr: 'Francés',
-    stat_en_n: '257.218',
     stat_en: 'Inglés',
-    stat_es_n: '608.169',
     stat_es: 'Español',
-    stat_ca_n: '584.095',
     stat_ca: 'Catalán',
-    play: 'Jugar',
     play_kicker: 'Disponible en',
     play_store: 'Google Play',
     app_kicker: 'App Android',
     app_title: 'Verimots en tu móvil',
     app_fact1: 'Gratis, sin anuncios',
     app_fact2: 'Listas incluidas: comprobar, atril y reto sin red',
+    lang_label: 'Idioma',
     app_fact3: 'Francés, inglés, español, catalán',
     apk: 'Descargar el APK',
-    apk_meta: (d) => d || '',
-    f1t: 'Sin conexión',
-    f1: "Las listas se cargan una vez; después todo funciona sin conexión, salvo definiciones y clasificaciones.",
-    f2t: "Entrenamiento y competición",
-    f2: "Por longitud, comodín o letras difíciles. Una clasificación semanal por idioma.",
-    f3t: 'Modo principiante',
-    f3: "Palabras fáciles como CABALLOS, una pista si hace falta, fuera de la clasificación adulta.",
     faq_title: 'Preguntas frecuentes',
     faq1q: '¿Verimots es Scrabble?',
     faq1a: 'No. Verimots es un verificador de palabras y un reto de letras independiente. Scrabble es una marca de Mattel y Hasbro. Sin afiliación ni acuerdos.',
@@ -137,8 +150,7 @@ const STR = {
     privacy: 'Privacidad',
     open_app: 'Abrir la app',
     promo_play: "Ver el vídeo (30 s, en francés)",
-    promo_time: "0:30 · en francés",
-    visiteurs: (v) => `Visitantes: ${v.aujourdhui} hoy · ${v.mois} este mes · ${v.annee} este año`,
+    promo_time: "0:30 · FR",
   },
   ca: {
     title: 'Verimots — Comprovador de paraules i repte de lletres',
@@ -146,31 +158,36 @@ const STR = {
     kicker: 'Web i Android',
     headline: "Les teves lletres. El teu proper mot.",
     lead: "Comprova un mot, busca què jugar amb les teves lletres, accepta un repte. Gratis, sense anuncis.",
-    lead2: 'Comprovar una paraula, el faristol i el repte funcionen sense xarxa.',
-    stat_fr_n: '407.128',
+    try_label: 'Es pot jugar aquest mot?',
+    try_hint: 'Escriu un mot',
+    try_go: 'Comprova',
+    play: 'Juga una partida',
+    ok: (n) => `Vàlida · ${n} punts`,
+    u1t: 'Un mot discutit?',
+    u1: 'El veredicte a l’instant, amb els punts i la definició. Després, els ganxos, els anagrames i els mots semblants.',
+    u1a: 'Comprova un mot',
+    u2t: 'Què pots jugar amb les teves lletres?',
+    u2: 'Tots els mots possibles, ordenats per longitud, amb la puntuació. Fins a dos escarrassos.',
+    u2a: 'Escriu les meves lletres',
+    u3t: 'Entrenar-se i competir',
+    u3: 'El Bingo amb la classificació setmanal, les Combinacions, un nivell per a principiants. Els repartiments fallats tornen per repassar-los.',
+    u3a: 'Tria un joc',
+    u4t: 'Aprendre els mots curts',
+    u4: 'Deu mots de 2 lletres i dotze de 3 cada dia, amb la definició. I les llistes completes.',
+    u4a: 'Mostra els mots de 2 lletres',
     stat_fr: 'Francès',
-    stat_en_n: '257.218',
     stat_en: 'Anglès',
-    stat_es_n: '608.169',
     stat_es: 'Espanyol',
-    stat_ca_n: '584.095',
     stat_ca: 'Català',
-    play: 'Jugar',
     play_kicker: 'Disponible a',
     play_store: 'Google Play',
     app_kicker: 'App Android',
     app_title: 'Verimots al teu mòbil',
     app_fact1: 'Gratis, sense anuncis',
     app_fact2: 'Llistes incloses: comprovar, faristol i repte sense xarxa',
+    lang_label: 'Idioma',
     app_fact3: 'Francès, anglès, espanyol, català',
     apk: 'Baixa l’APK',
-    apk_meta: (d) => d || '',
-    f1t: 'Sense connexió',
-    f1: "Les llistes es carreguen un cop; després tot funciona sense connexió, excepte definicions i classificacions.",
-    f2t: "Entrenament i competició",
-    f2: "Per longitud, escarràs o lletres difícils. Una classificació setmanal per llengua.",
-    f3t: 'Mode principiant',
-    f3: "Paraules fàcils com CAVALL, una pista si cal, fora de la classificació adulta.",
     faq_title: 'Preguntes freqüents',
     faq1q: 'Verimots és Scrabble?',
     faq1a: 'No. Verimots és un comprovador de paraules i un repte de lletres independent. Scrabble és una marca de Mattel i Hasbro. Sense afiliació ni acords.',
@@ -184,9 +201,42 @@ const STR = {
     privacy: 'Privadesa',
     open_app: 'Obre l’app',
     promo_play: "Mira el vídeo (30 s, en francès)",
-    promo_time: "0:30 · en francès",
-    visiteurs: (v) => `Visitants: ${v.aujourdhui} avui · ${v.mois} aquest mes · ${v.annee} aquest any`,
+    promo_time: "0:30 · FR",
   },
+}
+
+// Every word, rack and score below is checked against the word lists
+// (tests/landing.test.mjs). Jokers are written "?" and score 0.
+const EXAMPLES = {
+  fr: { check: ['YUZU', 22], rack: ['JUKEBO?', ['JUKEBOX', 74], ['JOKER', 20], ['JERK', 19]], game: ['HEXVACU', 'CHEVAUX'], twos: [['AY', 11], ['KA', 11], ['WU', 11], ['XI', 11], ['QI', 9]] },
+  en: { check: ['QANAT', 14], rack: ['JUKEBO?', ['JUKEBOX', 69], ['JOUKED', 16], ['JOKER', 15]], game: ['DEFMORE', 'FREEDOM'], twos: [['QI', 11], ['ZA', 11], ['JO', 9], ['XU', 9], ['HM', 7]] },
+  es: { check: ['ÑANDU', 13], rack: ['CORAZO?', ['CORAZON', 67], ['CAROZO', 17]], game: ['TOPAZAS', 'ZAPATOS'], twos: [['ZA', 11], ['AX', 9], ['JO', 9], ['ÑO', 9], ['XI', 9]] },
+  ca: { check: ['COL·LEGI', 18], rack: ['JUGADO?', ['JUGADOR', 66], ['JUGADA', 15]], game: ['COLSARE', 'ESCOLAR'], twos: [['NYU', 11], ['ÇA', 11], ['XO', 11], ['IX', 11], ['HI', 9]] },
+}
+
+// Letter values, as on the tiles of each language (same as the app's tiles.js).
+const VALUES = {
+  fr: { A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 10, L: 1, M: 2, N: 1, O: 1, P: 3, Q: 8, R: 1, S: 1, T: 1, U: 1, V: 4, W: 10, X: 10, Y: 10, Z: 10 },
+  en: { A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L: 1, M: 3, N: 1, O: 1, P: 3, Q: 10, R: 1, S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10 },
+  es: { A: 1, B: 3, C: 3, CH: 5, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, L: 1, LL: 8, M: 3, N: 1, Ñ: 8, O: 1, P: 3, Q: 5, R: 1, RR: 8, S: 1, T: 1, U: 1, V: 4, X: 8, Y: 4, Z: 10 },
+  ca: { A: 1, B: 3, C: 2, Ç: 10, D: 2, E: 1, F: 4, G: 3, H: 8, I: 1, J: 8, L: 1, 'L·L': 10, M: 2, N: 1, NY: 10, O: 1, P: 3, QU: 8, R: 1, S: 1, T: 1, U: 1, V: 4, X: 10, Z: 8 },
+}
+
+/** The tiles of a word as typed: accents off, digraph tiles kept whole. */
+function splitTiles(lang, raw) {
+  const values = VALUES[lang] || VALUES.fr
+  const plain = String(raw || '').toUpperCase().replace(/[0-9]/g, '')
+    .replace(/Ñ/g, '1').replace(/Ç/g, '2').replace(/L[·.-]L/g, 'L3L')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/Œ/g, 'OE').replace(/Æ/g, 'AE')
+    .replace(/1/g, lang === 'es' ? 'Ñ' : 'N').replace(/2/g, lang === 'ca' ? 'Ç' : 'C').replace(/3/g, lang === 'ca' ? '·' : '')
+  const out = []
+  for (let i = 0; i < plain.length;) {
+    const tile = [3, 2, 1].map((n) => plain.slice(i, i + n)).find((part) => values[part] != null) || plain[i]
+    if (values[tile] != null || tile === '?' || /[A-Z]/.test(tile)) out.push(tile)
+    i += tile.length
+  }
+  return out
 }
 
 function getLang() {
@@ -222,6 +272,16 @@ function paintSeo(lang) {
   setMeta('meta[property="og:locale"]', 'content', { en: 'en_GB', es: 'es_ES', ca: 'ca_ES' }[lang] || 'fr_FR')
   setMeta('meta[name="twitter:title"]', 'content', title)
   setMeta('meta[name="twitter:description"]', 'content', desc)
+  // One address per language: each version is its own page for search engines.
+  const home = `https://verimots.hackdict.com/${lang === 'fr' ? '' : `?lang=${lang}`}`
+  let canonical = document.querySelector('link[rel="canonical"]')
+  if (!canonical) {
+    canonical = document.createElement('link')
+    canonical.rel = 'canonical'
+    document.head.append(canonical)
+  }
+  canonical.href = home
+  setMeta('meta[property="og:url"]', 'content', home)
   const json = document.getElementById('seo-json')
   if (!json) return
   json.textContent = JSON.stringify({
@@ -230,7 +290,7 @@ function paintSeo(lang) {
       {
         '@type': 'WebApplication',
         name: 'Verimots',
-        url: 'https://verimots.pfa87.cc/',
+        url: 'https://verimots.hackdict.com/',
         applicationCategory: 'GameApplication',
         operatingSystem: 'Web, Android',
         inLanguage: [['en', 'es', 'ca'].includes(lang) ? lang : 'fr'],
@@ -273,6 +333,8 @@ function apply(lang) {
     playImg.src = lang === 'fr' ? 'play-badge-fr.png' : 'play-badge-en.png'
     playImg.alt = playLabel
   }
+  const tryLang = document.getElementById('try-lang')
+  if (tryLang) tryLang.value = lang
   const shot = document.getElementById('app-shot')
   if (shot) shot.src = `app-shot-${['en', 'es', 'ca'].includes(lang) ? lang : 'fr'}.jpg?v=1`
   try {
@@ -282,11 +344,13 @@ function apply(lang) {
   }
   document.querySelectorAll('a[href]').forEach(link => {
     const url = new URL(link.href)
-    if (url.hostname === 's.pfa87.cc' && url.pathname === '/') { url.searchParams.set('lang', lang); link.href = url.href }
-    if (link.dataset.i18n === 'privacy') link.href = 'https://s.pfa87.cc/' + ({fr:'confidentialite',en:'privacy',es:'privacidad',ca:'privadesa'}[lang]) + '.html'
+    if (url.hostname === 's.hackdict.com' && url.pathname === '/') { url.searchParams.set('lang', lang); link.href = url.href }
+    if (link.dataset.i18n === 'privacy') link.href = 'https://s.hackdict.com/' + ({fr:'confidentialite',en:'privacy',es:'privacidad',ca:'privadesa'}[lang]) + '.html'
   })
   const next = new URL(location.href)
-  next.searchParams.set('lang', lang)
+  // French is the page without a parameter, as the canonical address says.
+  if (lang === 'fr') next.searchParams.delete('lang')
+  else next.searchParams.set('lang', lang)
   history.replaceState(null, '', next)
   if (typeof gtag === 'function') gtag('event', 'page_view', { page_location: next.href, page_title: document.title })
 }
@@ -296,7 +360,7 @@ function formatApkDate(raw, lang) {
   if (!m) return ''
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString(lang === 'en' ? 'en-GB' : lang === 'es' ? 'es-ES' : 'fr-FR', {
+  return d.toLocaleDateString({ en: 'en-GB', es: 'es-ES', ca: 'ca-ES' }[lang] || 'fr-FR', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -325,16 +389,52 @@ async function paintApk(lang) {
   if (dateEl) dateEl.textContent = details ? ` ${details}` : ''
 }
 
-function prefersReduce() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches }
-function paintWord() {
-  const rack = document.getElementById('fly-word')
+function tileEl(lang, letter) {
+  const tile = document.createElement('span')
+  tile.className = `tile${letter.length > 1 ? ' wide' : ''}${letter === '?' ? ' blank' : ''}`
+  tile.append(letter)
+  const value = document.createElement('small')
+  value.textContent = letter === '?' ? 0 : (VALUES[lang] || VALUES.fr)[letter] ?? ''
+  tile.append(value)
+  return tile
+}
+
+// The word being typed, tile by tile; the name of the app until then.
+let laid = 0
+function paintWord(lang) {
+  const rack = document.getElementById('try-word')
   if (!rack) return
-  rack.replaceChildren(...[...'VERIMOTS'].map(letter => {
-    const tile = document.createElement('span')
-    tile.className = 'fly-tile'
-    tile.textContent = letter
-    return tile
-  }))
+  const typed = splitTiles(lang, document.getElementById('try-q')?.value)
+  const tiles = (typed.length ? typed : [...'VERIMOTS']).map((letter) => tileEl(lang, letter))
+  if (typed.length > laid) tiles.at(-1).classList.add('new')
+  laid = typed.length
+  rack.style.setProperty('--n', tiles.length)
+  rack.replaceChildren(...tiles)
+}
+
+function paintDemos(lang) {
+  const ex = EXAMPLES[lang] || EXAMPLES.fr
+  const tiles = (word) => splitTiles(lang, word).map((letter) => tileEl(lang, letter))
+  const words = (list) => list.map(([word, pts]) => {
+    const el = document.createElement('span')
+    el.className = 'demo-word'
+    const score = document.createElement('b')
+    score.textContent = pts
+    el.append(word, score)
+    return el
+  })
+  const verdict = document.createElement('span')
+  verdict.className = 'demo-verdict'
+  verdict.textContent = t(lang, 'ok', ex.check[1])
+  const parts = {
+    check: [...tiles(ex.check[0]), verdict],
+    rack: [...tiles(ex.rack[0]), Object.assign(document.createElement('i'), { className: 'demo-break' }), ...words(ex.rack.slice(1))],
+    game: tiles(ex.game[0]),
+    twos: words(ex.twos),
+  }
+  for (const [name, nodes] of Object.entries(parts)) {
+    document.querySelector(`[data-demo="${name}"]`)?.replaceChildren(...nodes)
+  }
 }
 
 // The cover is a plain image and link (it works without JS and every browser paints it);
@@ -360,15 +460,16 @@ function wirePromo() {
 }
 
 function switchLang(lang) {
+  current = lang
   apply(lang)
   paintApk(lang)
   paintWord(lang)
+  paintDemos(lang)
 }
 
-const lang = getLang()
-apply(lang)
-paintApk(lang)
-paintWord(lang)
+let current = ''
+switchLang(getLang())
+document.getElementById('try-q')?.addEventListener('input', () => paintWord(current))
 document.getElementById('lang-fr')?.addEventListener('click', () => switchLang('fr'))
 document.getElementById('lang-en')?.addEventListener('click', () => switchLang('en'))
 document.getElementById('lang-es')?.addEventListener('click', () => switchLang('es'))

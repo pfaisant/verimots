@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">Verimots</string>
     <string name="brand_sub">Lista comunitaria</string>
-    <string name="hint_check">¿Está en la lista? Sin tildes. Funciona sin conexión.</string>
     <string name="word_hint">Escribe una palabra</string>
     <string name="play_hint">Tu palabra</string>
     <string name="validate">Jugar</string>
@@ -32,8 +31,7 @@
     <string name="def_need_net">La definición está disponible con conexión a Internet.</string>
     <string name="def_unavailable">Definición temporalmente no disponible. Inténtalo de nuevo en un momento.</string>
     <string name="def_missing">No hay definición en Wikcionario.</string>
-    <string name="not_a_form">No es una forma válida (2 a 15 letras, sin tildes; Ñ se conserva).</string>
-    <string name="letters_pts">%1$d fichas · %2$d pto%3$s</string>
+    <string name="letters_pts">%1$d fichas · %2$d\u00A0pto%3$s</string>
     <string name="encore">Siguiente</string>
     <string name="share">Compartir</string>
     <string name="wiki">Abrir en Wikcionario</string>
@@ -64,10 +62,6 @@
     <string name="unplayable_kw">Está en la lista, pero no se puede colocar con las fichas internacionales: no hay K ni W y el comodín no puede representarlas.</string>
     <string name="privacy_title">Privacidad</string>
     <string name="privacy_body">Sin publicidad. El historial local y las preferencias quedan en este dispositivo. Un perfil anónimo cuenta las palabras comprobadas, las encontradas y las partidas para las clasificaciones. Las palabras, los atriles y las puntuaciones correspondientes se envían a s.hackdict.com.\n\nGoogle permite recuperar tu actividad en la web y el teléfono; tu nombre y foto acompañan entonces tu perfil. Las definiciones pasan por s.hackdict.com hacia Wikcionario.</string>
-    <string name="hint_prefix">Palabras de la lista que empiezan así.</string>
-    <string name="hint_suffix">Palabras de la lista que terminan así.</string>
-    <string name="hint_has">Palabras de la lista que contienen estas letras.</string>
-    <string name="hint_rack">Escribe A–Z o Ñ. CH, LL y RR = una ficha; L L = dos fichas. Pulsa ? para un comodín.</string>
     <string name="build_stamp">%1$s · %2$d · %3$s</string>
     <string name="lang_fr">FR</string>
     <string name="lang_en">EN</string>
@@ -95,11 +89,6 @@
     <string name="training_new">Nuevo reparto</string>
     <string name="chart_avg">med.</string>
     <string name="board_score">%1$s · %2$s</string>
-    <string name="mode_exact">Exacta</string>
-    <string name="mode_prefix">Inicio</string>
-    <string name="mode_suffix">Final</string>
-    <string name="mode_has">Contiene</string>
-    <string name="mode_rack">Atril</string>
     <string name="len_all">Todas</string>
     <string name="rack_type_hint">Escribe A–Z o Ñ, o añade un ?</string>
     <string name="rack_cap">%1$d ficha%2$s%3$s</string>
@@ -107,7 +96,6 @@
     <string name="jokers_bit_n">%1$d comodines</string>
     <string name="playable_count">%1$d palabra%2$s válida%2$s · ? = comodín</string>
     <string name="no_rack_words">Ninguna palabra de la lista con estas letras.</string>
-    <string name="letters_n">%1$d letras</string>
     <string name="word_count_n">%1$d palabra%2$s</string>
     <string name="word_count_label">%1$s palabra%2$s</string>
     <string name="signed_in">Sesión iniciada · %1$s</string>
@@ -115,8 +103,6 @@
     <string name="google_account">Cuenta de Google</string>
     <string name="sign_in_google">Iniciar sesión con Google</string>
     <string name="sign_out">Cerrar sesión</string>
-    <string name="advanced_mode">Modo avanzado</string>
-    <string name="advanced_help">Atril, inicio, final y contenido en Comprobar.</string>
     <string name="hist_account">Historial de la cuenta</string>
     <string name="hist_local">Historial</string>
     <string name="hist_signed">Cuenta</string>
@@ -130,9 +116,9 @@
     <string name="cat_long">Palabra larga</string>
     <string name="cat_hard">Letras difíciles</string>
     <string name="best_word">Mejor palabra</string>
-    <string name="tied">Empate · %1$s · %2$d ptos</string>
-    <string name="top_word">Mejor palabra · %1$s · %2$d ptos</string>
-    <string name="pts_n">%1$d ptos</string>
+    <string name="tied">Empate · %1$s · %2$d\u00A0ptos</string>
+    <string name="top_word">Mejor palabra · %1$s · %2$d\u00A0ptos</string>
+    <string name="pts_n">%1$d\u00A0ptos</string>
     <string name="not_on_rack">No se forma con estas letras</string>
     <string name="need_best">Una palabra, la de mayor valor.</string>
     <string name="not_playable">No es válida en este atril.</string>
@@ -147,9 +133,9 @@
     <string name="google_bad_token">Token de Google no válido</string>
     <string name="score_ranked">Puntuación clasificada</string>
     <string name="already_ranked">Ya estás en la clasificación de esta semana</string>
-    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* está en %5$s\n%2$d letras · %3$d ptos\n%4$shttps://s.hackdict.com/?w=%1$s</string>
-    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* no está en %2$s\nhttps://s.hackdict.com/?w=%1$s</string>
-    <string name="share_game">Verimots — Reto\n\nEncuentra la palabra de mayor valor con:\n%1$s\n%2$shttps://s.hackdict.com/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
+    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* está en %5$s\n%2$d letras · %3$d ptos\n%4$s%6$s</string>
+    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* no está en %2$s\n%3$s</string>
+    <string name="share_game">Verimots — Reto\n\nEncuentra la palabra de mayor valor con:\n%1$s\n%2$s%3$s</string>
     <string name="share_game_score">He conseguido %1$d %%.\n</string>
     <string name="board_unavailable">Clasificación no disponible</string>
     <string name="trail_unavailable">Reto no disponible</string>
@@ -175,7 +161,7 @@
     <string name="share_study_twos">2 letras</string>
     <string name="share_study_daily">Verimots — Palabras Cortas · %1$s</string>
     <string name="share_study_list">Verimots — palabras de %1$d letras (%2$d)\n\n%3$s\n</string>
-    <string name="share_study_word_body">Verimots\n\n*%1$s* está en la lista\n%2$d letras · %3$d ptos\n%4$s\nhttps://s.hackdict.com/?w=%1$s</string>
+    <string name="share_study_word_body">Verimots\n\n*%1$s* está en la lista\n%2$d letras · %3$d ptos\n%4$s\n%5$s</string>
     <string name="hist_open">Historial</string>
     <string name="hist_clear">Borrar historial</string>
     <string name="hist_clear_confirm">¿Borrar todo el historial?</string>
@@ -194,7 +180,7 @@
     <string name="feedback_err">No se pudo enviar. Inténtalo de nuevo.</string>
     <string name="feedback_need">Escribe un mensaje corto.</string>
     <string name="training_rules_title">Combinaciones — las reglas</string>
-    <string name="training_rules_body">Encuentra todas las palabras del atril. Escribe una palabra y valida; las fichas usadas se apagan.\n\n• Todas — cuentan todas las palabras de 2 a 7 letras.\n• 7 letras — solo cuentan las palabras que usan las 7 letras.\n• 8 letras — igual, con un atril de 8.\n• 7 + 1 — una palabra de 7 letras mezclada más una ficha extra (borde dorado): busca las palabras de 8 letras.\n• Comodín — el ? vale por cualquier letra (0 puntos).\n• Difíciles — el atril contiene J, K, Ñ, Q, W, X, Y o Z.\n• Palabras cortas — un atril corto de 3 a 5 fichas: solo cuentan las palabras de 2 y 3 letras.\n\nEn el menú ⋯ de arriba a la derecha, «Revelar una palabra» muestra una respuesta en rojo.\n\n«Ver las respuestas» termina la ronda y muestra la lista.\n\nLas palabras que encuentres sin revelar la respuesta cuentan en la clasificación Combinaciones. Las estadísticas de las rondas quedan en este dispositivo.</string>
+    <string name="training_rules_body">Encuentra todas las palabras del atril. Escribe una palabra y valida; las fichas usadas se apagan.\n\n• Todas — cuentan las palabras a partir de la longitud elegida: «6+» son las palabras de 6 y 7 letras.\n• 7 letras — solo cuentan las palabras que usan las 7 letras.\n• 8 letras — igual, con un atril de 8.\n• 7 + 1 — una palabra de 7 letras mezclada más una ficha extra (borde dorado): busca las palabras de 8 letras.\n• Comodín — el ? vale por cualquier letra (0 puntos).\n• Difíciles — el atril contiene J, K, Ñ, Q, W, X, Y o Z.\n• Palabras cortas — un atril corto de 3 a 5 fichas: solo cuentan las palabras de 2 y 3 letras.\n\nDebajo del atril, «Revelar una palabra» muestra una respuesta en rojo.\n\n«Ver respuestas» termina la ronda y muestra la lista.\n\nLas palabras que encuentres sin revelar la respuesta cuentan en la clasificación Combinaciones. Las estadísticas de las rondas quedan en este dispositivo.</string>
     <string name="play_skip">Pasar</string>
     <string name="skip_done">Atril pasado</string>
     <string name="fav_title">Favoritos</string>
@@ -208,7 +194,7 @@
     <string name="opt_words_help">Palabras comprobadas y jugadas, más las marcadas con estrella.</string>
     <string name="training_min_cd">Longitud mínima de las palabras: %1$d letras</string>
     <string name="find_goal">Consigue la máxima puntuación con las fichas que quieras.</string>
-    <string name="find_better">%1$d pts — se puede mejorar</string>
+    <string name="find_better">%1$d\u00A0pts — se puede mejorar</string>
     <string name="training_too_short">A partir de %1$d letras.</string>
     <string name="training_need_len">Hace falta una palabra de %1$d letras.</string>
     <string name="training_small">Palabras cortas</string>
@@ -217,13 +203,13 @@
     <string name="training_too_long">Hasta %1$d letras como máximo.</string>
     <string name="training_hint_title">Pista</string>
     <string name="training_hint_none">No hay definición disponible para esta palabra.</string>
-    <string name="training_hint_len">%1$d letras · %2$d ptos</string>
+    <string name="training_hint_len">%1$d letras · %2$d\u00A0ptos</string>
     <string name="bingo_hint">Pista</string>
-    <string name="bingo_best_is">Mejor: %1$d letras · %2$d ptos</string>
+    <string name="bingo_best_is">Mejor: %1$d letras · %2$d\u00A0ptos</string>
     <string name="bingo_pass" formatted="false">Pasar · 0 %</string>
     <string name="passed">Pasado</string>
     <string name="find_best_btn">Ver la mejor puntuación</string>
-    <string name="find_best_is">Mejor puntuación: %1$d ptos</string>
+    <string name="find_best_is">Mejor puntuación: %1$d\u00A0ptos</string>
     <string name="find_giveup">Rendirse · ver la palabra</string>
     <string name="user_stats_title">Mis estadísticas</string>
     <string name="stat_streak">Racha</string>
@@ -236,7 +222,6 @@
     <string name="wiki_short">Wikcionario</string>
     <string name="training_same_rack_one">Mismo atril — 1 palabra</string>
     <string name="training_same_rack_n">Mismo atril — %1$d palabras</string>
-    <string name="rack_help_kicker">Atril</string>
     <string name="rack_help_title">¿Qué puedes jugar?</string>
     <string name="rack_help_body">Escribe tus letras. CH, LL y RR cuentan como una sola ficha; para dos fichas sueltas escribe L L. Un comodín se anota ? — hasta dos.</string>
     <string name="rack_help_example">Ejemplo: AERTIN?</string>
@@ -270,9 +255,10 @@
     <string name="daily_tap">Toca para comprobar</string>
     <string name="game_rules">Cómo funciona</string>
     <string name="bingo_rules_title">Bingo — cómo funciona</string>
-    <string name="bingo_rules_body">Siete letras, una palabra: gana la que más puntúa. No hace falta usar todas las letras — una palabra de 7 letras da 50 puntos extra.\n\nTu puntuación es el porcentaje de la mejor palabra posible. La clasificación semanal promedia tus partidas.\n\nEn el menú ⋯ de arriba a la derecha, «Pasar» termina la ronda con 0 %. Abre la clasificación desde la barra de navegación.</string>
+    <string name="bingo_rules_body">Siete letras, una palabra: gana la que más puntúa. No hace falta usar todas las letras: una palabra de 7 letras da 50 puntos extra.\n\nUna partida = hasta 100 puntos: tu porcentaje de la mejor palabra posible. La clasificación suma tus partidas: cuanto más juegas, más subes. Empieza de cero cada lunes (hora de París).\n\nDebajo del atril, «Pasar» termina la partida con 0 %. La clasificación está en la barra de navegación.</string>
     <string name="find_rules_title">Palabra oculta — cómo funciona</string>
-    <string name="find_rules_body">Gana la palabra que más puntúa — no hace falta usar todas las letras. Una palabra de 7 letras da 50 puntos extra.\n\nTu puntuación es el porcentaje de la mejor palabra posible. Las palabras encontradas cuentan en la clasificación.\n\nEn el menú ⋯ de arriba a la derecha, «Rendirse» termina la ronda y revela las mejores palabras.</string>
+    <string name="kids_rules_body">Encuentra una palabra con las letras del atril. No hace falta usarlas todas.\n\nTu puntuación es el porcentaje de la palabra que más puntúa en la lista de principiantes. Cuenta en la clasificación semanal Principiantes.\n\nDebajo del atril, «Pasar» muestra una palabra posible, sin puntuación.\n\nEl nivel se elige en la pantalla de juegos.</string>
+    <string name="find_rules_body">Gana la palabra que más puntúa. No hace falta usar todas las letras: una palabra de 7 letras da 50 puntos extra.\n\nTu puntuación es el porcentaje de la mejor palabra posible. Las palabras encontradas cuentan en la clasificación.\n\nDebajo del atril, «Rendirse» termina la partida y muestra las mejores palabras.</string>
     <string name="result_intro">Mejores palabras del atril</string>
     <string name="daily_next">Otra palabra</string>
     <string name="menu_title">Juegos</string>

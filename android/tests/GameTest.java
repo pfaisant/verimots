@@ -22,7 +22,104 @@ public final class GameTest {
         checkList("es", "rla", "fise", "rla-es", "1O3O", "CA2E", "PIÑ??A", "LLA?NO");
         checkList("es", "rla", "na", "rla-es", "CHO3O", "CA2ES", "KILO", "W?SKY");
         checkList("ca", "disc", "fise", "disc-ca", "CAÇA", "5E", "CO6EGI", "A4?S", "PARAULA");
+        checkWords();
         System.out.println("Native game checks passed: " + checks);
+    }
+
+    private static Lexicon open(String lang, String dict, String file) throws Exception {
+        return new Lexicon(new GZIPInputStream(new FileInputStream(
+                "app/src/main/assets/data/" + file + ".txt.gz")), lang, dict, "fise").activate();
+    }
+
+    /** Counts straight from the list's file: the words as they are written, whatever their tiles. */
+    private static int written(String file, java.util.function.Predicate<String> fits) throws Exception {
+        int count = 0;
+        try (java.io.BufferedReader rows = new java.io.BufferedReader(new java.io.InputStreamReader(new GZIPInputStream(
+                new FileInputStream("app/src/main/assets/data/" + file + ".txt.gz")), java.nio.charset.StandardCharsets.UTF_8))) {
+            for (String word; (word = rows.readLine()) != null; ) {
+                if (fits.test(word) && word.length() > 1 && Lexicon.normalize(word).length() <= 15) count++;
+            }
+        }
+        return count;
+    }
+
+    private static int listed(Lexicon lex, String mode, String query) {
+        int count = 0;
+        for (Lexicon.Group group : lex.list(mode, Lexicon.normalize(query), 5)) count += group.total;
+        return count;
+    }
+
+    private static List<String> shown(List<String> words) {
+        List<String> out = new ArrayList<>();
+        for (String word : words) out.add(Lexicon.display(word));
+        return out;
+    }
+
+    private static List<String> near(Lexicon lex, String word) {
+        return shown(RelatedWords.near(Lexicon.normalize(word), w -> lex.has(w) && !lex.unplayable(w),
+                lex.blankLetters(), RelatedWords.NEAR_LIMIT));
+    }
+
+    private static String hooks(Lexicon lex, String word, boolean front) {
+        StringBuilder out = new StringBuilder();
+        for (char tile : RelatedWords.hooks(Lexicon.normalize(word), front,
+                w -> lex.has(w) && !lex.unplayable(w), lex.blankLetters())) {
+            if (out.length() > 0) out.append(' ');
+            out.append(Lexicon.tileGlyph(tile));
+        }
+        return out.toString();
+    }
+
+    /** The same examples as tests/related.test.mjs: the app and the web agree. */
+    private static void checkWords() throws Exception {
+        Lexicon fr = open("fr", "ods", "ods9");
+        check("ADRESSE".equals(near(fr, "ADRESE").get(0)), "near ADRESE");
+        check("QUOTIDIEN".equals(near(fr, "QUOTTIDIEN").get(0)), "near QUOTTIDIEN");
+        check("ORTHOGRAPHE".equals(near(fr, "ORTOGRAPHE").get(0)), "near ORTOGRAPHE");
+        check(near(fr, "XQZKW").isEmpty(), "nothing near XQZKW");
+        check(near(fr, "CHEVALX").size() <= RelatedWords.NEAR_LIMIT && !near(fr, "CHEVALX").contains("CHEVALX"), "near CHEVALX");
+        check(hooks(fr, "CHEVAL", true).isEmpty() && "A E".equals(hooks(fr, "CHEVAL", false)), "hooks CHEVAL");
+        check(RelatedWords.anagrams("AZERTY", fr.wordsOfLength(6), 12).equals(List.of("TRAYEZ")), "anagrams AZERTY");
+        check(RelatedWords.anagrams("KIWI", fr.wordsOfLength(4), 12).equals(List.of("WIKI")), "anagrams KIWI");
+
+        check(Lexicon.normalize("cœur").equals("COEUR") && fr.has(Lexicon.normalize("Œuf")), "ligature oe");
+        check(Lexicon.normalize("ex æquo").equals("EXAEQUO"), "ligature ae");
+        check(Lexicon.normalizeRack("a?b??").equals("A?B?"), "a rack has two blanks");
+        check(Lexicon.normalizePattern("j?k?b.*").equals("J?K?B??"), "a pattern has as many as needed");
+
+        List<Lexicon.Group> found = fr.list("pattern", "JUKEBO?", 40);
+        check(found.size() == 1 && found.get(0).words.equals(List.of("JUKEBOX")), "pattern JUKEBO?");
+        check(fr.list("pattern", "XX??XX", 40).isEmpty(), "pattern without a word");
+        found = fr.list("short", "", 40);
+        check(found.size() == 2 && found.get(0).length == 2 && found.get(0).words.size() == 40
+                && found.get(0).total == fr.wordsOfLength(2).size()
+                && found.get(1).total == fr.wordsOfLength(3).size(), "short words");
+        for (Lexicon.Group group : fr.list("prefix", "AB", 40)) {
+            check(group.words.size() == Math.min(40, group.total), "prefix kept");
+            for (String word : group.words) check(word.startsWith("AB") && word.length() == group.length, "prefix " + word);
+        }
+        check(fr.list("suffix", "ING", 5).get(0).words.get(0).endsWith("ING"), "suffix");
+        check(fr.list("has", "WHISK", 5).get(0).words.get(0).contains("WHISK"), "contains");
+        check(fr.list("prefix", "", 40).isEmpty(), "an empty search lists nothing");
+
+        Lexicon en = open("en", "wow24", "wow24");
+        check("RECEIVE".equals(near(en, "RECIEVE").get(0)), "near RECIEVE");
+        check(hooks(en, "ZA", true).isEmpty() && "G P S X".equals(hooks(en, "ZA", false)), "hooks ZA");
+        Lexicon es = open("es", "rla", "rla-es");
+        check("HABER".equals(near(es, "HAVER").get(0)), "near HAVER");
+        check("A O".equals(hooks(es, "PERO", true)) && "L S".equals(hooks(es, "PERO", false)), "hooks PERO");
+        check(es.list("pattern", Lexicon.normalizePattern("CABA?O"), 40).get(0).words.contains(Lexicon.normalize("CABALLO")), "a ? is one tile, LL included");
+        // As on the web: the letters as they are written, in every word of the list.
+        check(listed(es, "prefix", "L") == written("rla-es", w -> w.startsWith("L")), "an L also begins LLAMA");
+        check(listed(es, "prefix", "LL") == written("rla-es", w -> w.startsWith("LL")), "words in LL");
+        check(listed(es, "suffix", "L") == written("rla-es", w -> w.endsWith("L")), "words ending in L");
+        check(listed(es, "has", "CKE") == written("rla-es", w -> w.contains("CKE")), "CKE inside a word");
+        check(es.list("prefix", "KIL", 40).get(0).words.contains("KILO") && es.unplayable("KILO"), "KILO is listed");
+        check(es.list("pattern", "KIL?", 40).isEmpty(), "a pattern only finds words the tiles can write");
+        Lexicon ca = open("ca", "disc", "disc-ca");
+        check("CAVALL".equals(near(ca, "CAVAL").get(0)), "near CAVAL");
+        check(listed(ca, "prefix", "N") == written("disc-ca", w -> w.startsWith("N")), "an N also begins NYAM");
+        check(listed(ca, "has", "L·L") == written("disc-ca", w -> w.contains("L·L")), "words with L·L");
     }
 
     private static void checkSelection() {

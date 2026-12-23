@@ -496,7 +496,7 @@ final class ReviewScreen {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         meta.addView(title);
         TextView whenLine = new TextView(act);
-        String missed = DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(item.missedAt));
+        String missed = DateFormat.getDateInstance(DateFormat.MEDIUM, new java.util.Locale(Lang.get(act))).format(new Date(item.missedAt));
         whenLine.setText(dots(item) + "  " + act.getString(R.string.rev_missed_on, missed) + " · "
                 + (item.mastered ? act.getString(R.string.rev_mastered_short) : when(item.due)));
         whenLine.setTextColor(act.getColor(R.color.dim));

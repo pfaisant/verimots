@@ -48,7 +48,7 @@ import { loadHistory, rememberWord, historyLabel, historyDayLabel, clearHistory 
 import { kidsWords, kidsLong } from '../web/kids.js'
 import { tileCount, encodeTiles, decodeRack } from '../web/tiles.js'
 import { competeAccepted, fetchLeaderboard } from '../web/competitive.js'
-import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=165'
+import { setLang, setDict, getDict, getLang, defaultDictFor, dictLabel, t } from '../web/i18n.js?v=166'
 
 test('rack tile usage assigns unmatched letters to blanks', () => {
   assert.deepEqual([...usedTiles('A?O', 'AÑO')].sort((a, b) => a - b), [0, 1, 2])
@@ -356,6 +356,13 @@ test('definitions keep a Wiktionnaire URL and link content words', () => {
   assert.match(html, /data-form-of="liseré"/)
   assert.match(html, /data-form-of="lisérage"/)
   assert.doesNotMatch(html, /data-form-of="ou"/)
+  const short = linkifyDef('Dans l’eau, près d’une école, qu’ils.', escape)
+  assert.match(short, /data-form-of="eau"/)
+  assert.doesNotMatch(short, /data-form-of="(?:une|ils)"/)
+  const elided = linkifyDef('Action d’arroser, aujourd’hui ; a bird’s nest.', escape)
+  assert.match(elided, / d’<button[^>]*data-form-of="arroser">arroser<\/button>,/)
+  assert.match(elided, /data-form-of="aujourd’hui"/)
+  assert.match(elided, /data-form-of="bird">bird<\/button>’s /)
   const inflection = linkifyDef("Deuxième personne du pluriel de l’indicatif présent du verbe taler.", escape)
   assert.match(inflection, /data-form-of="taler"/)
   assert.doesNotMatch(inflection, /data-form-of="personne"/)

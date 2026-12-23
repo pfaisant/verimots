@@ -14,7 +14,9 @@
     <string name="hub_challenge">Repte setmanal</string>
     <string name="hub_modes">Pràctica</string>
     <string name="game_options_label">Accions de la partida</string>
-    <string name="bingo_goal">Busca la millor puntuació. Set fitxes sumen 50 punts extra.</string>
+    <string name="bingo_goal">Troba la paraula que val més punts. Una sola paraula per faristol.</string>
+    <string name="goal_kids">Troba una paraula amb aquestes lletres.</string>
+    <string name="bingo_pass_sure" formatted="false">Confirma · 0 %</string>
     <string name="training_goal_all">Troba totes les paraules de %1$d fitxes o més.</string>
     <string name="training_goal_exact">Troba totes les paraules de %1$d fitxes.</string>
     <string name="training_goal_small">Busca paraules de 2 i 3 fitxes.</string>

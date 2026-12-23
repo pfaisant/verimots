@@ -1,12 +1,13 @@
 // The player's name: one dialog, used by the app and by the standalone board.
 //   gate    — a device with no named player (first visit, or a "userNNNNNN"
-//             guest from before 12 Nov 2026). Cannot be dismissed: a name, or a
-//             Google sign-in, is what puts a player on the boards.
+//             guest from before 12 Nov 2026) that starts a game: a name, or a
+//             Google sign-in, is what puts a player on the boards. Checking a
+//             word, the rack, the lists and the boards never ask for one.
 //   account — opened from the header: rename, link Google, sign out.
 // Strings live here (as in leaderboard.js) so the page that only shows the
 // board does not load the app's dictionary of strings.
-import { tileSpec } from './tiles.js?v=165'
-import { checkPseudo, choosePseudo, checkSession, getCurrentUser, needsPlayerName, initGoogleSignIn, handleGoogleCallback, logout } from './competitive.js?v=165'
+import { tileSpec } from './tiles.js?v=166'
+import { checkPseudo, choosePseudo, checkSession, getCurrentUser, needsPlayerName, initGoogleSignIn, handleGoogleCallback, logout } from './competitive.js?v=166'
 
 export const PSEUDO_MIN = 3
 export const PSEUDO_MAX = 20
@@ -213,7 +214,7 @@ export function openNameDialog({ mode = 'gate', lang = 'fr', dismissable = false
     <p class="pn-status" id="pn-status" role="status" aria-live="polite">${esc(t.rules)}</p>
     <div class="pn-ideas" id="pn-ideas" hidden></div>
     <button type="submit" class="pn-submit" id="pn-submit" disabled>${esc(gate ? t.start : t.save)}</button>
-    ${forced ? `<button type="button" class="pn-ghost pn-later" id="pn-later" hidden>${esc(t.later)}</button>` : ''}
+    ${gate ? `<button type="button" class="pn-ghost pn-later" id="pn-later" hidden>${esc(t.later)}</button>` : ''}
     <div class="pn-google" id="pn-google">
       ${linked ? '' : `<p class="pn-or"><span>${esc(t.or)}</span></p>`}
       <div class="google-signin-area pn-google-btn" id="pn-google-btn"${linked ? ' hidden' : ''}></div>
@@ -400,10 +401,11 @@ export function openNameDialog({ mode = 'gate', lang = 'fr', dismissable = false
   on(find('pn-close'), 'click', () => close(null))
   on(find('pn-later'), 'click', () => close(null))
   on(find('pn-signout'), 'click', async (event) => {
-    event.currentTarget.disabled = true
+    const button = event.currentTarget
+    button.disabled = true
     const result = await logout()
     if (!result.ok) {
-      event.currentTarget.disabled = false
+      button.disabled = false
       find('pn-google-lead').textContent = t.sign_out_failed
       return
     }
@@ -436,10 +438,21 @@ export function closeNameDialog() {
 }
 
 // Keeps the gate in step with the session: shows it when the server knows no
-// named player for this device, and whenever something tries to record a
-// score without one. `lang` is read at the moment the dialog opens.
-export function watchPlayerName({ lang = () => 'fr', onAuth } = {}) {
-  const check = () => { if (needsPlayerName()) openNameDialog({ mode: 'gate', lang: lang(), onAuth }) }
+// named player for this device and `wanted` says a name is needed now (a game
+// is on screen). Closing it without a name calls `onDismiss`. `lang` is read
+// at the moment the dialog opens.
+export function watchPlayerName({ lang = () => 'fr', wanted = () => true, onAuth, onDismiss } = {}) {
+  let asked = null
+  const check = () => {
+    if (!wanted() || !needsPlayerName()) return
+    const dialog = openNameDialog({ mode: 'gate', lang: lang(), dismissable: !!onDismiss, onAuth })
+    if (dialog === asked) return
+    asked = dialog
+    void dialog.done.then((user) => {
+      if (asked === dialog) asked = null
+      if (!user && needsPlayerName()) onDismiss?.()
+    })
+  }
   document.addEventListener('verimots-session', check)
   document.addEventListener('verimots-name-needed', check)
   document.addEventListener('verimots-signed-out', check)

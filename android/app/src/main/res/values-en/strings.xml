@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">Verimots</string>
     <string name="brand_sub">Community list</string>
-    <string name="hint_check">In the list? No accents. Works offline.</string>
     <string name="word_hint">Type a word</string>
     <string name="play_hint">Your word</string>
     <string name="validate">Play</string>
@@ -32,8 +31,7 @@
     <string name="def_need_net">Definitions need an Internet connection.</string>
     <string name="def_unavailable">Definition temporarily unavailable. Please try again shortly.</string>
     <string name="def_missing">No Wiktionary definition.</string>
-    <string name="not_a_form">Not a valid form (2 to 15 letters, no accents).</string>
-    <string name="letters_pts">%1$d letters · %2$d pt%3$s</string>
+    <string name="letters_pts">%1$d letters · %2$d\u00A0pt%3$s</string>
     <string name="encore">Next</string>
     <string name="share">Share</string>
     <string name="wiki">Open in Wiktionary</string>
@@ -64,10 +62,6 @@
     <string name="unplayable_kw">In the list, but unplayable with the international tiles: there is no K or W, and a blank may not stand for them.</string>
     <string name="privacy_title">Privacy</string>
     <string name="privacy_body">No ads. Local history and preferences stay on this device. An anonymous profile counts checked words, found words and games for the leaderboards. The corresponding words, racks and scores are sent to s.hackdict.com.\n\nGoogle sign-in connects your activity across the web and phone; your name and photo then accompany your profile. Definitions go through s.hackdict.com to Wiktionary.</string>
-    <string name="hint_prefix">List words that start with this.</string>
-    <string name="hint_suffix">List words that end with this.</string>
-    <string name="hint_has">List words that contain these letters.</string>
-    <string name="hint_rack">Type A–Z. Tap ? for a blank.</string>
     <string name="build_stamp">%1$s · %2$d · %3$s</string>
     <string name="lang_fr">FR</string>
     <string name="lang_en">EN</string>
@@ -95,11 +89,6 @@
     <string name="training_new">New rack</string>
     <string name="chart_avg">avg</string>
     <string name="board_score">%1$s · %2$s</string>
-    <string name="mode_exact">Exact</string>
-    <string name="mode_prefix">Starts</string>
-    <string name="mode_suffix">Ends</string>
-    <string name="mode_has">Contains</string>
-    <string name="mode_rack">Rack</string>
     <string name="len_all">All</string>
     <string name="rack_type_hint">Type A–Z or drop a ?</string>
     <string name="rack_cap">%1$d letter%2$s%3$s</string>
@@ -107,7 +96,6 @@
     <string name="jokers_bit_n">%1$d blanks</string>
     <string name="playable_count">%1$d playable word%2$s · ? = blank</string>
     <string name="no_rack_words">No list word with these letters.</string>
-    <string name="letters_n">%1$d letters</string>
     <string name="word_count_n">%1$d word%2$s</string>
     <string name="word_count_label">%1$s word%2$s</string>
     <string name="signed_in">Signed in · %1$s</string>
@@ -115,8 +103,6 @@
     <string name="google_account">Google account</string>
     <string name="sign_in_google">Sign in with Google</string>
     <string name="sign_out">Sign out</string>
-    <string name="advanced_mode">Advanced</string>
-    <string name="advanced_help">Rack, starts, ends and contains on Check.</string>
     <string name="hist_account">Account history</string>
     <string name="hist_local">History</string>
     <string name="hist_signed">Account</string>
@@ -130,9 +116,9 @@
     <string name="cat_long">Long word</string>
     <string name="cat_hard">Hard letters</string>
     <string name="best_word">Best word</string>
-    <string name="tied">Tied · %1$s · %2$d pts</string>
-    <string name="top_word">Best word · %1$s · %2$d pts</string>
-    <string name="pts_n">%1$d pts</string>
+    <string name="tied">Tied · %1$s · %2$d\u00A0pts</string>
+    <string name="top_word">Best word · %1$s · %2$d\u00A0pts</string>
+    <string name="pts_n">%1$d\u00A0pts</string>
     <string name="not_on_rack">Not with these letters</string>
     <string name="need_best">One word, the dearest.</string>
     <string name="not_playable">Not playable on this rack.</string>
@@ -147,9 +133,9 @@
     <string name="google_bad_token">Invalid Google token</string>
     <string name="score_ranked">Score ranked</string>
     <string name="already_ranked">Already ranked this week</string>
-    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* is in %5$s\n%2$d letters · %3$d pts\n%4$shttps://s.hackdict.com/?w=%1$s</string>
-    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* is not in %2$s\nhttps://s.hackdict.com/?w=%1$s</string>
-    <string name="share_game">Verimots — Challenge\n\nFind the highest-scoring word using these tiles\n%1$s\n%2$shttps://s.hackdict.com/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
+    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* is in %5$s\n%2$d letters · %3$d pts\n%4$s%6$s</string>
+    <string name="share_check_no">Verimots · %2$s\n\n*%1$s* is not in %2$s\n%3$s</string>
+    <string name="share_game">Verimots — Challenge\n\nFind the highest-scoring word using these tiles\n%1$s\n%2$s%3$s</string>
     <string name="share_game_score">I scored %1$d%%.\n</string>
     <string name="board_unavailable">Board unavailable</string>
     <string name="trail_unavailable">Challenge unavailable</string>
@@ -175,7 +161,7 @@
     <string name="share_study_twos">2 letters</string>
     <string name="share_study_daily">Verimots — Short Words · %1$s</string>
     <string name="share_study_list">Verimots — %1$d-letter words (%2$d)\n\n%3$s\n</string>
-    <string name="share_study_word_body">Verimots\n\n*%1$s* is in the list\n%2$d letters · %3$d pts\n%4$s\nhttps://s.hackdict.com/?w=%1$s</string>
+    <string name="share_study_word_body">Verimots\n\n*%1$s* is in the list\n%2$d letters · %3$d pts\n%4$s\n%5$s</string>
     <string name="hist_open">History</string>
     <string name="hist_clear">Clear history</string>
     <string name="hist_clear_confirm">Clear all history?</string>
@@ -194,7 +180,7 @@
     <string name="feedback_err">Could not send. Try again.</string>
     <string name="feedback_need">Write a short message.</string>
     <string name="training_rules_title">Combinations — the rules</string>
-    <string name="training_rules_body">Find every word in the rack. Type a word and submit; used tiles grey out.\n\n• All — every word from 2 to 7 letters counts.\n• 7 letters — only words using all 7 letters count.\n• 8 letters — same, with an 8-tile rack.\n• 7 + 1 — a shuffled 7-letter word plus one bonus tile (gold outline): find the 8-letter words.\n• Joker — the ? stands for any letter (0 points).\n• Hard — the rack contains J, K, Q, W, X, Y or Z.\n• Short words — a short 3–5 tile rack: only the 2- and 3-letter words count.\n\nIn the ⋯ menu at the top right, “Reveal a word” shows an answer in red.\n\n“Reveal answers” ends the round and shows the list.\n\nWords you find without revealing the answer count on the Combinations leaderboard. Round statistics stay on this device.</string>
+    <string name="training_rules_body">Find every word in the rack. Type a word and submit; used tiles grey out.\n\n• All — words count from the length you choose: “6+” means words of 6 and 7 letters.\n• 7 letters — only words using all 7 letters count.\n• 8 letters — same, with an 8-tile rack.\n• 7 + 1 — a shuffled 7-letter word plus one bonus tile (gold outline): find the 8-letter words.\n• Joker — the ? stands for any letter (0 points).\n• Hard — the rack contains J, K, Q, W, X, Y or Z.\n• Short words — a short 3–5 tile rack: only the 2- and 3-letter words count.\n\nUnder the rack, “Reveal a word” shows an answer in red.\n\n“Show answers” ends the round and shows the list.\n\nWords you find without revealing the answer count on the Combinations leaderboard. Round statistics stay on this device.</string>
     <string name="play_skip">Skip</string>
     <string name="skip_done">Rack skipped</string>
     <string name="fav_title">Favorites</string>
@@ -208,7 +194,7 @@
     <string name="opt_words_help">Checked and played words, plus the ones you starred.</string>
     <string name="training_min_cd">Minimum word length: %1$d letters</string>
     <string name="find_goal">Score as many points as you can with any of your tiles.</string>
-    <string name="find_better">%1$d pts — there’s better</string>
+    <string name="find_better">%1$d\u00A0pts — there’s better</string>
     <string name="training_too_short">Words start at %1$d letters.</string>
     <string name="training_need_len">You need a %1$d-letter word.</string>
     <string name="training_small">Short words</string>
@@ -217,13 +203,13 @@
     <string name="training_too_long">Up to %1$d letters only.</string>
     <string name="training_hint_title">Hint</string>
     <string name="training_hint_none">No definition available for this word.</string>
-    <string name="training_hint_len">%1$d letters · %2$d pts</string>
+    <string name="training_hint_len">%1$d letters · %2$d\u00A0pts</string>
     <string name="bingo_hint">Hint</string>
-    <string name="bingo_best_is">Best: %1$d letters · %2$d pts</string>
-    <string name="bingo_pass" formatted="false">Pass · 0 %</string>
+    <string name="bingo_best_is">Best: %1$d letters · %2$d\u00A0pts</string>
+    <string name="bingo_pass" formatted="false">Pass · 0%</string>
     <string name="passed">Passed</string>
     <string name="find_best_btn">Show best score</string>
-    <string name="find_best_is">Best score: %1$d pts</string>
+    <string name="find_best_is">Best score: %1$d\u00A0pts</string>
     <string name="find_giveup">Give up · see the word</string>
     <string name="user_stats_title">My stats</string>
     <string name="stat_streak">Streak</string>
@@ -236,7 +222,6 @@
     <string name="wiki_short">Wiktionary</string>
     <string name="training_same_rack_one">Same rack — 1 word left</string>
     <string name="training_same_rack_n">Same rack — %1$d words left</string>
-    <string name="rack_help_kicker">Rack</string>
     <string name="rack_help_title">What can you play?</string>
     <string name="rack_help_body">Type your letters. A blank is ? — up to two. Tap ? to add one.</string>
     <string name="rack_help_example">Example: AERTIN?</string>
@@ -270,9 +255,10 @@
     <string name="daily_tap">Tap to check</string>
     <string name="game_rules">How it works</string>
     <string name="bingo_rules_title">Bingo — how it works</string>
-    <string name="bingo_rules_body">Seven letters, one word: the highest-scoring word wins. You don’t need every letter — a 7-letter word earns a 50-point bonus.\n\nYour score is the percentage of the best possible word. The weekly board averages your games.\n\nIn the ⋯ menu at the top right, “Pass” ends the round with 0 %. Open the leaderboard from the navigation bar.</string>
+    <string name="bingo_rules_body">Seven letters, one word: the highest-scoring word wins. You don’t need every letter: a 7-letter word earns a 50-point bonus.\n\nOne game = up to 100 points: your percentage of the best possible word. The board adds your games up, so the more you play, the higher you climb. It restarts every Monday (Paris time).\n\nUnder the rack, “Pass” ends the game at 0%. The leaderboard is in the navigation bar.</string>
     <string name="find_rules_title">Find a word — how it works</string>
-    <string name="find_rules_body">The highest-scoring word wins — you don’t need every letter. A 7-letter word earns a 50-point bonus.\n\nYour score is the percentage of the best possible word. Words you find count on the leaderboard.\n\nIn the ⋯ menu at the top right, “Give up” ends the round and reveals the best words.</string>
+    <string name="kids_rules_body">Find a word with the letters on the rack. You don’t need to use them all.\n\nYour score is the percentage of the highest-scoring word in the beginners’ list. It counts on the weekly Beginners leaderboard.\n\nUnder the rack, “Skip” shows a possible word, with no score.\n\nYou choose the level on the games screen.</string>
+    <string name="find_rules_body">The highest-scoring word wins. You don’t need every letter: a 7-letter word earns a 50-point bonus.\n\nYour score is the percentage of the best possible word. Words you find count on the leaderboard.\n\nUnder the rack, “Give up” ends the game and shows the best words.</string>
     <string name="result_intro">Best words on this rack</string>
     <string name="daily_next">Another word</string>
     <string name="menu_title">Games</string>

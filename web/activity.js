@@ -1,4 +1,4 @@
-import { ensurePlayer, getCurrentUser } from './competitive.js?v=165'
+import { ensurePlayer, getCurrentUser } from './competitive.js?v=166'
 
 export const activityId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
 const KEY = 'verimots-activity-queue-v1'

@@ -121,7 +121,7 @@
                     android:inputType="textCapCharacters|textNoSuggestions"
                     android:letterSpacing="0.08"
                     android:maxLength="24"
-                    android:paddingStart="14dp"
+                    android:paddingStart="48dp"
                     android:paddingEnd="48dp"
                     android:textColor="@color/ink"
                     android:textColorHint="@color/dim"
@@ -176,4 +176,18 @@
             android:textColor="@color/dim"
             android:textSize="13.5sp" />
     </LinearLayout>
+
+    <!-- The ways out of a round: pass, give up, or see the answers. -->
+    <cc.pfa87.ods9.FlowLayout
+        android:id="@+id/round_exits"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_horizontal"
+        android:visibility="gone">
+        <TextView android:id="@+id/game_skip" style="@style/RoundExit" android:text="@string/play_skip" />
+        <TextView android:id="@+id/find_giveup_btn" style="@style/RoundExit" android:accessibilityLiveRegion="polite" android:text="@string/find_giveup" />
+        <TextView android:id="@+id/training_reveal_word" style="@style/RoundExit" android:text="@string/training_reveal_word" />
+        <TextView android:id="@+id/training_reveal" style="@style/RoundExit" android:text="@string/training_reveal" />
+    </cc.pfa87.ods9.FlowLayout>
 </LinearLayout>

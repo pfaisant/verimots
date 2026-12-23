@@ -13,7 +13,9 @@
     <string name="hub_challenge">Weekly challenge</string>
     <string name="hub_modes">Practice</string>
     <string name="game_options_label">Game actions</string>
-    <string name="bingo_goal">Aim for the top score. Seven tiles earn a 50-point bonus.</string>
+    <string name="bingo_goal">Find the word worth the most. One word per rack.</string>
+    <string name="goal_kids">Find a word with these letters.</string>
+    <string name="bingo_pass_sure" formatted="false">Confirm · 0%</string>
     <string name="training_goal_all">Find all words with %1$d or more tiles.</string>
     <string name="training_goal_exact">Find all words with %1$d tiles.</string>
     <string name="training_goal_small">Find the two- and three-tile words.</string>
