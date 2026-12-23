@@ -41,7 +41,6 @@ import android.widget.ImageView;
 import androidx.core.graphics.drawable.RoundedBitmapDrawable;
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 import android.widget.LinearLayout;
-import android.widget.GridLayout;
 import android.widget.ScrollView;
 import android.widget.PopupWindow;
 import android.widget.PopupMenu;
@@ -56,16 +55,22 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Function;
 
 public class MainActivity extends Activity {
     private int historyGeneration;
     private Lexicon lex;
+    // Ranked Spanish rounds use FISE even if the checker uses North America.
+    // Retain the other list only for the duration of such a round.
+    private Lexicon preferredLex;
+    private Lexicon roundLex;
     private int lexiconGeneration;
     private View paneCheck;
     private View paneGame;
@@ -95,8 +100,6 @@ public class MainActivity extends Activity {
     private boolean isCompetitiveMode = false;
     private boolean isKidsMode = false;
     private boolean isTrainingMode = false;
-    private TextView gameKids;
-    private TextView gameTraining;
 
     private EditText checkQ;
     private View checkCard;
@@ -131,6 +134,11 @@ public class MainActivity extends Activity {
     private boolean officialDeal;
     private boolean bubblesOn;
     private int dealRequestGeneration;
+    private final ExecutorService dictionaryIo = Executors.newSingleThreadExecutor();
+    private Future<?> matchJob;
+    private Future<?> drawJob;
+    private boolean dealPending;
+    private boolean lexiconFailed;
     private boolean rankedSubmitInFlight;
     private int rankedSubmitGeneration;
     private boolean advanced;
@@ -156,10 +164,7 @@ public class MainActivity extends Activity {
     // never the deal's category alone (a "hard letters" draw inside Find a
     // word used to read as a silent switch to Bingo).
     private String gameKind = "bingo";
-    // Rack tiles selected by tapping, in word order. Keyboard edits fall back
-    // to greedy matching; taps keep the exact tile that was touched, so twin
-    // letters never steal each other's highlight.
-    private final ArrayList<Integer> pickedTiles = new ArrayList<>();
+    private RackInput rackInput;
     private View gameMenu;
     private View gamePlay;
     private View gameStudy;
@@ -175,17 +180,14 @@ public class MainActivity extends Activity {
     private final Handler activityHandler = new Handler(Looper.getMainLooper());
     private String lastActivityCheck = "";
     private TextView authStatus;
-    private TextView gameAuthWarn;
     private TextView authGoogle;
     private View authLogout;
-    private TextView gameMode;
     private View trainingTools;
     private TextView trainingPresetBtn;
     private TextView trainingMinBtn;
     private int trainingMinLen = 6;
     private TextView trainingProgress;
     private FlowLayout trainingFoundRow;
-    private final ArrayList<Lexicon.Play> trainingFoundPlays = new ArrayList<>();
     private TextView trainingReveal;
     private TextView trainingRevealWordBtn;
     private View trainingActions;
@@ -198,8 +200,7 @@ public class MainActivity extends Activity {
     private View gameDefPanel;
     private String trainingDefWord = "";
     private int trainingDefSeq;
-    // Words handed to the player (red) and words whose definition was shown
-    // as a hint (orange once found).
+    // Revealed answers count toward completion, but are saved for review.
     private final HashSet<String> trainingRevealed = new HashSet<>();
     private final java.util.Random rnd = new java.util.Random();
     private View findTools;
@@ -234,14 +235,14 @@ public class MainActivity extends Activity {
     private TextView gameCat;
     private View gameAgain;
     private TextView gameAvg;
-    private boolean publicAverageHas;
-    private double publicAverage;
     private View gameResult;
     private ScrollView gameScroll;
-    private TextView gamePct;
+    private ScoreRing gamePct;
     private TextView gameBreak;
     private TextView gameVs;
     private LinearLayout gameTop;
+    private View selectedAnswer;
+    private static final int ANSWER_PAGE_SIZE = 24;
     private TextView gamePos;
     private TextView gameDef;
     private TextView gameLemma;
@@ -253,6 +254,14 @@ public class MainActivity extends Activity {
     private TextView gameLastUnit;
     private View gameSpacer;
     private View gameDock;
+    private TextView gameGoal;
+    private LinearLayout rackMeter;
+    private TextView rackCount;
+    private View tableTopSpace;
+    private TextView headerDictionary;
+    private boolean compactTable;
+    private boolean tightTable;
+    private boolean wideEntry;
     private Lexicon.Deal deal;
     private boolean closed;
     private String waText;
@@ -265,6 +274,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Android can deliver the original launch intent again on a locale
+        // or density change, long after a shared rack was finished.
+        if (savedInstanceState != null && savedInstanceState.getBoolean("linkHandled")) {
+            getIntent().setData(null);
+        }
         DiagLog.init(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -294,7 +308,9 @@ public class MainActivity extends Activity {
         studyDefBody = findViewById(R.id.study_def_body);
         studyDefLemma = findViewById(R.id.study_def_lemma);
         studyFav = findViewById(R.id.study_fav);
-        if (brandSub != null) brandSub.setOnClickListener(v -> toggleDictPop());
+        headerDictionary = findViewById(R.id.header_dictionary);
+        if (brandSub != null) brandSub.setOnClickListener(this::toggleDictPop);
+        headerDictionary.setOnClickListener(this::toggleDictPop);
         View.OnTouchListener closeDict = (v, e) -> {
             setDictPopOpen(false);
             return false;
@@ -319,8 +335,6 @@ public class MainActivity extends Activity {
             if (tab == 1) showGameView("menu");
             else showTab(1);
         });
-        tabAbout.setAutoSizeTextTypeUniformWithConfiguration(9, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        tabAbout.setHorizontallyScrolling(false);
         tabAbout.setOnClickListener(v -> {
             showTab(2);
             if (competitiveMode != null && !competitiveMode.loggedIn() && paneAbout instanceof ScrollView) {
@@ -373,20 +387,20 @@ public class MainActivity extends Activity {
         final int initialLexiconRequest = lexiconGeneration;
         final String initialDictionary = Dict.get(this);
         final String initialEdition = Dict.esEdition(this);
-        new Thread(() -> {
+        dictionaryIo.execute(() -> {
             try {
-                Lexicon loaded = Lexicon.get(this, initialDictionary, initialEdition);
+                Lexicon loaded = Lexicon.load(this, initialDictionary, initialEdition);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed() || initialLexiconRequest != lexiconGeneration) return;
-                    lex = loaded;
+                    lex = preferredLex = loaded.activate();
                     paintWordCount();
                     setEnabled(true);
-                    paintStudy();
+                    if (gameStudy.getVisibility() == View.VISIBLE) paintStudy();
                     if (reviews != null) reviews.paintMenu();
                     applyIntent(getIntent());
                     maybeOpenWelcomeCompetition();
-                    // Empty checker → show the word to discover right away.
-                    if (checkQ != null && checkQ.getText().toString().trim().isEmpty()) doCheck(false);
+                    // A hidden checker should not fetch a definition on every launch.
+                    if (tab == 0 && checkCard.getVisibility() != View.VISIBLE) doCheck(false);
                     // First-launch safety: the play pane can already be open
                     // with no deal (empty rack) — request one now.
                     boolean playOn = gamePlay != null && gamePlay.getVisibility() == View.VISIBLE;
@@ -397,9 +411,11 @@ public class MainActivity extends Activity {
                     if (isFinishing() || isDestroyed() || initialLexiconRequest != lexiconGeneration) return;
                     if (aboutLex != null) aboutLex.setText(R.string.lex_unavailable);
                     if (live != null) live.setText(R.string.lex_unavailable);
+                    lexiconFailed = true;
+                    showDrawStatus(true);
                 });
             }
-        }).start();
+        });
         android.content.SharedPreferences prefs = getSharedPreferences("verimots-prefs", MODE_PRIVATE);
         if (!prefs.getBoolean("nav-v3", false)) {
             prefs.edit().putBoolean("nav-v3", true).putInt("tab", 1).apply();
@@ -408,11 +424,6 @@ public class MainActivity extends Activity {
         if (savedTab > 2) savedTab = 2;
         showTab(savedTab);
         applyBubbles();
-        RemoteApi.fetchAverage((has, avg) -> {
-            publicAverageHas = has;
-            publicAverage = avg;
-            paintGameAverage();
-        });
     }
 
     @Override
@@ -421,6 +432,12 @@ public class MainActivity extends Activity {
         if (competitiveMode != null) competitiveMode.refreshSession();
         // Draws reviewed on another device show up in the badge on return.
         if (reviews != null) reviews.syncIfStale();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("linkHandled", getIntent().getData() == null);
     }
 
     @Override
@@ -441,30 +458,38 @@ public class MainActivity extends Activity {
         boolean appAuth = ("verimots".equals(u.getScheme()) && "auth".equals(u.getHost()))
                 || ("https".equals(u.getScheme()) && Uri.parse(RemoteApi.HOST).getHost().equals(u.getHost())
                     && "/auth-android-done.html".equals(path));
-        if (appAuth && token != null && !token.isEmpty()) {
+        if (BuildConfig.GOOGLE_SIGN_IN && appAuth && token != null && !token.isEmpty()) {
             intent.setData(null);
             competitiveMode.finishWebSignIn(token, authParams.getQueryParameter("state"), this::onSignedIn);
             return;
         }
         if ("/leaderboard.html".equals(path)) {
+            intent.setData(null);
             showBoardDialog();
             return;
         }
         if (lex == null) return;
+        intent.setData(null);
         String vue = u.getQueryParameter("vue");
-        String w = Lexicon.normalize(u.getQueryParameter("w"));
-        String d = Lexicon.normalize(u.getQueryParameter("d"));
+        String w = u.getQueryParameter("w");
+        String shared = u.getQueryParameter("d");
+        String d = shared == null || shared.isEmpty() ? u.getQueryParameter("tirage") : shared;
         if ("jeu".equals(vue) || (d != null && d.length() >= 2)) {
             welcomeCompetition = false;
-            gameKind = "find";
             showTab(1);
+            isKidsMode = isTrainingMode = isCompetitiveMode = false;
+            gameKind = "find";
+            deal = null;
+            officialDeal = false;
+            clearTable();
+            paintAuth();
             showGameView("play");
-            if (d != null && d.length() >= 2) startDeal(lex.fromRack(d));
-            else startDeal(lex.challenge());
-        } else if (w.length() >= 2) {
+            scheduleDraw(++dealRequestGeneration, Dict.esEdition(this),
+                    list -> d != null && d.length() >= 2 ? list.fromRack(d) : list.challenge());
+        } else if (w != null && w.length() >= 2) {
             welcomeCompetition = false;
             showTab(0);
-            checkQ.setText(Lexicon.display(w));
+            checkQ.setText(Lexicon.display(Lexicon.normalize(w)));
             doCheck(true);
         }
     }
@@ -520,25 +545,95 @@ public class MainActivity extends Activity {
         if (imeOpen == on) return;
         imeOpen = on;
         dismissGameActions();
-        if (tabBar != null) tabBar.setVisibility(on ? View.GONE : View.VISIBLE);
-        syncHeaderLayout();
-        syncGameDock();
+        syncChrome();
+        if (gamePlay != null) updateTableSize();
     }
 
     private void syncGameDock() {
         if (gameDock == null) return;
         boolean playOn = tab == 1 && gamePlay != null && gamePlay.getVisibility() == View.VISIBLE;
-        // Controls stay in one lower-right position. Only actual scores get a card.
+        // Hide the chart until there are two scores or a ranked standing.
         if (imeOpen || !playOn) {
             gameDock.setVisibility(View.GONE);
             return;
         }
-        java.util.List<Integer> scores = ScoreStore.load(this, isKidsMode);
-        boolean has = !isTrainingMode && scores != null && !scores.isEmpty();
-        gameDock.setVisibility(View.VISIBLE);
-        boolean trend = has && scores.size() >= 2;
-        gameDock.setBackgroundResource(trend ? R.drawable.bg_card : android.R.color.transparent);
-        if (gameChart != null) gameChart.setVisibility(trend ? View.VISIBLE : View.INVISIBLE);
+        boolean show = !compactTable && !isTrainingMode && gameChartAvg != null && gameChartAvg.length() > 0;
+        gameDock.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    private void syncChrome() {
+        boolean play = tab == 1 && gamePlay != null && gamePlay.getVisibility() == View.VISIBLE;
+        int height = findViewById(R.id.root).getHeight();
+        boolean shortScreen = height > 0 && height < dp(440);
+        if (tabBar != null) tabBar.setVisibility(imeOpen || (play && shortScreen) ? View.GONE : View.VISIBLE);
+        findViewById(R.id.header_chrome).setVisibility(imeOpen && shortScreen ? View.GONE : View.VISIBLE);
+        TextView title = findViewById(R.id.brand_title);
+        CharSequence label = play && compactTable ? kickerLabel("") : getString(R.string.app_name);
+        if (!label.equals(title.getText())) title.setText(label);
+        float sp = play && compactTable ? 19f : 24f;
+        title.setTextSize(sp);
+        syncGameDock();
+    }
+
+    /** Size against the actual play area after system bars, keyboard and
+     *  navigation. Moving the title into the header keeps the rack reachable. */
+    private void updateTableSize() {
+        int available = gamePlay.getHeight();
+        compactTable = available > 0 && available < dp(515);
+        tightTable = available > 0 && available < dp(325);
+        boolean inline = compactTable && gamePlay.getWidth() >= dp(525);
+        if (inline != wideEntry) {
+            wideEntry = inline;
+            LinearLayout entry = findViewById(R.id.game_entry);
+            entry.setOrientation(inline ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams tools = (LinearLayout.LayoutParams) gameRackTools.getLayoutParams();
+            tools.width = inline ? dp(244) : ViewGroup.LayoutParams.MATCH_PARENT;
+            gameRackTools.setLayoutParams(tools);
+            LinearLayout.LayoutParams form = (LinearLayout.LayoutParams) gameForm.getLayoutParams();
+            form.width = inline ? 0 : ViewGroup.LayoutParams.MATCH_PARENT;
+            form.weight = inline ? 1 : 0;
+            form.setMarginStart(inline ? dp(10) : 0);
+            gameForm.setLayoutParams(form);
+        }
+        View stage = findViewById(R.id.game_stage);
+        stage.setPadding(dp(12), dp(tightTable ? 6 : 16), dp(12), dp(tightTable ? 6 : 12));
+        setTopMargin(stage, tightTable ? 4 : 12);
+        setTopMargin(gameRackTools, tightTable ? 6 : 14);
+        setTopMargin(gameForm, tightTable ? 6 : 16);
+        setTopMargin(gameLiveRow, tightTable ? 2 : 10);
+        setTopMargin(trainingTools, tightTable ? 2 : 14);
+        syncChrome();
+        syncTableSections();
+        if (imeOpen && !closed && gameQ.hasFocus()) {
+            gameForm.post(() -> {
+                if (!imeOpen || !gameForm.isShown()) return;
+                android.graphics.Rect bounds = new android.graphics.Rect(0, 0,
+                        gameForm.getWidth(), gameForm.getHeight() + dp(6));
+                gameForm.requestRectangleOnScreen(bounds, true);
+            });
+        } else if (!closed && gameScroll != null) {
+            gameScroll.post(() -> gameScroll.scrollTo(0, 0));
+        }
+    }
+
+    private void setTopMargin(View v, int margin) {
+        if (v == null) return;
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+        if (lp.topMargin == dp(margin)) return;
+        lp.topMargin = dp(margin);
+        v.setLayoutParams(lp);
+    }
+
+    private void syncTableSections() {
+        findViewById(R.id.game_heading).setVisibility(compactTable ? View.GONE : View.VISIBLE);
+        tableTopSpace.setVisibility(closed || isTrainingMode || tightTable ? View.GONE : View.VISIBLE);
+        gameGoal.setVisibility(closed || deal == null || compactTable ? View.GONE : View.VISIBLE);
+        findViewById(R.id.rack_heading).setVisibility(closed || tightTable ? View.GONE : View.VISIBLE);
+        boolean open = !closed && deal != null;
+        if (trainingTools != null) trainingTools.setVisibility(isTrainingMode && !(tightTable && imeOpen)
+                && !(closed && compactTable) ? View.VISIBLE : View.GONE);
+        gameRackTools.setVisibility(open && !(imeOpen && tightTable) ? View.VISIBLE : View.GONE);
+        jokerNote.setVisibility(open && !compactTable && deal.rack.indexOf('?') >= 0 ? View.VISIBLE : View.GONE);
     }
 
     private void paintBuildStamp() {
@@ -568,12 +663,13 @@ public class MainActivity extends Activity {
         paintDicts();
     }
 
-    private void toggleDictPop() {
+    private void toggleDictPop(View anchor) {
         if (dictPop != null) { setDictPopOpen(false); return; }
-        dictPop = new PopupMenu(this, brandSub);
+        dictPop = new PopupMenu(this, anchor);
         String selected = Dict.get(this);
         for (int i = 0; i < DICT_IDS.length; i++) {
-            dictPop.getMenu().add(0, i, i, DICT_LABELS[i]).setCheckable(true).setChecked(DICT_IDS[i].equals(selected));
+            String label = languageName(Dict.langOf(DICT_IDS[i])) + " · " + getString(DICT_LABELS[i]);
+            dictPop.getMenu().add(0, i, i, label).setCheckable(true).setChecked(DICT_IDS[i].equals(selected));
         }
         dictPop.getMenu().setGroupCheckable(0, true, true);
         dictPop.setOnMenuItemClickListener(item -> {
@@ -585,7 +681,7 @@ public class MainActivity extends Activity {
     }
 
     private void setDictPopOpen(boolean on) {
-        if (on) { if (dictPop == null) toggleDictPop(); }
+        if (on) { if (dictPop == null) toggleDictPop(brandSub); }
         else if (dictPop != null) { dictPop.dismiss(); dictPop = null; }
     }
 
@@ -621,39 +717,17 @@ public class MainActivity extends Activity {
         if (Dict.RLA.equals(Dict.get(this))) reloadLexicon();
     }
 
-    /**
-     * Ranked Spanish play always uses the international (FISE) tiles, like the
-     * server; everything else follows the chosen edition. Swaps the lexicon
-     * off the UI thread when the tile set differs, then runs the action.
-     */
-    private void withLexEdition(String edition, Runnable then) {
-        if (lex == null || !Lang.isEs(this) || edition.equals(lex.edition())) {
-            then.run();
-            return;
-        }
-        final int request = lexiconGeneration;
-        final String dictionary = Dict.get(this);
-        new Thread(() -> {
-            Lexicon next;
-            try {
-                next = Lexicon.get(this, dictionary, edition);
-            } catch (Exception e) {
-                next = null;
-            }
-            final Lexicon swapped = next;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed() || request != lexiconGeneration || !dictionary.equals(Dict.get(this))) return;
-                if (swapped != null) lex = swapped;
-                then.run();
-            });
-        }).start();
-    }
-
     private void paintDictBadge() {
         if (brandSub == null) return;
         String label = Dict.label(this);
         brandSub.setText(label);
         brandSub.setContentDescription(getString(R.string.dict_open) + " · " + label);
+        String lang = Dict.langOf(Dict.get(this));
+        int flag = Lang.EN.equals(lang) ? R.drawable.flag_en : Lang.ES.equals(lang) ? R.drawable.flag_es
+                : Lang.CA.equals(lang) ? R.drawable.flag_ca : R.drawable.flag_fr;
+        headerDictionary.setText(label);
+        headerDictionary.setCompoundDrawablesWithIntrinsicBounds(flag, 0, R.drawable.ic_chevron_down, 0);
+        headerDictionary.setContentDescription(brandSub.getContentDescription());
     }
 
     private void paintWordCount() {
@@ -727,28 +801,30 @@ public class MainActivity extends Activity {
         final String edition = Dict.esEdition(this);
         // Options can change the dictionary while an old game is off screen.
         // Invalidate its answers and pending callbacks before loading the new list.
-        dealRequestGeneration++;
+        cancelDraw();
+        lexiconFailed = false;
         rankedSubmitGeneration++;
         rankedSubmitInFlight = false;
         checkSeq++;
         defSeq++;
         deal = null;
-        lex = null;
+        lex = preferredLex = roundLex = null;
         officialDeal = false;
         clearTable();
         setEnabled(false);
         if (aboutLex != null) aboutLex.setText(R.string.loading);
         if (live != null) live.setText(R.string.loading);
-        new Thread(() -> {
+        dictionaryIo.execute(() -> {
             try {
-                Lexicon loaded = Lexicon.get(this, dictionary, edition);
+                Lexicon loaded = Lexicon.load(this, dictionary, edition);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed() || request != lexiconGeneration) return;
-                    lex = loaded;
+                    lex = preferredLex = loaded.activate();
                     paintWordCount();
                     setEnabled(true);
-                    paintStudy();
-                    doCheck(false);
+                    if (gameStudy.getVisibility() == View.VISIBLE) paintStudy();
+                    checkCard.setVisibility(View.GONE);
+                    if (tab == 0) doCheck(false);
                     // Révisions are per dictionary: a replay of the old list ends.
                     if (reviews != null) {
                         reviews.paintMenu();
@@ -763,20 +839,11 @@ public class MainActivity extends Activity {
                     if (isFinishing() || isDestroyed() || request != lexiconGeneration) return;
                     if (aboutLex != null) aboutLex.setText(R.string.lex_unavailable);
                     if (live != null) live.setText(R.string.lex_unavailable);
+                    lexiconFailed = true;
+                    showDrawStatus(true);
                 });
             }
-        }).start();
-    }
-
-    private String fmtAvg(boolean has, double avg) {
-        if (!has) return getString(R.string.avg_empty);
-        java.util.Locale locale = Lang.isCa(this)
-                ? new java.util.Locale("ca", "ES")
-                : Lang.isEn(this)
-                ? java.util.Locale.US
-                : Lang.isEs(this) ? new java.util.Locale("es", "ES") : java.util.Locale.FRANCE;
-        String n = String.format(locale, "%.1f", avg);
-        return getString(R.string.avg_score, n);
+        });
     }
 
     private String defMessage(String key) {
@@ -814,6 +881,7 @@ public class MainActivity extends Activity {
     private void showTab(int which) {
         dismissGameActions();
         if (which != tab) hideKeyboard();
+        if (which != 1 && dealPending) cancelDraw();
         tab = which;
         getSharedPreferences("verimots-prefs", MODE_PRIVATE)
                 .edit().putInt("tab", which).apply();
@@ -827,14 +895,15 @@ public class MainActivity extends Activity {
         styleTab(tabBoard, false);
         paintDictBadge();
         syncHeaderBack();
-        if (which == 0 && lex != null && checkQ != null && checkQ.getText().toString().trim().isEmpty()
-                && checkCard != null && checkCard.getVisibility() != View.VISIBLE) {
-            withLexEdition(Dict.esEdition(this), () -> doCheck(false));
+        Lexicon active = which == 1 && roundLex != null ? roundLex : preferredLex;
+        if (active != null && lex != active) lex = active.activate();
+        if (which == 0 && lex != null && checkQ != null && checkCard.getVisibility() != View.VISIBLE) {
+            doCheck(false);
         }
         if (which == 1) {
             boolean playOn = gamePlay != null && gamePlay.getVisibility() == View.VISIBLE;
             boolean studyOn = gameStudy != null && gameStudy.getVisibility() == View.VISIBLE;
-            if (!playOn && !studyOn) {
+            if (!playOn && !studyOn && !reviews.visible()) {
                 if (welcomeCompetition && lex != null) openWelcomeCompetition();
                 else showGameView("menu");
             } else if (playOn && deal == null && lex != null) {
@@ -849,7 +918,10 @@ public class MainActivity extends Activity {
     }
 
     private void requestDeal() {
-        if (lex == null || deal != null || tab != 1) return;
+        if (deal != null || tab != 1 || dealPending || gamePlay.getVisibility() != View.VISIBLE) return;
+        showDrawStatus(lexiconFailed);
+        if (lex == null) return;
+        dealPending = true;
         final int request = ++dealRequestGeneration;
         rankedSubmitGeneration++;
         rankedSubmitInFlight = false;
@@ -871,14 +943,14 @@ public class MainActivity extends Activity {
                         public void ok(org.json.JSONArray top, org.json.JSONObject me) {
                             if (!isDealRequestCurrent(request, requestKids, requestCompetitive, requestLang)) return;
                             officialDeal = competitiveMode.ranked();
-                            withLexEdition(Dict.ES_FISE, () -> startDeal(me != null ? lex.kidsDeal() : lex.fromRack(rack, seed)));
+                            scheduleDraw(request, Dict.ES_FISE, list -> me != null ? list.kidsDeal() : list.fromRack(rack, seed));
                         }
 
                         @Override
                         public void error(String message) {
                             if (!isDealRequestCurrent(request, requestKids, requestCompetitive, requestLang)) return;
                             officialDeal = true;
-                            withLexEdition(Dict.ES_FISE, () -> startDeal(lex.fromRack(rack, seed)));
+                            scheduleDraw(request, Dict.ES_FISE, list -> list.fromRack(rack, seed));
                         }
                     });
                 }
@@ -887,7 +959,7 @@ public class MainActivity extends Activity {
                 public void onError(String message) {
                     if (!isDealRequestCurrent(request, requestKids, requestCompetitive, requestLang)) return;
                     officialDeal = false;
-                    withLexEdition(Dict.esEdition(MainActivity.this), () -> startDeal(lex.kidsDeal()));
+                    scheduleDraw(request, Dict.esEdition(MainActivity.this), Lexicon::kidsDeal);
                 }
             });
         } else if (requestCompetitive) {
@@ -900,14 +972,14 @@ public class MainActivity extends Activity {
                         public void ok(org.json.JSONArray top, org.json.JSONObject me) {
                             if (!isDealRequestCurrent(request, requestKids, requestCompetitive, requestLang)) return;
                             officialDeal = competitiveMode.ranked();
-                            withLexEdition(Dict.ES_FISE, () -> startDeal(me != null ? lex.challenge() : lex.fromRack(rack)));
+                            scheduleDraw(request, Dict.ES_FISE, list -> me != null ? list.challenge() : list.fromRack(rack));
                         }
 
                         @Override
                         public void error(String message) {
                             if (!isDealRequestCurrent(request, requestKids, requestCompetitive, requestLang)) return;
                             officialDeal = true;
-                            withLexEdition(Dict.ES_FISE, () -> startDeal(lex.fromRack(rack)));
+                            scheduleDraw(request, Dict.ES_FISE, list -> list.fromRack(rack));
                         }
                     });
                 }
@@ -917,22 +989,83 @@ public class MainActivity extends Activity {
                     if (!isDealRequestCurrent(request, requestKids, requestCompetitive, requestLang)) return;
                     Toast.makeText(MainActivity.this, R.string.play_offline, Toast.LENGTH_SHORT).show();
                     officialDeal = false;
-                    withLexEdition(Dict.esEdition(MainActivity.this), () -> startDeal(lex.challenge()));
+                    scheduleDraw(request, Dict.esEdition(MainActivity.this), Lexicon::challenge);
                 }
             });
         } else {
             officialDeal = false;
-            withLexEdition(Dict.esEdition(this),
-                    () -> startDeal(isTrainingMode ? lex.training(trainingPreset, trainingMinLen) : lex.challenge()));
+            localDraw(request, Dict.esEdition(this));
         }
     }
 
+    private void cancelDraw() {
+        dealRequestGeneration++;
+        dealPending = false;
+        if (drawJob != null) drawJob.cancel(false);
+        drawJob = null;
+    }
+
+    private void showDrawStatus(boolean failed) {
+        View stage = findViewById(R.id.game_stage);
+        TextView loading = findViewById(R.id.game_loading);
+        stage.setVisibility(View.GONE);
+        loading.setVisibility(View.VISIBLE);
+        loading.setText(failed ? getString(R.string.lex_unavailable) + " · " + getString(R.string.retry_action)
+                : getString(lex == null ? R.string.loading : R.string.preparing_rack));
+        loading.setEnabled(failed);
+    }
+
+    private void nextDraw() {
+        if (lex == null) return;
+        deal = null;
+        clearTable();
+        officialDeal = competitiveMode.ranked() && (isKidsMode || isCompetitiveMode);
+        localDraw(dealRequestGeneration, officialDeal ? Dict.ES_FISE : Dict.esEdition(this));
+    }
+
+    private void localDraw(int request, String edition) {
+        // Snapshot every choice before handing the job to the worker.
+        boolean kids = isKidsMode, training = isTrainingMode;
+        String preset = trainingPreset;
+        int min = trainingMinLen;
+        scheduleDraw(request, edition, list -> kids ? list.kidsDeal()
+                : training ? list.training(preset, min) : list.challenge());
+    }
+
+    private void scheduleDraw(int request, String edition, Function<Lexicon, Lexicon.Deal> factory) {
+        dealPending = true;
+        showDrawStatus(false);
+        String dictionary = Dict.get(this);
+        Lexicon preferred = preferredLex;
+        drawJob = dictionaryIo.submit(() -> {
+            try {
+                Lexicon list = preferred != null && (!Dict.RLA.equals(dictionary) || preferred.edition().equals(edition))
+                        ? preferred : Lexicon.load(this, dictionary, edition);
+                Lexicon.Deal next = factory.apply(list);
+                runOnUiThread(() -> {
+                    if (!currentDraw(request)) return;
+                    lex = roundLex = list.activate();
+                    dealPending = false;
+                    startDeal(next);
+                });
+            } catch (Exception e) {
+                DiagLog.error("game", "draw", e);
+                runOnUiThread(() -> {
+                    if (!currentDraw(request)) return;
+                    dealPending = false;
+                    showDrawStatus(true);
+                });
+            }
+        });
+    }
+
+    private boolean currentDraw(int request) {
+        return !isFinishing() && !isDestroyed() && request == dealRequestGeneration
+                && tab == 1 && deal == null && gamePlay.getVisibility() == View.VISIBLE;
+    }
+
     private boolean isDealRequestCurrent(int request, boolean kids, boolean competitive, String lang) {
-        return !isFinishing()
-                && !isDestroyed()
-                && request == dealRequestGeneration
-                && tab == 1
-                && deal == null
+        return currentDraw(request)
                 && kids == isKidsMode
                 && competitive == isCompetitiveMode
                 && lang.equals(Lang.get(this));
@@ -1097,7 +1230,7 @@ public class MainActivity extends Activity {
         if (checkTiles != null) checkTiles.setOnClickListener(v -> {
             String shown = Lexicon.display(word);
             checkQ.setText(shown);
-            checkQ.setSelection(shown.length());
+            checkQ.setSelection(checkQ.length());
             doCheck(true);
         });
         checkMeta.setText(getString(R.string.letters_pts, word.length(), pts, pts > 1 ? "s" : "")
@@ -1158,6 +1291,10 @@ public class MainActivity extends Activity {
     }
 
     private void doCheck(boolean immediateDef) {
+        // Invalidate earlier lookups even if this edit is empty or invalid.
+        checkSeq++;
+        checkHandler.removeCallbacksAndMessages(null);
+        if (matchJob != null) matchJob.cancel(false);
         activityHandler.removeCallbacksAndMessages(null);
         if (checkQ == null) return;
         String typed = checkQ.getText().toString();
@@ -1262,10 +1399,13 @@ public class MainActivity extends Activity {
     private void bindGameMenu() {
         gameMenu = findViewById(R.id.game_menu);
         gamePlay = findViewById(R.id.game_play);
-        gameAuthWarn = findViewById(R.id.game_auth_warn);
-        // Orange "not signed in" notice on the play screen: one tap opens the
-        // in-app Google sheet (Credential Manager), the browser only as fallback.
-        if (gameAuthWarn != null) gameAuthWarn.setOnClickListener(v -> competitiveMode.signIn(this::onSignedIn));
+        gamePlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) updateTableSize();
+        });
+        paneGame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int inset = Math.max(0, (r - l - dp(620)) / 2);
+            if (v.getPaddingLeft() != inset) v.setPadding(inset, 0, inset, 0);
+        });
         gameStudy = findViewById(R.id.game_study);
         levelBeginner = findViewById(R.id.level_beginner);
         levelConfirmed = findViewById(R.id.level_confirmed);
@@ -1273,7 +1413,6 @@ public class MainActivity extends Activity {
         View menuTraining = findViewById(R.id.menu_training);
         View menuFind = findViewById(R.id.menu_find);
         View menuStudy = findViewById(R.id.menu_study);
-        View backPlay = findViewById(R.id.game_menu_back);
         View backStudy = findViewById(R.id.study_back);
         if (menuComp != null) menuComp.setOnClickListener(v -> pickGame("competitive"));
         if (menuTraining != null) menuTraining.setOnClickListener(v -> pickGame("training"));
@@ -1288,9 +1427,6 @@ public class MainActivity extends Activity {
         });
         View menuReview = findViewById(R.id.menu_review);
         if (menuReview != null) menuReview.setOnClickListener(v -> pickGame("review"));
-        View hubBack = findViewById(R.id.game_hub_back);
-        if (hubBack != null) hubBack.setOnClickListener(v -> showTab(0));
-        if (backPlay != null) backPlay.setOnClickListener(v -> showGameView("menu"));
         if (backStudy != null) backStudy.setOnClickListener(v -> showGameView("menu"));
         // One "Retour" lives in the top bar (same row as the brand, dictionary
         // and language pills): back to the game menu from a game, back to the
@@ -1327,6 +1463,7 @@ public class MainActivity extends Activity {
 
     private void styleLevelChip(TextView chip, boolean on) {
         if (chip == null) return;
+        chip.setSelected(on);
         chip.setBackgroundResource(on ? R.drawable.bg_seg_on : 0);
         chip.setTextColor(getColor(on ? R.color.tile_ink : R.color.muted));
     }
@@ -1350,7 +1487,12 @@ public class MainActivity extends Activity {
 
     private void showGameView(String view) {
         dismissGameActions();
-        if (!"play".equals(view)) hideKeyboard();
+        if (!"play".equals(view)) {
+            if (dealPending) cancelDraw();
+            roundLex = null;
+            if (preferredLex != null && preferredLex != lex) lex = preferredLex.activate();
+            hideKeyboard();
+        }
         if (gameMenu != null) gameMenu.setVisibility("menu".equals(view) ? View.VISIBLE : View.GONE);
         if (gamePlay != null) gamePlay.setVisibility("play".equals(view) ? View.VISIBLE : View.GONE);
         if (gameStudy != null) gameStudy.setVisibility("study".equals(view) ? View.VISIBLE : View.GONE);
@@ -1366,7 +1508,10 @@ public class MainActivity extends Activity {
     private void syncHeaderBack() {
         if (headerBack == null) return;
         boolean inGame = tab == 1 && gameMenu != null && gameMenu.getVisibility() != View.VISIBLE;
+        syncChrome();
         headerBack.setVisibility(inGame ? View.VISIBLE : View.GONE);
+        headerDictionary.setVisibility(inGame || tab == 2 ? View.GONE : View.VISIBLE);
+        gameOptions.setVisibility(inGame && gamePlay.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
         View mark = findViewById(R.id.mark);
         if (mark != null) mark.setVisibility(inGame ? View.GONE : View.VISIBLE);
     }
@@ -1401,9 +1546,11 @@ public class MainActivity extends Activity {
     /** Empties the play table while a deal is in flight, so the previous
      *  game's rack, chips and result never linger under the new kicker. */
     private void clearTable() {
+        cancelDraw();
+        roundLex = null;
+        defSeq++;
         closed = false;
-        pickedTiles.clear();
-        if (gameRack != null) gameRack.removeAllViews();
+        rackInput.reset();
         if (gameQ != null) {
             gameQ.setText("");
             gameQ.setEnabled(false);
@@ -1411,15 +1558,19 @@ public class MainActivity extends Activity {
         if (gameForm != null) gameForm.setVisibility(View.INVISIBLE);
         if (gameLive != null) gameLive.setText("");
         if (gameResult != null) gameResult.setVisibility(View.GONE);
+        if (gameTop != null) {
+            selectedAnswer = null;
+            gameTop.removeAllViews();
+        }
         if (gameAgain != null) gameAgain.setVisibility(View.GONE);
         if (gameSpacer != null) gameSpacer.setVisibility(View.VISIBLE);
         if (gameSkip != null) gameSkip.setVisibility(View.GONE);
         if (gameRackTools != null) gameRackTools.setVisibility(View.GONE);
         if (gameCat != null) gameCat.setText(kickerLabel(""));
-        trainingFoundPlays.clear();
+        syncTableSections();
         trainingFound.clear();
         trainingNeeded.clear();
-        paintTrainingFound();
+        clearTrainingChips();
         hideTrainingDef();
         paintFindTools();
         paintTrainingActions();
@@ -1512,9 +1663,6 @@ public class MainActivity extends Activity {
         authName = findViewById(R.id.auth_name);
         authPic = findViewById(R.id.auth_pic);
         authPicFallback = findViewById(R.id.auth_pic_fallback);
-        gameMode = findViewById(R.id.game_mode);
-        gameTraining = findViewById(R.id.game_training);
-        gameKids = findViewById(R.id.game_kids);
         trainingTools = findViewById(R.id.training_tools);
         trainingPresetBtn = findViewById(R.id.training_preset_btn);
         trainingMinBtn = findViewById(R.id.training_min_btn);
@@ -1561,42 +1709,6 @@ public class MainActivity extends Activity {
         if (histOpen != null) histOpen.setOnClickListener(v -> showHistoryDialog());
         TextView favOpen = findViewById(R.id.fav_open);
         if (favOpen != null) favOpen.setOnClickListener(v -> showFavoritesDialog());
-        if (gameMode != null) gameMode.setOnClickListener(v -> {
-            if (!isCompetitiveMode && !competitiveMode.ranked()) {
-                competitiveMode.ensurePlayer(this::paintAuth);
-            }
-            isCompetitiveMode = !isCompetitiveMode;
-            if (isCompetitiveMode) {
-                isKidsMode = false;
-                isTrainingMode = false;
-            }
-            gameKind = isCompetitiveMode ? "bingo" : "find";
-            deal = null;
-            paintAuth();
-            showTab(1);
-        });
-        if (gameTraining != null) gameTraining.setOnClickListener(v -> {
-            isTrainingMode = !isTrainingMode;
-            if (isTrainingMode) {
-                isKidsMode = false;
-                isCompetitiveMode = false;
-            }
-            gameKind = isTrainingMode ? "combi" : "find";
-            deal = null;
-                paintAuth();
-            showTab(1);
-        });
-        if (gameKids != null) gameKids.setOnClickListener(v -> {
-            isKidsMode = !isKidsMode;
-            if (isKidsMode) {
-                isCompetitiveMode = false;
-                isTrainingMode = false;
-            }
-            gameKind = "find";
-            deal = null;
-            paintAuth();
-            showTab(1);
-        });
         bindTrainingControls();
     }
 
@@ -1607,12 +1719,11 @@ public class MainActivity extends Activity {
         pill.setAlpha(on ? 1f : 0.4f);
     }
 
-    /** Keep validation feedback out of the layout when there is no message. */
+    /** Feedback keeps a stable height while composing a word. */
     private void syncLiveRow() {
         if (gameLiveRow == null || gameLive == null) return;
-        boolean text = gameLive.getVisibility() == View.VISIBLE && gameLive.getText().length() > 0;
         boolean open = !closed && deal != null;
-        gameLiveRow.setVisibility(open && text ? View.VISIBLE : View.GONE);
+        gameLiveRow.setVisibility(open ? View.VISIBLE : View.GONE);
     }
 
     /** Closing a round clears validation feedback. */
@@ -1636,7 +1747,7 @@ public class MainActivity extends Activity {
                 getSharedPreferences("verimots-prefs", MODE_PRIVATE)
                         .edit().putInt("training-min", trainingMinLen).apply();
                 paintTrainingSelectors();
-                if (isTrainingMode && lex != null) startDeal(lex.training(trainingPreset, trainingMinLen));
+                if (isTrainingMode && lex != null) nextDraw();
             });
         }
         paintTrainingSelectors();
@@ -1672,7 +1783,7 @@ public class MainActivity extends Activity {
                     getSharedPreferences("verimots-prefs", MODE_PRIVATE)
                             .edit().putString("training-preset", trainingPreset).apply();
                     paintTrainingSelectors();
-                    if (isTrainingMode && lex != null) startDeal(lex.training(trainingPreset, trainingMinLen));
+                    if (isTrainingMode && lex != null) nextDraw();
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -1693,21 +1804,18 @@ public class MainActivity extends Activity {
 
     private void paintTrainingProgress() {
         if (trainingProgress == null) return;
-        trainingProgress.setText(getString(R.string.training_progress, trainingNeededFound(), trainingNeeded.size(), ""));
+        trainingProgress.setText(getString(R.string.training_progress, trainingFound.size(), trainingNeeded.size(), ""));
     }
 
     private void paintTrainingStats() {
         if (gameAvg == null) return;
         String suffix = "-" + Lang.get(this);
         android.content.SharedPreferences prefs = getSharedPreferences("verimots-training", MODE_PRIVATE);
-        gameAvg.setText(getString(R.string.training_stats,
-                prefs.getInt("solved" + suffix, 0), prefs.getInt("plays" + suffix, 0)));
-    }
-
-    private void paintGameAverage() {
-        if (gameAvg == null || isKidsMode) return;
-        if (isTrainingMode) paintTrainingStats();
-        else gameAvg.setText(fmtAvg(publicAverageHas, publicAverage));
+        int plays = prefs.getInt("plays" + suffix, 0);
+        gameAvg.setVisibility(plays == 0 ? View.GONE : View.VISIBLE);
+        int solved = prefs.getInt("solved" + suffix, 0);
+        gameAvg.setText(getString(R.string.training_rounds, solved, plays));
+        gameAvg.setContentDescription(getString(R.string.training_stats, solved, plays));
     }
 
     private void recordTraining(boolean solved) {
@@ -1732,17 +1840,18 @@ public class MainActivity extends Activity {
         styleTab(tabAbout, tab == 2 && (boardDialog == null || !boardDialog.isShowing()));
         TextView authTitle = findViewById(R.id.auth_title);
         if (authTitle != null) authTitle.setText(on ? R.string.google_account : named ? R.string.player_account : R.string.login_title);
-        if (gameAuthWarn != null) {
-            gameAuthWarn.setVisibility(View.GONE); // Account choices live in Options; play stays open.
-        }
-        boolean trouble = !on && competitiveMode.signInTrouble();
+        boolean trouble = BuildConfig.GOOGLE_SIGN_IN && !on && competitiveMode.signInTrouble();
         if (authStatus != null) {
             authStatus.setText(competitiveMode.sessionOffline()
                     ? (on ? R.string.account_saved_offline : R.string.play_offline)
                     : trouble ? R.string.sign_in_failed : R.string.sign_in_hint);
             authStatus.setVisibility(on && !competitiveMode.sessionOffline() ? View.GONE : View.VISIBLE);
         }
-        if (authGoogle != null) authGoogle.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (!BuildConfig.GOOGLE_SIGN_IN) {
+            if (authTitle != null) authTitle.setText(R.string.player_account);
+            if (authStatus != null) authStatus.setText(R.string.preview_profile);
+        }
+        if (authGoogle != null) authGoogle.setVisibility(on || !BuildConfig.GOOGLE_SIGN_IN ? View.GONE : View.VISIBLE);
         if (authHelpRow != null) authHelpRow.setVisibility(trouble ? View.VISIBLE : View.GONE);
         if (authUserRow != null) authUserRow.setVisibility(named ? View.VISIBLE : View.GONE);
         // Signing a guest out would orphan its standing: only a Google account can leave and come back.
@@ -1755,16 +1864,7 @@ public class MainActivity extends Activity {
             }
             paintAvatar(authPic, authPicFallback, name, on ? competitiveMode.userPicture() : "");
         }
-        if (gameMode != null) {
-            gameMode.setText(isCompetitiveMode ? R.string.competition_on : R.string.competition);
-        }
-        if (gameKids != null) {
-            gameKids.setText(isKidsMode ? R.string.kids_cat : R.string.mode_kids);
-        }
-        if (gameTraining != null) {
-            gameTraining.setText(isTrainingMode ? R.string.training_on : R.string.training);
-        }
-        if (trainingTools != null) trainingTools.setVisibility(isTrainingMode ? View.VISIBLE : View.GONE);
+        syncTableSections();
         if (!isTrainingMode) {
             hideTrainingDef();
         }
@@ -1951,7 +2051,6 @@ public class MainActivity extends Activity {
                 if (right - left != oldRight - oldLeft) sizeStudyTiles(words);
             });
         }
-        paintStudy();
     }
 
     private void sizeStudyTiles(android.view.ViewGroup row) {
@@ -2331,7 +2430,7 @@ public class MainActivity extends Activity {
             chip.setTextColor(getColor(sel ? R.color.tile_ink : R.color.gold));
             chip.setBackgroundResource(sel ? R.drawable.bg_gold_btn : R.drawable.bg_pill);
             chip.setPadding(dp(12), 0, dp(12), 0);
-            chip.setMinHeight(dp(32));
+            chip.setMinHeight(dp(40));
             chip.setMinWidth(dp(40));
             chip.setGravity(android.view.Gravity.CENTER);
             chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -2354,113 +2453,91 @@ public class MainActivity extends Activity {
         boolean on = advanced && "rack".equals(findMode);
         String rack = on && checkQ != null ? Lexicon.normalizeRack(checkQ.getText().toString()) : "";
         if (checkRackScroll != null) checkRackScroll.setVisibility(on && !rack.isEmpty() ? View.VISIBLE : View.GONE);
+        int blanks = 0;
+        for (int i = 0; i < rack.length(); i++) if (rack.charAt(i) == '?') blanks++;
+        boolean canAdd = on && blanks < 2 && rack.length() < 16;
         if (checkRackCap != null) {
+            checkRackCap.setVisibility(on ? View.VISIBLE : View.GONE);
             if (on) {
-                int blanks = 0;
-                for (int i = 0; i < rack.length(); i++) if (rack.charAt(i) == '?') blanks++;
-                checkRackCap.setVisibility(View.VISIBLE);
-                checkRackCap.setText(rack.isEmpty()
-                        ? getString(R.string.rack_type_hint)
-                        : getString(R.string.rack_cap, rack.length(), Lang.plural(this, rack.length()),
-                                blanks > 0
-                                        ? (blanks > 1
-                                                ? getString(R.string.jokers_bit_n, blanks)
-                                                : getString(R.string.jokers_bit_one))
-                                        : ""));
-            } else checkRackCap.setVisibility(View.GONE);
+                String suffix = blanks == 0 ? "" : " · " + (blanks == 1
+                        ? getString(R.string.jokers_bit_one) : getString(R.string.jokers_bit_n, blanks));
+                checkRackCap.setText(rack.isEmpty() ? getString(R.string.rack_type_hint)
+                        : getString(R.string.rack_cap, rack.length(), Lang.plural(this, rack.length()), suffix));
+            }
         }
-        if (checkJoker != null) {
-            int blanks = 0;
-            for (int i = 0; i < rack.length(); i++) if (rack.charAt(i) == '?') blanks++;
-            checkJoker.setAlpha(on && blanks < 2 && rack.length() < 16 ? 1f : 0.35f);
-        }
+        setPillEnabled(checkJoker, canAdd);
         if (!on || checkRackRow == null) return;
         Tiles.fill(checkRackRow, rack, null, v -> {
             int i = (Integer) v.getTag();
             if (i < 0 || i >= rack.length() || checkQ == null) return;
             String next = Lexicon.displayRackOf(rack.substring(0, i) + rack.substring(i + 1));
             checkQ.setText(next);
-            checkQ.setSelection(next.length());
+            checkQ.setSelection(checkQ.length());
         });
-        int blanks = 0;
-        for (int i = 0; i < rack.length(); i++) if (rack.charAt(i) == '?') blanks++;
-        if (blanks < 2 && rack.length() < 16) {
-            TextView add = new TextView(this);
-            float d = getResources().getDisplayMetrics().density;
-            int size = (int) (42 * d);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, (int) (48 * d));
-            if (checkRackRow.getChildCount() > 0) lp.setMarginStart((int) (6 * d));
-            add.setLayoutParams(lp);
-            add.setGravity(android.view.Gravity.CENTER);
-            add.setText("?+");
-            add.setTextColor(getColor(R.color.gold));
-            add.setTextSize(14);
-            add.setBackgroundResource(R.drawable.bg_pill);
-            add.setOnClickListener(v -> addJoker());
-            checkRackRow.addView(add);
-        }
+        if (canAdd) Tiles.addBlankAction(checkRackRow, v -> addJoker());
     }
 
     private void paintMatches(String mode, String query) {
         if (checkMatches == null || lex == null) return;
         checkMatches.removeAllViews();
-        if ("rack".equals(mode)) {
-            paintRackPreview();
-            boolean empty = query.length() < 2;
-            if (checkRackHelp != null) checkRackHelp.setVisibility(empty ? View.VISIBLE : View.GONE);
-            if (empty) {
-                checkMatches.setVisibility(View.GONE);
-                return;
-            }
-            checkMatches.setVisibility(View.VISIBLE);
-            int min = rackLen == 0 ? 2 : rackLen;
-            int max = rackLen == 0 ? Math.min(15, query.length()) : rackLen;
-            List<Lexicon.Play> plays = lex.anagrams(query, min, max);
-            @SuppressWarnings("unchecked")
-            ArrayList<Lexicon.Play>[] by = new ArrayList[16];
-            int total = 0;
-            for (Lexicon.Play p : plays) {
-                int len = p.word.length();
-                if (len < 2 || len > 15) continue;
-                if (by[len] == null) by[len] = new ArrayList<>();
-                if (by[len].size() < 40) by[len].add(p);
-                total++;
-            }
-            TextView sum = new TextView(this);
-            sum.setText(getString(R.string.playable_count, total, Lang.plural(this, total)));
-            sum.setTextColor(getColor(R.color.muted));
-            sum.setTextSize(13);
-            sum.setPadding(0, 0, 0, dp(6));
-            checkMatches.addView(sum);
-            if (total == 0) {
-                TextView emptyMsg = new TextView(this);
-                emptyMsg.setText(R.string.no_rack_words);
-                emptyMsg.setTextColor(getColor(R.color.dim));
-                checkMatches.addView(emptyMsg);
-                return;
-            }
-            for (int len = 15; len >= 2; len--) {
-                if (by[len] == null || by[len].isEmpty()) continue;
-                TextView head = new TextView(this);
-                head.setText(getString(R.string.letters_n, len) + " · " + by[len].size());
-                head.setTextColor(getColor(R.color.gold));
-                head.setTextSize(13);
-                head.setPadding(0, dp(10), 0, dp(6));
-                checkMatches.addView(head);
-                FlowLayout row = new FlowLayout(this);
-                for (Lexicon.Play p : by[len]) {
-                    TextView chip = Tiles.resultChip(this, p.word, p.pts(), p.jokers);
-                    chip.setOnClickListener(v -> openExact(p.word));
-                    row.addView(chip);
-                }
-                checkMatches.addView(row);
-            }
+        boolean rack = "rack".equals(mode);
+        if (rack) paintRackPreview();
+        boolean empty = rack && query.length() < 2;
+        if (checkRackHelp != null) checkRackHelp.setVisibility(empty ? View.VISIBLE : View.GONE);
+        if (!rack && checkRackScroll != null) checkRackScroll.setVisibility(View.GONE);
+        checkMatches.setVisibility(View.GONE);
+        if (empty) return;
+        int min = rackLen == 0 ? 2 : rackLen;
+        int max = rackLen == 0 ? Math.min(15, query.length()) : rackLen;
+        int request = checkSeq;
+        Lexicon list = lex;
+        checkHandler.postDelayed(() -> matchJob = dictionaryIo.submit(() -> {
+            Lexicon.Matches matches = rack ? list.rackMatches(query, min, max, 40) : null;
+            List<String> hits = rack ? null : list.find(mode, query, 40);
+            runOnUiThread(() -> {
+                if (request != checkSeq || isDestroyed() || isFinishing() || lex != list) return;
+                checkMatches.setVisibility(View.VISIBLE);
+                if (matches != null) showRackMatches(matches);
+                else showWordMatches(hits);
+            });
+        }), 75);
+    }
+
+    private void showRackMatches(Lexicon.Matches matches) {
+        int total = matches.total;
+        TextView sum = new TextView(this);
+        sum.setText(getString(R.string.playable_count, total, Lang.plural(this, total)));
+        sum.setTextColor(getColor(R.color.muted));
+        sum.setTextSize(13);
+        sum.setPadding(0, 0, 0, dp(6));
+        checkMatches.addView(sum);
+        if (total == 0) {
+            TextView emptyMsg = new TextView(this);
+            emptyMsg.setText(R.string.no_rack_words);
+            emptyMsg.setTextColor(getColor(R.color.dim));
+            checkMatches.addView(emptyMsg);
             return;
         }
-        if (checkRackHelp != null) checkRackHelp.setVisibility(View.GONE);
-        if (checkRackScroll != null) checkRackScroll.setVisibility(View.GONE);
-        checkMatches.setVisibility(View.VISIBLE);
-        List<String> hits = lex.find(mode, query, 40);
+        for (int len = 15; len >= 2; len--) {
+            List<Lexicon.Play> words = matches.groups.get(len);
+            if (words.isEmpty()) continue;
+            TextView head = new TextView(this);
+            head.setText(getString(R.string.letters_n, len) + " · " + matches.counts[len]);
+            head.setTextColor(getColor(R.color.gold));
+            head.setTextSize(13);
+            head.setPadding(0, dp(10), 0, dp(6));
+            checkMatches.addView(head);
+            FlowLayout row = new FlowLayout(this);
+            for (Lexicon.Play p : words) {
+                TextView chip = Tiles.resultChip(this, p.word, p.pts(), p.jokers);
+                chip.setOnClickListener(v -> openExact(p.word));
+                row.addView(chip);
+            }
+            checkMatches.addView(row);
+        }
+    }
+
+    private void showWordMatches(List<String> hits) {
         TextView count = new TextView(this);
         count.setText(getString(R.string.word_count_label,
                 hits.size() >= 40 ? hits.size() + "+" : String.valueOf(hits.size()),
@@ -2481,7 +2558,7 @@ public class MainActivity extends Activity {
         paintModes();
         String shown = Lexicon.display(word);
         checkQ.setText(shown);
-        checkQ.setSelection(shown.length());
+        checkQ.setSelection(checkQ.length());
         doCheck(true);
     }
 
@@ -2849,7 +2926,7 @@ public class MainActivity extends Activity {
                 findMode = "exact";
                 paintModes();
                 checkQ.setText(row.word);
-                checkQ.setSelection(row.word.length());
+                checkQ.setSelection(checkQ.length());
                 doCheck(true);
             });
             list.addView(line);
@@ -2917,7 +2994,7 @@ public class MainActivity extends Activity {
                 findMode = "exact";
                 paintModes();
                 checkQ.setText(row.word);
-                checkQ.setSelection(row.word.length());
+                checkQ.setSelection(checkQ.length());
                 doCheck(true);
             });
             list.addView(line);
@@ -2976,9 +3053,23 @@ public class MainActivity extends Activity {
         gameOptions = findViewById(R.id.game_options);
         gameOptions.setOnClickListener(v -> toggleGameActions());
         gameRack = findViewById(R.id.game_rack);
+        findViewById(R.id.game_loading).setOnClickListener(v -> {
+            if (lex == null) reloadLexicon();
+            else requestDeal();
+        });
         jokerNote = findViewById(R.id.joker_note);
         gameForm = findViewById(R.id.game_form);
         gameQ = findViewById(R.id.game_q);
+        rackInput = new RackInput(this, gameRack, gameQ);
+        findViewById(R.id.game_shuffle).setOnClickListener(v -> {
+            if (deal == null || closed) return;
+            rackInput.shuffle(rackAlpha, rnd);
+            paintAlphaBtn();
+            paintRack();
+        });
+        findViewById(R.id.game_undo).setOnClickListener(v -> {
+            if (deal != null && !closed) rackInput.undo();
+        });
         gameLive = findViewById(R.id.game_live);
         gameCat = findViewById(R.id.game_cat);
         gameAvg = findViewById(R.id.game_avg);
@@ -3003,6 +3094,10 @@ public class MainActivity extends Activity {
         gameLiveRow = findViewById(R.id.game_live_row);
         gameSpacer = findViewById(R.id.game_spacer);
         gameDock = findViewById(R.id.game_dock);
+        gameGoal = findViewById(R.id.game_goal);
+        rackMeter = findViewById(R.id.rack_meter);
+        rackCount = findViewById(R.id.rack_count);
+        tableTopSpace = findViewById(R.id.table_top_space);
         gameClear = findViewById(R.id.game_clear);
         gameSkip = gameActionContent.findViewById(R.id.game_skip);
         gameFav = findViewById(R.id.game_fav);
@@ -3022,7 +3117,7 @@ public class MainActivity extends Activity {
         });
         if (gameAlpha != null) {
             paintAlphaBtn();
-            gameAlpha.setOnClickListener(v -> setRackAlpha(!rackAlpha));
+            gameAlpha.setOnClickListener(v -> setRackAlpha(!rackInput.sorted(rackAlpha)));
         }
         findViewById(R.id.game_go).setOnClickListener(v -> submitPlay());
         View rulesInfo = gameActionContent.findViewById(R.id.game_rules_info);
@@ -3031,11 +3126,11 @@ public class MainActivity extends Activity {
             if (lex == null) return;
             // A completed round is always advanceable. Its score was already
             // sent once; retrying here could record it twice after a lost reply.
-            officialDeal = competitiveMode.ranked() && (isKidsMode || isCompetitiveMode);
-            startDeal(isKidsMode ? lex.kidsDeal() : isTrainingMode ? lex.training(trainingPreset, trainingMinLen) : lex.challenge());
+            if (closed) nextDraw();
         });
         gameQ.setOnEditorActionListener((v, a, e) -> {
-            if (a == EditorInfo.IME_ACTION_DONE) {
+            if (a == EditorInfo.IME_ACTION_DONE ||
+                    (e != null && e.getAction() == KeyEvent.ACTION_DOWN && e.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
                 submitPlay();
                 return true;
             }
@@ -3081,7 +3176,8 @@ public class MainActivity extends Activity {
         int[] anchor = new int[2];
         gameOptions.getLocationOnScreen(anchor);
         int width = Math.min(dp(280), Math.max(dp(200), frame.width() - dp(32)));
-        int maxHeight = Math.max(dp(48), anchor[1] - frame.top - dp(12));
+        int y = anchor[1] + gameOptions.getHeight() + dp(4);
+        int maxHeight = Math.max(dp(48), frame.bottom - y - dp(8));
         gameActionContent.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
         int height = Math.min(maxHeight, gameActionContent.getMeasuredHeight());
@@ -3097,19 +3193,20 @@ public class MainActivity extends Activity {
         gameActionPopup = popup;
         gameOptions.setSelected(true);
         int x = Math.max(frame.left + dp(16), Math.min(anchor[0] + gameOptions.getWidth() - width, frame.right - width - dp(16)));
-        int y = Math.max(frame.top + dp(8), anchor[1] - height - dp(8));
-        popup.showAtLocation(getWindow().getDecorView(), android.view.Gravity.TOP | android.view.Gravity.LEFT, x, y);
+        popup.showAtLocation(getWindow().getDecorView(), Gravity.TOP | Gravity.START, x, y);
     }
 
     private void startDeal(Lexicon.Deal next) {
         dismissGameActions();
+        findViewById(R.id.game_loading).setVisibility(View.GONE);
+        findViewById(R.id.game_stage).setVisibility(View.VISIBLE);
         if (gameScroll != null) gameScroll.post(() -> gameScroll.scrollTo(0, 0));
         rankedSubmitGeneration++;
         rankedSubmitInFlight = false;
         deal = next;
         activityRoundId = java.util.UUID.randomUUID().toString();
         closed = false;
-        pickedTiles.clear();
+        rackInput.resetOrder();
         showGameView("play");
         lastPlayedWord = "";
         lastPlayedPts = 0;
@@ -3120,18 +3217,17 @@ public class MainActivity extends Activity {
             for (Lexicon.Play play : next.catalog) trainingNeeded.add(play.word);
         }
         trainingRecorded = false;
-        trainingFoundPlays.clear();
         trainingRevealed.clear();
         hideTrainingDef();
-        if (gameDefPanel != null) gameDefPanel.setVisibility(View.VISIBLE);
-        paintTrainingFound();
+        if (gameDefPanel != null) gameDefPanel.setVisibility(View.GONE);
+        clearTrainingChips();
         gameQ.setText("");
         gameQ.setEnabled(true);
         gameForm.setVisibility(View.VISIBLE);
         gameLive.setVisibility(View.VISIBLE);
-        // Plain challenge: say the goal outright — every letter is optional (web game.js).
-        boolean plainFind = !isCompetitiveMode && !isTrainingMode && !isKidsMode;
-        gameLive.setText(plainFind ? getString(R.string.find_goal) : "");
+        gameGoal.setText(roundGoal());
+        gameScroll.setVerticalScrollBarEnabled(false);
+        gameLive.setText(R.string.rack_tap);
         gameLive.setTextColor(getColor(R.color.muted));
         gameResult.setVisibility(View.GONE);
         if (gameReviewSaved != null) gameReviewSaved.setVisibility(View.GONE);
@@ -3149,201 +3245,50 @@ public class MainActivity extends Activity {
         }
     }
 
-    /**
-     * Aligns pickedTiles with the typed word: position k of the word maps to
-     * rack index pickedTiles.get(k), or -1 when the char has no free tile.
-     * Tiles picked by tap survive keyboard edits; the rest match greedily
-     * (exact letter first, joker last).
-     */
-    private void syncPicks(String word) {
-        String rack = deal == null ? "" : deal.rack;
-        ArrayList<Integer> prev = new ArrayList<>(pickedTiles);
-        pickedTiles.clear();
-        boolean[] taken = new boolean[rack.length()];
-        int prevPos = 0;
-        for (int k = 0; k < word.length(); k++) {
-            char ch = word.charAt(k);
-            int use = -1;
-            for (int p = prevPos; p < prev.size(); p++) {
-                Integer idx = prev.get(p);
-                if (idx != null && idx >= 0 && idx < rack.length() && !taken[idx]
-                        && rack.charAt(idx) == ch) {
-                    use = idx;
-                    prevPos = p + 1;
-                    break;
-                }
-            }
-            if (use < 0) {
-                for (int j = 0; j < rack.length(); j++) {
-                    if (!taken[j] && rack.charAt(j) == ch) {
-                        use = j;
-                        break;
-                    }
-                }
-            }
-            if (use < 0) {
-                for (int j = 0; j < rack.length(); j++) {
-                    if (!taken[j] && rack.charAt(j) == '?') {
-                        use = j;
-                        break;
-                    }
-                }
-            }
-            pickedTiles.add(use);
-            if (use >= 0) taken[use] = true;
+    private String roundGoal() {
+        if (isTrainingMode) {
+            if (trainingRoundSmall()) return getString(R.string.training_goal_small);
+            return getString(trainingRoundExactLen() ? R.string.training_goal_exact
+                    : R.string.training_goal_all, trainingRoundMin());
         }
+        if (isCompetitiveMode && deal.rack.length() >= 7) return getString(R.string.bingo_goal);
+        return getString(isKidsMode ? R.string.menu_find_blurb : R.string.find_goal);
+    }
+
+    private void paintMeter(int used) {
+        int size = deal.rack.length();
+        if (rackMeter.getChildCount() != size) {
+            rackMeter.removeAllViews();
+            for (int i = 0; i < size; i++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(10), dp(5));
+                lp.setMarginStart(dp(3));
+                rackMeter.addView(new View(this), lp);
+            }
+        }
+        for (int i = 0; i < size; i++) {
+            View part = rackMeter.getChildAt(i);
+            part.setBackgroundResource(i < used ? R.drawable.bg_progress_fill : R.drawable.bg_progress_track);
+        }
+        rackCount.setText(getString(R.string.rack_fraction, used, size));
+        rackCount.setContentDescription(getResources().getQuantityString(R.plurals.rack_count, used, used, size));
     }
 
     private void paintRack() {
-        if (deal == null) return;
-        String typed = Lexicon.normalize(gameQ.getText().toString());
-        syncPicks(typed);
-        if (gameRackTools != null) gameRackTools.setVisibility(closed ? View.GONE : View.VISIBLE);
-        // Menu actions share the same round state in every game.
-        if (gameSkip != null) gameSkip.setVisibility(closed || isTrainingMode || !isKidsMode ? View.GONE : View.VISIBLE);
+        syncTableSections();
+        gameSkip.setVisibility(closed || isTrainingMode || !isKidsMode ? View.GONE : View.VISIBLE);
         paintFindTools();
         paintTrainingActions();
-        HashSet<Integer> used = new HashSet<>();
-        for (Integer idx : pickedTiles) if (idx != null && idx >= 0) used.add(idx);
-        if (jokerNote != null) {
-            jokerNote.setVisibility(!closed && rackHasBlank() ? View.VISIBLE : View.GONE);
-        }
-        Tiles.fill(gameRack, deal.rack, closed ? null : used, closed ? null : v -> {
-            int i = (Integer) v.getTag();
-            char ch = deal.rack.charAt(i);
-            if (Tiles.isBlank(ch)) {
-                // The one tile you could not play by tapping. Now you can.
-                showJokerPicker(i);
-                return;
-            }
-            String word = Lexicon.normalize(gameQ.getText().toString());
-            syncPicks(word);
-            int at = pickedTiles.indexOf(i);
-            if (at >= 0) {
-                // Deselect exactly the tapped tile — its own char leaves the word.
-                word = word.substring(0, at) + word.substring(at + 1);
-                pickedTiles.remove(at);
-            } else {
-                word = word + ch;
-                pickedTiles.add(i);
-            }
-            String shown = Lexicon.display(word);
-            gameQ.setText(shown);
-            gameQ.setSelection(shown.length());
-        }, deal.bonusIndex, rackAlpha, jokerFaces(Lexicon.normalize(gameQ.getText().toString())));
+        paintRack(Lexicon.normalize(gameQ.getText().toString()));
     }
 
-    private boolean rackHasBlank() {
-        if (deal == null) return false;
-        for (int i = 0; i < deal.rack.length(); i++) if (Tiles.isBlank(deal.rack.charAt(i))) return true;
-        return false;
-    }
-
-    /** The tile each joker is currently playing, by rack index. */
-    private Map<Integer, Character> jokerFaces(String word) {
-        HashMap<Integer, Character> faces = new HashMap<>();
-        if (deal == null) return faces;
-        for (int k = 0; k < pickedTiles.size() && k < word.length(); k++) {
-            Integer idx = pickedTiles.get(k);
-            if (idx == null || idx < 0 || idx >= deal.rack.length()) continue;
-            if (Tiles.isBlank(deal.rack.charAt(idx))) faces.put(idx, word.charAt(k));
-        }
-        return faces;
-    }
-
-    /**
-     * Tap a joker and pick its letter. Only tiles the bag holds are offered,
-     * so a FISE blank is never allowed to become a K or a W.
-     */
-    private void showJokerPicker(int rackIndex) {
-        if (closed || deal == null || lex == null) return;
-        final Lexicon.Deal pickerDeal = deal;
-        String codes = lex.blankLetters();
-        if (codes.isEmpty()) return;
-        float d = getResources().getDisplayMetrics().density;
-        String word = Lexicon.normalize(gameQ.getText().toString());
-        syncPicks(word);
-        int at = pickedTiles.indexOf(rackIndex);
-        // The face this joker already carries, so re-opening the picker shows
-        // what it is set to instead of making the player remember.
-        Character current = at >= 0 && at < word.length() ? word.charAt(at) : null;
-
-        GridLayout grid = new GridLayout(this);
-        grid.setPadding((int) (14 * d), (int) (10 * d), (int) (14 * d), (int) (6 * d));
-        int cell = (int) (48 * d);
-        // Fit the widest row the screen allows rather than assuming seven —
-        // 29 Spanish tiles at a fixed 7 across overflow a narrow phone.
-        int usable = getResources().getDisplayMetrics().widthPixels - (int) (76 * d);
-        grid.setColumnCount(Math.max(1, Math.min(8, usable / (cell + (int) (6 * d)))));
-        final AlertDialog[] box = new AlertDialog[1];
-        for (int i = 0; i < codes.length(); i++) {
-            char code = codes.charAt(i);
-            String glyph = Lexicon.tileGlyph(code);
-            TextView tile = new TextView(this);
-            tile.setText(glyph);
-            tile.setGravity(Gravity.CENTER);
-            tile.setTextColor(getColor(R.color.tile_ink));
-            tile.setTextSize(TypedValue.COMPLEX_UNIT_SP, glyph.length() > 1 ? 12 : 16);
-            tile.setTypeface(getResources().getFont(R.font.verimots_tiles));
-            tile.setFocusable(true);
-            boolean on = current != null && current == code;
-            tile.setBackgroundResource(on ? R.drawable.bg_tile_blank_set : R.drawable.bg_tile);
-            tile.setContentDescription(on
-                    ? getString(R.string.joker_tile_set, glyph)
-                    : glyph);
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = cell;
-            lp.height = (int) (cell * 1.12f);
-            lp.setMargins((int) (3 * d), (int) (3 * d), (int) (3 * d), (int) (3 * d));
-            tile.setLayoutParams(lp);
-            tile.setOnClickListener(v -> {
-                if (!closed && deal == pickerDeal) setJokerLetter(rackIndex, code);
-                if (box[0] != null) box[0].dismiss();
-            });
-            grid.addView(tile);
-        }
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(grid);
-
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(R.string.joker_pick_title)
-                .setMessage(R.string.joker_pick_note)
-                .setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null);
-        if (at >= 0) b.setPositiveButton(R.string.joker_pick_clear, (dlg, w) -> { if (!closed && deal == pickerDeal) clearJokerLetter(rackIndex); });
-        box[0] = b.show();
-    }
-
-    private void setJokerLetter(int rackIndex, char code) {
-        if (closed || deal == null || lex == null || lex.blankLetters().indexOf(code) < 0) return;
-        String word = Lexicon.normalize(gameQ.getText().toString());
-        syncPicks(word);
-        int at = pickedTiles.indexOf(rackIndex);
-        if (at >= 0) {
-            word = word.substring(0, at) + code + word.substring(at + 1);
-        } else {
-            word = word + code;
-            pickedTiles.add(rackIndex);
-        }
-        String shown = Lexicon.display(word);
-        gameQ.setText(shown);
-        gameQ.setSelection(shown.length());
-    }
-
-    private void clearJokerLetter(int rackIndex) {
-        String word = Lexicon.normalize(gameQ.getText().toString());
-        syncPicks(word);
-        int at = pickedTiles.indexOf(rackIndex);
-        if (at >= 0) {
-            word = word.substring(0, at) + word.substring(at + 1);
-            pickedTiles.remove(at);
-        }
-        String shown = Lexicon.display(word);
-        gameQ.setText(shown);
-        gameQ.setSelection(shown.length());
+    private void paintRack(String typed) {
+        if (deal == null) return;
+        rackInput.paint(lex, deal.rack, typed, closed, deal.bonusIndex, rackAlpha);
+        if (!closed) paintMeter(rackInput.usedCount());
     }
 
     private void setRackAlpha(boolean next) {
+        rackInput.resetOrder();
         rackAlpha = next;
         getSharedPreferences("verimots-prefs", MODE_PRIVATE)
                 .edit().putBoolean("rack-alpha", rackAlpha).apply();
@@ -3358,6 +3303,7 @@ public class MainActivity extends Activity {
     }
 
     private void syncAlphaFromPrefs() {
+        rackInput.resetOrder();
         rackAlpha = getSharedPreferences("verimots-prefs", MODE_PRIVATE).getBoolean("rack-alpha", false);
         if (alphaToggle != null) {
             syncingAlphaToggle = true;
@@ -3373,11 +3319,9 @@ public class MainActivity extends Activity {
     private void paintAlphaBtn() {
         if (gameAlpha == null) return;
         gameAlpha.setVisibility(View.VISIBLE);
-        gameAlpha.setBackgroundResource(rackAlpha ? R.drawable.bg_pill : R.drawable.bg_count);
-        gameAlpha.setTextColor(getColor(rackAlpha ? R.color.gold : R.color.dim));
-        if (gameRackTools != null) {
-            gameRackTools.setVisibility(deal != null && !closed ? View.VISIBLE : View.GONE);
-        }
+        boolean sorted = rackInput.sorted(rackAlpha);
+        gameAlpha.setSelected(sorted);
+        gameAlpha.setTextColor(getColor(sorted ? R.color.gold : R.color.muted));
     }
 
     private boolean bingoOn() {
@@ -3388,7 +3332,7 @@ public class MainActivity extends Activity {
         return !isCompetitiveMode && !isTrainingMode && !isKidsMode;
     }
 
-    // Each game keeps its end-round action in the lower-right Options menu.
+    // End-round actions live in the game menu.
     private void paintFindTools() {
         if (findTools == null) return;
         boolean bingo = bingoOn();
@@ -3412,10 +3356,11 @@ public class MainActivity extends Activity {
         closeLiveRow();
         paintRack();
         Lexicon.Play best = deal.catalog.isEmpty() ? null : deal.catalog.get(0);
-        gamePct.setText("0%");
+        gamePct.setScore(0);
         gameBreak.setText(getString(R.string.passed));
         gameVs.setText(best != null ? getString(R.string.top_word, Lexicon.display(best.word), best.pts()) : "");
         gameResult.setVisibility(View.VISIBLE);
+        gameScroll.setVerticalScrollBarEnabled(true);
         if (gameAgain != null) gameAgain.setVisibility(View.VISIBLE);
         if (gameSpacer != null) gameSpacer.setVisibility(View.GONE);
         if (best != null) {
@@ -3446,43 +3391,30 @@ public class MainActivity extends Activity {
         boolean show = isTrainingMode && deal != null && !closed;
         trainingActions.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) return;
-        boolean left = !trainingRemaining().isEmpty();
-        setPillEnabled(trainingRevealWordBtn, left);
+        setPillEnabled(trainingRevealWordBtn, trainingFound.size() < trainingNeeded.size());
     }
 
     private void hideTrainingDef() {
         trainingDefSeq++;
-        boolean had = !trainingDefWord.isEmpty();
+        if (!trainingDefWord.isEmpty() && trainingFoundRow != null) {
+            View chip = trainingFoundRow.findViewWithTag(trainingDefWord);
+            if (chip != null) chip.setSelected(false);
+        }
         trainingDefWord = "";
         if (trainingDefBox != null) trainingDefBox.setVisibility(View.GONE);
-        if (had && isTrainingMode && closed && gameDefPanel != null) gameDefPanel.setVisibility(View.GONE);
-        if (had) {
-            paintTrainingFound();
-            if (closed && deal != null && isTrainingMode) paintTops(deal.catalog, -1, "");
-        }
     }
 
-    /** Tap a found/revealed chip → its definition right under that list; the
-     *  same chip again closes it, another chip switches. */
-    private void showTrainingDef(String word, int pts) {
-        if (word == null || word.isEmpty()) return;
-        if (word.equals(trainingDefWord)) {
-            hideTrainingDef();
-            return;
-        }
+    /** Tapping an open chip a second time closes its definition. */
+    private void showTrainingDef(View chip, String word) {
+        boolean same = word.equals(trainingDefWord);
         hideTrainingDef();
+        if (same) return;
         trainingDefWord = word;
-        if (closed) {
-            // Final answers list: reuse the result definition panel below it.
-            if (gameDefPanel != null) gameDefPanel.setVisibility(View.VISIBLE);
-            if (deal != null) paintTops(deal.catalog, -1, "");
-            showDef(word);
-            return;
-        }
-        paintTrainingFound();
+        chip.setSelected(true);
         if (trainingDefBox == null) return;
         final int seq = ++trainingDefSeq;
         trainingDefBox.setVisibility(View.VISIBLE);
+        revealDefinition(trainingDefBox);
         if (trainingDefPos != null) trainingDefPos.setText(defHeader(word, ""));
         paintFavStar(trainingDefFav, word);
         if (trainingDefBody != null) {
@@ -3518,10 +3450,8 @@ public class MainActivity extends Activity {
         return left;
     }
 
-    /** Revealed answers stay red so they are distinct from words the player found. */
-    private int trainingChipColor(String word, boolean found) {
-        if (trainingRevealed.contains(word)) return getColor(R.color.no);
-        return 0;
+    private int trainingChipColor(String word) {
+        return getColor(trainingRevealed.contains(word) ? R.color.no : R.color.ok);
     }
 
     /** Hands over one remaining word: it counts as found so the round can end,
@@ -3533,12 +3463,11 @@ public class MainActivity extends Activity {
         Lexicon.Play pick = left.get(rnd.nextInt(left.size()));
         trainingRevealed.add(pick.word);
         trainingFound.add(pick.word);
-        trainingFoundPlays.add(0, pick);
+        addTrainingChip(pick);
         gameQ.setText("");
-        gameLive.setText("");
-        paintTrainingFound();
+        gameLive.setText(getString(R.string.training_assist, trainingRevealed.size()));
+        gameLive.setTextColor(getColor(R.color.gold));
         paintTrainingProgress();
-        paintRack();
         if (trainingRoundSolved()) finishTraining(false);
     }
 
@@ -3826,6 +3755,7 @@ public class MainActivity extends Activity {
     private void paintClearAll() {
         boolean hide = closed || gameQ == null || gameQ.getText().toString().isEmpty();
         if (gameClear != null) gameClear.setVisibility(hide ? View.GONE : View.VISIBLE);
+        setPillEnabled(findViewById(R.id.game_undo), !hide);
     }
 
     private void paintFavStar(View star, String word) {
@@ -3840,19 +3770,25 @@ public class MainActivity extends Activity {
     private void previewPlay() {
         paintClearAll();
         if (closed || deal == null) return;
-        paintRack();
         String word = Lexicon.normalize(gameQ.getText().toString());
+        paintRack(word);
         if (word.isEmpty()) {
-            gameLive.setText("");
+            gameLive.setTextColor(getColor(R.color.muted));
+            gameLive.setText(R.string.rack_tap);
             return;
         }
         Lexicon.Play hit = lex.findPlay(deal.catalog, word);
         // Combinaisons: only catalog words count, so no dictionary fallback —
         // POISE must not glow green on a 6+ round.
-        if (hit == null && !isTrainingMode) hit = lex.probe(word, deal.rack);
+        if (hit == null && !isTrainingMode) hit = lex.probeEncoded(word, deal.rack);
         // Only positive feedback while typing — the red "not in the list"
         // banner was noise; errors still show on an explicit submit.
         if (hit != null) {
+            if (isTrainingMode && trainingFound.contains(word)) {
+                gameLive.setText(R.string.already_found);
+                gameLive.setTextColor(getColor(R.color.gold));
+                return;
+            }
             Lexicon.Play best = deal.catalog.isEmpty() ? null : deal.catalog.get(0);
             boolean canDoBetter = "find".equals(gameKind) && !isTrainingMode
                     && best != null && hit.pts() < best.pts();
@@ -3911,7 +3847,7 @@ public class MainActivity extends Activity {
         if (hit == null) {
             // Curated catalogs (beginner lists) miss valid words — ATOM on a
             // TOMATO rack must be playable. Probe rack + dictionary first.
-            Lexicon.Play probed = lex.probe(word, deal.rack);
+            Lexicon.Play probed = lex.probeEncoded(word, deal.rack);
             if (probed != null) {
                 hit = probed;
                 synthetic = true;
@@ -3945,10 +3881,11 @@ public class MainActivity extends Activity {
         String vs = same ? getString(R.string.best_word) : percent >= 100
                 ? getString(R.string.tied, Lexicon.display(best.word), best.pts())
                 : getString(R.string.top_word, Lexicon.display(best.word), best.pts());
-        gamePct.setText(percent + "%");
+        gamePct.setScore(percent);
         gameBreak.setText(breakLabel(hit.word, hit.pts()));
         gameVs.setText(vs);
         gameResult.setVisibility(View.VISIBLE);
+        gameScroll.setVerticalScrollBarEnabled(true);
         if (gameAgain != null) gameAgain.setVisibility(View.VISIBLE);
         if (gameSpacer != null) gameSpacer.setVisibility(View.GONE);
         List<Lexicon.Play> tops = Lexicon.topWords(deal.catalog, hit, 5);
@@ -3966,11 +3903,7 @@ public class MainActivity extends Activity {
             paintShare(percent);
         } else if (!isCompetitiveMode) {
             paintShare(percent);
-            RemoteApi.postScore(percent, (has, avg) -> {
-                publicAverageHas = has;
-                publicAverage = avg;
-                paintGameAverage();
-            });
+            RemoteApi.postScore(percent);
         }
         HistoryStore.remember(this, hit.word, hit.pts(), "defi");
         if (competitiveMode.loggedIn()) RemoteApi.saveHistory(hit.word, hit.pts(), "defi");
@@ -3985,9 +3918,10 @@ public class MainActivity extends Activity {
 
     /** Word + points on one line, points echoing the gold tile values. */
     private CharSequence breakLabel(String word, int pts) {
-        String label = Lexicon.display(word) + " " + pts;
+        String points = getString(R.string.pts_n, pts);
+        String label = Lexicon.display(word) + "  " + points;
         SpannableString span = new SpannableString(label);
-        int at = label.length() - String.valueOf(pts).length();
+        int at = label.length() - points.length();
         span.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.gold)),
                 at, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         span.setSpan(new StyleSpan(Typeface.BOLD),
@@ -4007,13 +3941,14 @@ public class MainActivity extends Activity {
         closeLiveRow();
         paintRack();
         Lexicon.Play best = deal.catalog.isEmpty() ? null : deal.catalog.get(0);
-        gamePct.setText("—");
+        gamePct.setScore(-1);
         saveMiss("find", bestTies(), null);
         gameBreak.setText(getString(R.string.skip_done));
         gameVs.setText(best != null
-                ? getString(R.string.skip_best) + " " + Lexicon.display(best.word) + " " + best.pts()
+                ? getString(R.string.top_word, Lexicon.display(best.word), best.pts())
                 : "");
         gameResult.setVisibility(View.VISIBLE);
+        gameScroll.setVerticalScrollBarEnabled(true);
         if (gameAgain != null) gameAgain.setVisibility(View.VISIBLE);
         if (gameSpacer != null) gameSpacer.setVisibility(View.GONE);
         if (best != null) {
@@ -4047,7 +3982,7 @@ public class MainActivity extends Activity {
             CharSequence message;
             if (word.length() < 2) {
                 message = getString(R.string.need_best);
-            } else if (!lex.canSpell(word, deal.rack)) {
+            } else if (!lex.canSpellEncoded(word, deal.rack)) {
                 message = getString(R.string.not_on_rack);
             } else if (!lex.has(word)) {
                 message = getString(R.string.not_in_dict, Dict.label(this));
@@ -4070,7 +4005,7 @@ public class MainActivity extends Activity {
         gameQ.setText("");
         // No redundant "XU · 9 pts" pill: the chip and the counter already say
         // it. Only the "same rack — N left" nudge (or nothing).
-        int left = Math.max(0, trainingNeeded.size() - trainingNeededFound());
+        int left = Math.max(0, trainingNeeded.size() - trainingFound.size());
         if (!fresh) {
             gameLive.setText(getString(R.string.already_found));
             gameLive.setTextColor(getColor(R.color.no));
@@ -4080,39 +4015,30 @@ public class MainActivity extends Activity {
             gameLive.setTextColor(getColor(R.color.ok));
         }
         if (fresh) {
-            trainingFoundPlays.add(0, hit);
+            addTrainingChip(hit);
             recordActivity("training", hit.word, deal.rack, activityRoundId);
         }
-        paintTrainingFound();
         paintTrainingProgress();
         if (trainingRoundSolved()) finishTraining(true);
     }
 
-    /** Live list of this round's found words, newest first; tap = definition. */
-    private void paintTrainingFound() {
+    private void clearTrainingChips() {
         if (trainingFoundRow == null) return;
-        boolean show = isTrainingMode && !closed && !trainingFoundPlays.isEmpty();
-        trainingFoundRow.setVisibility(show ? View.VISIBLE : View.GONE);
+        trainingFoundRow.setVisibility(View.GONE);
         trainingFoundRow.removeAllViews();
-        if (!show) return;
-        for (Lexicon.Play play : trainingFoundPlays) {
-            TextView chip = Tiles.resultChip(this, play.word, play.pts(), play.jokers,
-                    trainingChipColor(play.word, true));
-            chip.setSelected(play.word.equals(trainingDefWord));
-            chip.setOnClickListener(v -> showTrainingDef(play.word, play.pts()));
-            trainingFoundRow.addView(chip);
-        }
     }
 
-    private int trainingNeededFound() {
-        int n = 0;
-        for (String word : trainingNeeded) if (trainingFound.contains(word)) n++;
-        return n;
+    /** Add the new chip without discarding every previous view or listener. */
+    private void addTrainingChip(Lexicon.Play play) {
+        TextView chip = Tiles.resultChip(this, play.word, play.pts(), play.jokers,
+                trainingChipColor(play.word));
+        chip.setOnClickListener(v -> showTrainingDef(v, play.word));
+        trainingFoundRow.addView(chip, 0);
+        trainingFoundRow.setVisibility(View.VISIBLE);
     }
 
     private boolean trainingRoundSolved() {
-        if (trainingNeeded.isEmpty()) return false;
-        return trainingFound.containsAll(trainingNeeded);
+        return !trainingNeeded.isEmpty() && trainingFound.size() == trainingNeeded.size();
     }
 
     private void finishTraining(boolean solved) {
@@ -4122,21 +4048,23 @@ public class MainActivity extends Activity {
         gameQ.setEnabled(false);
         gameForm.setVisibility(View.GONE);
         closeLiveRow();
-        paintTrainingFound();
+        clearTrainingChips();
         paintRack();
         int total = trainingNeeded.isEmpty() ? deal.catalog.size() : trainingNeeded.size();
-        int found = trainingNeededFound();
+        int found = trainingFound.size();
         int percent = Math.round(100f * found / Math.max(1, total));
-        gamePct.setText(percent + "%");
+        gamePct.setScore(percent);
         gameBreak.setText(getString(R.string.training_score, found, total));
-        gameVs.setText(solved ? R.string.training_complete : R.string.training_revealed);
+        gameVs.setText(trainingRevealed.isEmpty()
+                ? getString(solved ? R.string.training_complete : R.string.training_revealed)
+                : getString(R.string.training_assist, trainingRevealed.size()));
         gameResult.setVisibility(View.VISIBLE);
+        gameScroll.setVerticalScrollBarEnabled(true);
         if (gameAgain != null) gameAgain.setVisibility(View.VISIBLE);
         if (gameSpacer != null) gameSpacer.setVisibility(View.GONE);
         hideTrainingDef();
         // Like the web: no definition until an answer is tapped (the panel
         // otherwise still held the previous round's word).
-        if (gameDefPanel != null) gameDefPanel.setVisibility(View.GONE);
         paintTops(deal.catalog, -1, "");
         // Every word the player did not find alone (handed over in red included).
         ArrayList<Lexicon.Play> missed = new ArrayList<>();
@@ -4207,21 +4135,32 @@ public class MainActivity extends Activity {
     }
 
     private void paintTops(List<Lexicon.Play> tops, int selected, String mine) {
+        selectedAnswer = null;
         gameTop.removeAllViews();
-        int n = tops.size();
-        if (n == 0) return;
+        if (tops.isEmpty()) return;
         TextView intro = new TextView(this);
-        intro.setText(getString(R.string.result_intro) + " · " + n);
+        intro.setText(getString(isTrainingMode ? R.string.training_answers : R.string.result_intro)
+                + " · " + tops.size());
         intro.setTextColor(getColor(R.color.muted));
-        intro.setTextSize(12);
+        intro.setTextSize(13);
         intro.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         ilp.bottomMargin = dp(6);
         gameTop.addView(intro, ilp);
-        int cols = Math.min(2, n);
+        appendAnswers(tops, 0, selected, mine);
+        // During training the panel is moved below the selected answer pair.
+        if (gameDefPanel.getParent() != null) ((ViewGroup) gameDefPanel.getParent()).removeView(gameDefPanel);
+        gameTop.addView(gameDefPanel);
+        gameDefPanel.setVisibility(isTrainingMode ? View.GONE : View.VISIBLE);
+    }
+
+    /** Some training racks have hundreds of words. Inflate one page at a time. */
+    private void appendAnswers(List<Lexicon.Play> tops, int start, int selected, String mine) {
+        int end = Math.min(tops.size(), start + ANSWER_PAGE_SIZE);
+        int cols = Math.min(2, tops.size());
         LinearLayout row = null;
-        for (int i = 0; i < n; i++) {
+        for (int i = start; i < end; i++) {
             if (i % cols == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
@@ -4230,27 +4169,65 @@ public class MainActivity extends Activity {
             }
             Lexicon.Play p = tops.get(i);
             boolean found = isTrainingMode && trainingFound.contains(p.word);
-            int ink = isTrainingMode ? trainingChipColor(p.word, found) : 0;
-            boolean active = isTrainingMode ? p.word.equals(trainingDefWord) : i == selected;
-            View word = Tiles.wordRow(this, p.word, p.pts(), active, p.word.equals(mine) || found, ink);
-            final int idx = i;
-            word.setOnClickListener(v -> {
-                if (isTrainingMode) {
-                    showTrainingDef(p.word, p.pts());
-                    return;
-                }
-                paintTops(tops, idx, mine);
-                showDef(p.word);
-            });
+            int ink = found ? trainingChipColor(p.word) : 0;
+            View word = Tiles.wordRow(this, p, i == selected, p.word.equals(mine), ink);
+            if (i == selected) selectedAnswer = word;
+            word.setOnClickListener(v -> selectAnswer(v, p.word));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             if (i % cols > 0) lp.setMarginStart(dp(12));
             row.addView(word, lp);
         }
-        if (n % cols != 0 && row != null) {
+        if (end % cols != 0 && row != null) {
             LinearLayout.LayoutParams empty = new LinearLayout.LayoutParams(0, 1, 1f);
             empty.setMarginStart(dp(12));
             row.addView(new View(this), empty);
         }
+        if (end < tops.size()) {
+            TextView more = new TextView(this);
+            more.setText(getResources().getQuantityString(R.plurals.more_answers, tops.size() - end, tops.size() - end));
+            more.setBackgroundResource(R.drawable.bg_pill_quiet);
+            more.setTextColor(getColor(R.color.gold));
+            more.setGravity(Gravity.CENTER);
+            more.setFocusable(true);
+            more.setMinHeight(dp(48));
+            more.setOnClickListener(v -> {
+                gameTop.removeView(v);
+                appendAnswers(tops, end, selected, mine);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(10);
+            gameTop.addView(more, lp);
+        }
+    }
+
+    private void selectAnswer(View answer, String word) {
+        if (selectedAnswer != null) selectedAnswer.setSelected(false);
+        if (isTrainingMode) {
+            if (selectedAnswer == answer) {
+                selectedAnswer = null;
+                defSeq++;
+                gameDefPanel.setVisibility(View.GONE);
+                return;
+            }
+            gameTop.removeView(gameDefPanel);
+            int index = gameTop.indexOfChild((View) answer.getParent());
+            gameTop.addView(gameDefPanel, index + 1);
+            gameDefPanel.setVisibility(View.VISIBLE);
+        }
+        selectedAnswer = answer;
+        answer.setSelected(true);
+        showDef(word);
+        revealDefinition(gameDefPanel);
+    }
+
+    /** Keep the beginning of a definition visible even on short displays. */
+    private void revealDefinition(View panel) {
+        panel.post(() -> {
+            if (!panel.isShown()) return;
+            panel.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(48),
+                    panel.getWidth(), dp(126)), false);
+        });
     }
 
     private int defSeq = 0;
@@ -4330,7 +4307,8 @@ public class MainActivity extends Activity {
             tiles.append(Lexicon.tileGlyph(deal.rack.charAt(i)));
         }
         String score = percent != null ? getString(R.string.share_game_score, percent) : "\n";
-        waText = getString(R.string.share_game, tiles.toString(), score, lex.displayRack(deal.rack), deal.category);
+        waText = getString(R.string.share_game, tiles.toString(), score,
+                Uri.encode(lex.displayRack(deal.rack)), Uri.encode(deal.category));
         gameWa.setVisibility(View.VISIBLE);
     }
 
@@ -4359,6 +4337,7 @@ public class MainActivity extends Activity {
                     Math.round(10.0 * sum / scores.size()) / 10.0);
         }
         if (gameChart != null) {
+            gameChart.setContentDescription(getString(R.string.progress_recent));
             // One bar is not a trend: an empty pair of rails read as a broken chart.
             gameChart.setScores(spark ? scores : java.util.Collections.emptyList());
             gameChart.setVisibility(spark ? View.VISIBLE : View.INVISIBLE);
@@ -4393,8 +4372,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        cancelDraw();
+        dictionaryIo.shutdownNow();
         historyGeneration++;
         if (competitiveMode != null) competitiveMode.dispose();
+        if (rackInput != null) rackInput.dismissPicker();
+        if (reviews != null) reviews.dispose();
         dismissGameActions();
         checkHandler.removeCallbacksAndMessages(null);
         activityHandler.removeCallbacksAndMessages(null);

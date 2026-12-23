@@ -13,7 +13,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -86,6 +85,9 @@ final class ReviewScreen {
     private final TextView menuBadge;
     private final TextView alphaBtn;
     private final TextView homeAlphaBtn;
+    private final View rackControls;
+    private final View undoTile;
+    private final java.util.Random random = new java.util.Random();
 
     private List<String> session;
     private int index;
@@ -93,7 +95,7 @@ final class ReviewScreen {
     private int doneCount;
     private ReviewRules.Item cur;
     private String encRack = "";
-    private List<Lexicon.Play> catalog = new ArrayList<>();
+    private final RackInput rackInput;
     private final Set<String> found = new HashSet<>();
     private final Map<String, Integer> levels = new HashMap<>();
     private boolean hinted;
@@ -131,6 +133,7 @@ final class ReviewScreen {
         rack = act.findViewById(R.id.review_rack);
         form = act.findViewById(R.id.review_form);
         input = act.findViewById(R.id.review_q);
+        rackInput = new RackInput(act, rack, input);
         clear = act.findViewById(R.id.review_clear);
         live = act.findViewById(R.id.review_live);
         tools = act.findViewById(R.id.review_tools);
@@ -149,8 +152,18 @@ final class ReviewScreen {
         menuBadge = act.findViewById(R.id.menu_review_badge);
         alphaBtn = act.findViewById(R.id.review_alpha);
         homeAlphaBtn = act.findViewById(R.id.review_home_alpha);
+        rackControls = act.findViewById(R.id.review_controls);
+        undoTile = act.findViewById(R.id.review_undo);
+        undoTile.setOnClickListener(v -> {
+            if (cur != null && !done) rackInput.undo();
+        });
+        act.findViewById(R.id.review_shuffle).setOnClickListener(v -> {
+            if (cur == null || done) return;
+            rackInput.shuffle(isRackAlpha(), random);
+            paintRack();
+        });
         View.OnClickListener toggleAlpha = v -> {
-            boolean nextAlpha = !isRackAlpha();
+            boolean nextAlpha = v == alphaBtn ? !rackInput.sorted(isRackAlpha()) : !isRackAlpha();
             act.getSharedPreferences("verimots-prefs", Activity.MODE_PRIVATE)
                     .edit().putBoolean("rack-alpha", nextAlpha).apply();
             syncAlpha();
@@ -189,7 +202,10 @@ final class ReviewScreen {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(Editable s) {
                 paintRack();
-                if (clear != null) clear.setVisibility(s.length() > 0 && !done ? View.VISIBLE : View.GONE);
+                boolean canUndo = s.length() > 0 && !done;
+                undoTile.setEnabled(canUndo);
+                undoTile.setAlpha(canUndo ? 1f : .4f);
+                if (clear != null) clear.setVisibility(canUndo ? View.VISIBLE : View.GONE);
             }
         });
         if (clear != null) clear.setOnClickListener(v -> input.setText(""));
@@ -200,6 +216,11 @@ final class ReviewScreen {
             finish("miss");
         });
         next.setOnClickListener(v -> advance());
+    }
+
+    void dispose() {
+        seq++;
+        rackInput.dismissPicker();
     }
 
     boolean visible() {
@@ -218,14 +239,14 @@ final class ReviewScreen {
             homeAlphaBtn.setBackgroundResource(bg);
             homeAlphaBtn.setTextColor(color);
         }
-        if (alphaBtn != null) {
-            alphaBtn.setVisibility(cur != null && !done ? View.VISIBLE : View.GONE);
-            alphaBtn.setBackgroundResource(bg);
-            alphaBtn.setTextColor(color);
-        }
+        boolean sorted = rackInput.sorted(alpha);
+        rackControls.setVisibility(cur != null && !done ? View.VISIBLE : View.GONE);
+        alphaBtn.setSelected(sorted);
+        alphaBtn.setTextColor(act.getColor(sorted ? R.color.gold : R.color.muted));
     }
 
     void syncAlpha() {
+        rackInput.resetOrder();
         paintAlphaPills();
         if (cur != null) paintRack();
         if (visible() && home.getVisibility() == View.VISIBLE) paintHome();
@@ -326,6 +347,7 @@ final class ReviewScreen {
 
     void open(String banner, boolean good) {
         seq++;
+        rackInput.reset();
         cur = null;
         undo = null;
         bannerText = banner;
@@ -340,7 +362,8 @@ final class ReviewScreen {
 
     private void paintSyncLine() {
         if (syncLine == null) return;
-        syncLine.setText(!Session.loggedIn(act) ? R.string.rev_local
+        syncLine.setText(!BuildConfig.GOOGLE_SIGN_IN ? R.string.preview_reviews
+                : !Session.loggedIn(act) ? R.string.rev_local
                 : ReviewStore.lastFailed ? R.string.rev_sync_failed
                 : ReviewStore.lastSync > 0 ? R.string.rev_synced : R.string.rev_syncing);
     }
@@ -558,6 +581,7 @@ final class ReviewScreen {
             return;
         }
         cur = item;
+        rackInput.reset();
         encRack = Lexicon.normalizeRack(item.rack);
         found.clear();
         levels.clear();
@@ -574,12 +598,9 @@ final class ReviewScreen {
         // One to three words read as a goal above the rack; a long Combinaisons
         // list goes under the tools so the rack and the input stay in view.
         stage.removeView(slots);
+        slots.removeAllViews();
         int at = stage.indexOfChild(n > 3 ? hintBox : rack);
         stage.addView(slots, n > 3 ? at + 1 : at);
-        Lexicon lex = host.lexicon();
-        int min = item.combi() ? item.min : 2;
-        int max = item.combi() ? item.max : 15;
-        catalog = lex == null ? new ArrayList<>() : lex.anagrams(encRack, min, max);
         result.setVisibility(View.GONE);
         next.setVisibility(View.GONE);
         hintBox.setVisibility(View.GONE);
@@ -589,75 +610,37 @@ final class ReviewScreen {
         input.setText("");
         setLive("", 0);
         paintSlots();
-        paintRack();
         paintTools();
         if (scroll != null) scroll.post(() -> scroll.scrollTo(0, 0));
-    }
-
-    private static int[] assign(String rackCodes, String word) {
-        int[] at = new int[word.length()];
-        java.util.Arrays.fill(at, -1);
-        boolean[] used = new boolean[rackCodes.length()];
-        for (int k = 0; k < word.length(); k++) {
-            for (int i = 0; i < rackCodes.length(); i++) {
-                if (!used[i] && rackCodes.charAt(i) == word.charAt(k)) {
-                    used[i] = true;
-                    at[k] = i;
-                    break;
-                }
-            }
-        }
-        for (int k = 0; k < word.length(); k++) {
-            if (at[k] >= 0) continue;
-            for (int i = 0; i < rackCodes.length(); i++) {
-                if (!used[i] && rackCodes.charAt(i) == '?') {
-                    used[i] = true;
-                    at[k] = i;
-                    break;
-                }
-            }
-        }
-        return at;
     }
 
     private void paintRack() {
         if (cur == null) return;
         String word = Lexicon.normalize(input.getText().toString());
-        int[] at = assign(encRack, word);
-        HashSet<Integer> used = new HashSet<>();
-        for (int i : at) if (i >= 0) used.add(i);
-        Tiles.fill(rack, encRack, done ? null : used, done ? null : v -> {
-            int i = (Integer) v.getTag();
-            String typed = Lexicon.normalize(input.getText().toString());
-            int[] map = assign(encRack, typed);
-            int pos = -1;
-            for (int k = 0; k < map.length; k++) if (map[k] == i) pos = k;
-            if (pos >= 0) {
-                typed = typed.substring(0, pos) + typed.substring(pos + 1);
-            } else if (encRack.charAt(i) == '?') {
-                Toast.makeText(act, R.string.joker_type_letter, Toast.LENGTH_SHORT).show();
-                input.requestFocus();
-                return;
-            } else {
-                typed = typed + encRack.charAt(i);
-            }
-            String shownText = Lexicon.display(typed);
-            input.setText(shownText);
-            input.setSelection(shownText.length());
-        }, cur.combi() ? cur.bonus : -1, isRackAlpha());
+        rackInput.paint(host.lexicon(), encRack, word, done, cur.combi() ? cur.bonus : -1, isRackAlpha());
         paintAlphaPills();
     }
 
     private void paintSlots() {
-        slots.removeAllViews();
         boolean many = cur.targets.size() > 3;
-        for (ReviewRules.Word t : cur.targets) {
-            LinearLayout slot = new LinearLayout(act);
-            slot.setGravity(Gravity.CENTER_VERTICAL);
-            String enc = Lexicon.normalize(t.w);
+        for (int i = 0; i < cur.targets.size(); i++) {
+            ReviewRules.Word t = cur.targets.get(i);
             boolean isFound = found.contains(t.w);
             boolean open = isFound || shown;
             boolean first = levels.containsKey(t.w);
+            // Only replace a row when its hint, found or revealed state changes.
+            int state = isFound ? 3 : shown ? 2 : first ? 1 : 0;
+            View old = slots.getChildAt(i);
+            if (old != null && Integer.valueOf(state).equals(old.getTag())) continue;
+            if (old != null) slots.removeViewAt(i);
+            LinearLayout slot = new LinearLayout(act);
+            slot.setTag(state);
+            slot.setGravity(Gravity.CENTER_VERTICAL);
+            String enc = Lexicon.normalize(t.w);
+            String accessible = open ? t.w : act.getString(R.string.rev_hint_len, enc.length());
+            if (!open && first && !enc.isEmpty()) accessible += ", " +
+                    act.getString(R.string.rev_hint_first, Lexicon.tileGlyph(enc.charAt(0)));
+            slot.setContentDescription(accessible + ", " + act.getString(R.string.pts_n, t.p));
             for (int k = 0; k < enc.length(); k++) {
                 TextView cell = new TextView(act);
                 cell.setGravity(Gravity.CENTER);
@@ -691,7 +674,7 @@ final class ReviewScreen {
             pp.setMarginStart(dp(5));
             pp.setMarginEnd(dp(many ? 8 : 10));
             slot.addView(pts, pp);
-            slots.addView(slot);
+            slots.addView(slot, i);
         }
     }
 
@@ -742,8 +725,9 @@ final class ReviewScreen {
         }
         Lexicon lex = host.lexicon();
         if (lex == null) return;
-        Lexicon.Play hit = lex.findPlay(catalog, word);
-        if (hit == null) hit = lex.probe(word, encRack);
+        // Targets were checked above. A single lookup is enough to explain
+        // a valid alternative, without generating every anagram on replay.
+        Lexicon.Play hit = lex.probeEncoded(word, encRack);
         if (hit != null) {
             setLive(act.getString(R.string.rev_not_target, Lexicon.display(hit.word), hit.pts()), R.color.gold);
             return;
@@ -768,10 +752,12 @@ final class ReviewScreen {
         paintTools();
         String enc = Lexicon.normalize(target.w);
         if (level == 1) {
+            seq++;
+            hintBox.setVisibility(View.GONE);
             setLive(act.getString(R.string.rev_hint_first, Lexicon.tileGlyph(enc.charAt(0))), R.color.ok);
             return;
         }
-        final int mySeq = seq;
+        final int mySeq = ++seq;
         final ReviewRules.Word word = target;
         final String head = act.getString(R.string.training_hint_title) + " · " + act.getString(R.string.rev_hint_len, enc.length());
         hintBox.setVisibility(View.VISIBLE);
@@ -864,7 +850,7 @@ final class ReviewScreen {
     }
 
     private void showDef(String word) {
-        final int mySeq = seq;
+        final int mySeq = ++seq;
         defBox.setVisibility(View.VISIBLE);
         defHead.setText(word);
         defBody.setText(R.string.def_pending);

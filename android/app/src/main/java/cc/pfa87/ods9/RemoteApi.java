@@ -44,14 +44,16 @@ final class RemoteApi {
         appLabel = name + " (" + versionCode + ")";
     }
 
+    private static HttpURLConnection open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setRequestProperty("X-Verimots-Client", "apk");
+        return c;
+    }
+
     interface DefCb {
         void ok(String pos, String text, String url, String lemma);
 
         void empty(String message);
-    }
-
-    interface AvgCb {
-        void ok(boolean hasPlays, double average);
     }
 
     interface TrailCb {
@@ -99,7 +101,7 @@ final class RemoteApi {
             try {
                 String langQ = "&lang=" + language(lang);
                 String q = URLEncoder.encode(word == null ? "" : word, "UTF-8").replace("+", "%20");
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/define?w=" + q + langQ).openConnection();
+                HttpURLConnection c = open(HOST + "/api/define?w=" + q + langQ);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(20000);
                 c.setRequestProperty("Accept", "application/json");
@@ -141,25 +143,6 @@ final class RemoteApi {
         });
     }
 
-    static void fetchAverage(AvgCb cb) {
-        IO.execute(() -> {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/stats").openConnection();
-                auth(c);
-                c.setConnectTimeout(6000);
-                c.setReadTimeout(6000);
-                JSONObject o = new JSONObject(read(c));
-                if (o.optBoolean("ok") && o.optInt("plays") > 0) {
-                    double avg = o.optDouble("average");
-                    post(() -> cb.ok(true, avg));
-                } else post(() -> cb.ok(false, 0));
-            } catch (Exception e) {
-                DiagLog.error("net", "fetchAverage", e);
-                post(() -> cb.ok(false, 0));
-            }
-        });
-    }
-
     interface FeedbackCb {
         void ok();
         void error(String message);
@@ -181,7 +164,7 @@ final class RemoteApi {
                     String release = Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE;
                     body.put("device", release.isEmpty() ? device : device + " · Android " + release);
                 }
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/feedback").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/feedback");
                 auth(c);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(12000);
@@ -206,10 +189,10 @@ final class RemoteApi {
         });
     }
 
-    static void postScore(int percent, AvgCb cb) {
+    static void postScore(int percent) {
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/score").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/score");
                 auth(c);
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(6000);
@@ -220,10 +203,7 @@ final class RemoteApi {
                 try (OutputStream os = c.getOutputStream()) {
                     os.write(body);
                 }
-                JSONObject o = new JSONObject(read(c));
-                if (o.optBoolean("ok")) {
-                    post(() -> cb.ok(true, o.optDouble("average")));
-                }
+                read(c);
             } catch (Exception ignored) {
             }
         });
@@ -266,7 +246,7 @@ final class RemoteApi {
             try {
                 String q = "?lang=" + language(lang);
                 if (kids) q += "&kids=1";
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/trail" + q).openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/trail" + q);
                 auth(c);
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(6000);
@@ -301,7 +281,7 @@ final class RemoteApi {
                 if (kids) url += "&kids=1";
                 if (all) url += "&scope=all";
                 if (trailId != null && !trailId.isEmpty()) url += "&trailId=" + trailId;
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                HttpURLConnection c = open(url);
                 auth(c);
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(6000);
@@ -324,7 +304,7 @@ final class RemoteApi {
             try {
                 String query = "?category=" + URLEncoder.encode(category, "UTF-8")
                         + "&lang=" + language(lang) + "&scope=" + URLEncoder.encode(scope, "UTF-8");
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/board" + query).openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/board" + query);
                 auth(c);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -355,7 +335,7 @@ final class RemoteApi {
                 String lang = "any".equals(board) || Lang.supported(board) ? board : "any";
                 String query = "?category=" + URLEncoder.encode(category, "UTF-8")
                         + "&lang=" + lang + "&scope=" + URLEncoder.encode(scope, "UTF-8");
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/board" + query).openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/board" + query);
                 auth(c);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(12000);
@@ -377,7 +357,7 @@ final class RemoteApi {
         final String eventSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/activity").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/activity");
                 if (eventSession != null && !eventSession.isEmpty()) {
                     c.setRequestProperty("Cookie", "ods9_session=" + eventSession);
                 }
@@ -404,7 +384,7 @@ final class RemoteApi {
         final String requestedToken = token == null ? "" : token;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/me").openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/me");
                 auth(c, requestedToken);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -427,7 +407,7 @@ final class RemoteApi {
         if (token == null || token.isEmpty()) return;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/logout").openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/logout");
                 auth(c, token);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -445,7 +425,7 @@ final class RemoteApi {
         IO.execute(() -> {
             try {
                 String q = URLEncoder.encode(name == null ? "" : name, "UTF-8");
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/pseudo?name=" + q).openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/pseudo?name=" + q);
                 auth(c, requestSession);
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(6000);
@@ -467,7 +447,7 @@ final class RemoteApi {
         final String requestOwner = sessionOwner;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/pseudo").openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/pseudo");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(10000);
@@ -496,7 +476,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/auth/google").openConnection();
+                HttpURLConnection c = open(HOST + "/api/auth/google");
                 // Send the guest cookie along: the server moves the guest's
                 // board rows and stats onto the Google account.
                 auth(c, requestSession);
@@ -530,7 +510,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/history").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/history");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -550,7 +530,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/history").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/history");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -577,7 +557,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/reviews").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/reviews");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(12000);
@@ -606,7 +586,7 @@ final class RemoteApi {
         final String requestSession = sessionToken;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/history").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/history");
                 auth(c, requestSession);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
@@ -647,7 +627,7 @@ final class RemoteApi {
         final String scoreOwner = sessionOwner;
         IO.execute(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(HOST + "/api/game/compete").openConnection();
+                HttpURLConnection c = open(HOST + "/api/game/compete");
                 if (!scoreToken.isEmpty()) c.setRequestProperty("Cookie", "ods9_session=" + scoreToken);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);

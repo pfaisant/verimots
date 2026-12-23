@@ -16,8 +16,8 @@
     <string name="level_beginner">Principiant</string>
     <string name="level_confirmed">Avançat</string>
     <string name="study_blurb">Toca una paraula per descobrir-ne la definició.</string>
-    <string name="menu_comp_blurb">La paraula que puntua més, classificació setmanal</string>
-    <string name="menu_find_blurb">Troba el mot amb més punts</string>
+    <string name="menu_comp_blurb">Juga la teva millor paraula i puja a la classificació.</string>
+    <string name="menu_find_blurb">Busca la millor puntuació al teu ritme</string>
     <string name="menu_study_blurb">Les de 2 i 3 fitxes d’avui</string>
     <string name="board_title">Classificació de la setmana</string>
     <string name="tab_board">Rànquing</string>
@@ -74,11 +74,7 @@
     <string name="lang_es">ES</string>
     <string name="lang_switch">Llengua</string>
     <string name="tab_about_sub">Quant a</string>
-    <string name="competition">Competició</string>
-    <string name="competition_on">Competició · activa</string>
     <string name="challenge">Repte</string>
-    <string name="training">Combinacions</string>
-    <string name="training_on">Combinacions · actiu</string>
     <string name="training_all">Totes</string>
     <string name="training_seven">7 fitxes</string>
     <string name="training_eight">8 fitxes</string>
@@ -91,7 +87,7 @@
     <string name="training_complete">Totes trobades!</string>
     <string name="training_blurb">Troba totes les paraules del faristol</string>
     <string name="training_rules_title">Combinacions — les regles</string>
-    <string name="training_rules_body">Troba totes les paraules del faristol. Escriu una paraula i valida-la; les fitxes usades s’apaguen.\n\n• Totes — compten totes les paraules de 2 a 7 fitxes.\n• 7 fitxes — només compten les paraules que fan servir les 7 fitxes.\n• 8 fitxes — igual, amb un faristol de 8.\n• 7 + 1 — una paraula de 7 fitxes barrejada més una fitxa extra (vora daurada): busca les paraules de 8 fitxes.\n• Escarràs — el ? val per qualsevol lletra (0 punts).\n• Difícils — el faristol conté Ç, H, J, L·L, NY, QU, X o Z.\n• Paraules curtes — un faristol curt de 3 a 5 fitxes: només compten les paraules de 2 i 3 fitxes.\n\nAl menú Opcions de baix a la dreta, «Revela una paraula» mostra una resposta en vermell.\n\n«Mostra les respostes» acaba la ronda i ensenya la llista.\n\nLes paraules que trobis sense revelar la resposta compten a la classificació Combinacions. Les estadístiques de les rondes queden en aquest dispositiu.</string>
+    <string name="training_rules_body">Troba totes les paraules del faristol. Escriu una paraula i valida-la; les fitxes usades s’apaguen.\n\n• Totes — compten totes les paraules de 2 a 7 fitxes.\n• 7 fitxes — només compten les paraules que fan servir les 7 fitxes.\n• 8 fitxes — igual, amb un faristol de 8.\n• 7 + 1 — una paraula de 7 fitxes barrejada més una fitxa extra (vora daurada): busca les paraules de 8 fitxes.\n• Escarràs — el ? val per qualsevol lletra (0 punts).\n• Difícils — el faristol conté Ç, H, J, L·L, NY, QU, X o Z.\n• Paraules curtes — un faristol curt de 3 a 5 fitxes: només compten les paraules de 2 i 3 fitxes.\n\nAl menú ⋯ de dalt a la dreta, «Revela una paraula» mostra una resposta en vermell.\n\n«Mostra les respostes» acaba la ronda i ensenya la llista.\n\nLes paraules que trobis sense revelar la resposta compten a la classificació Combinacions. Les estadístiques de les rondes queden en aquest dispositiu.</string>
     <string name="training_revealed">Respostes mostrades</string>
     <string name="training_found">%1$s · %2$d punts</string>
     <string name="training_found_left">%1$s · %2$d punts · en queden %3$d</string>
@@ -99,8 +95,6 @@
     <string name="training_score">%1$d/%2$d paraules trobades</string>
     <string name="training_stats">%1$d/%2$d repartiments completats</string>
     <string name="training_new">Nou repartiment</string>
-    <string name="avg_empty">Mitjana —</string>
-    <string name="avg_score">Mitjana %1$s %%</string>
     <string name="chart_avg">mitj.</string>
     <string name="board_score">%1$s · %2$s</string>
     <string name="mode_exact">Exacta</string>
@@ -111,8 +105,8 @@
     <string name="len_all">Totes</string>
     <string name="rack_type_hint">Escriu A–Z o Ç, o afegeix un ?</string>
     <string name="rack_cap">%1$d fitx%2$s%3$s</string>
-    <string name="jokers_bit_one"> · 1 escarràs</string>
-    <string name="jokers_bit_n"> · %1$d escarrassos</string>
+    <string name="jokers_bit_one">1 escarràs</string>
+    <string name="jokers_bit_n">%1$d escarrassos</string>
     <string name="playable_count">%1$d paraul%2$s vàlid%2$s · ? = escarràs</string>
     <string name="no_rack_words">Cap paraula de la llista amb aquestes lletres.</string>
     <string name="letters_n">%1$d fitxes</string>
@@ -138,8 +132,8 @@
     <string name="cat_long">Paraula llarga</string>
     <string name="cat_hard">Lletres difícils</string>
     <string name="best_word">Millor paraula</string>
-    <string name="tied">Empat · %1$s %2$d</string>
-    <string name="top_word">Millor · %1$s %2$d</string>
+    <string name="tied">Empat · %1$s · %2$d punts</string>
+    <string name="top_word">Millor paraula · %1$s · %2$d punts</string>
     <string name="pts_n">%1$d punts</string>
     <string name="not_on_rack">No es forma amb aquestes lletres</string>
     <string name="need_best">Una paraula, la de més valor.</string>
@@ -152,7 +146,6 @@
     <string name="google_cancel">Inici de sessió cancel·lat</string>
     <string name="google_unavailable">Inici de sessió no disponible</string>
     <string name="ranked_as_guest">⚠ Classificat com a %1$s · toca aquí per iniciar la sessió amb Google</string>
-    <string name="not_connected_tap">⚠ Sense sessió · toca aquí per iniciar la sessió i entrar a la classificació</string>
     <string name="google_bad_token">Testimoni de Google no vàlid</string>
     <string name="score_ranked">Puntuació classificada</string>
     <string name="already_ranked">Ja ets a la classificació d’aquesta setmana</string>
@@ -163,7 +156,6 @@
     <string name="board_unavailable">Classificació no disponible</string>
     <string name="trail_unavailable">Repte no disponible</string>
     <string name="need_connection">Cal connexió</string>
-    <string name="mode_kids">Principiants</string>
     <string name="kids_hint">Pista</string>
     <string name="kids_hint_letter">Una paraula comença per %1$s</string>
     <string name="kids_hint_word">Prova %1$s</string>
@@ -205,7 +197,6 @@
     <string name="feedback_need">Escriu un missatge curt.</string>
     <string name="play_skip">Passa</string>
     <string name="skip_done">Faristol passat</string>
-    <string name="skip_best">La millor paraula era:</string>
     <string name="fav_title">Preferits</string>
     <string name="fav_empty">Encara no hi ha preferits. Toca ★ en una paraula per guardar-la.</string>
     <string name="fav_add">Afegeix als preferits</string>
@@ -216,12 +207,11 @@
     <string name="opt_words_title">Les meves paraules</string>
     <string name="opt_words_help">Paraules comprovades i jugades, més les marcades amb estrella.</string>
     <string name="training_min_cd">Longitud mínima de les paraules: %1$d fitxes</string>
-    <string name="find_goal">Guanya la paraula que puntua més — no cal fer servir totes les lletres.</string>
+    <string name="find_goal">Aconsegueix la màxima puntuació amb les fitxes que vulguis.</string>
     <string name="find_better">%1$d punts — es pot millorar</string>
     <string name="training_too_short">A partir de %1$d fitxes.</string>
     <string name="training_need_len">Cal una paraula de %1$d fitxes.</string>
     <string name="training_small">Paraules curtes</string>
-    <string name="training_mode_label">Mode de joc</string>
     <string name="training_hint">Pista</string>
     <string name="training_reveal_word">Revela una paraula</string>
     <string name="training_too_long">Fins a %1$d fitxes com a màxim.</string>
@@ -280,9 +270,9 @@
     <string name="daily_tap">Toca per comprovar</string>
     <string name="game_rules">Com funciona</string>
     <string name="bingo_rules_title">Bingo — com funciona</string>
-    <string name="bingo_rules_body">Set lletres, una paraula: guanya la que puntua més. No cal fer servir totes les lletres — una paraula de 7 fitxes dóna 50 punts extra.\n\nLa teva puntuació és el percentatge de la millor paraula possible. La classificació setmanal fa la mitjana de les teves partides.\n\nAl menú Opcions de baix a la dreta, «Passa» acaba la ronda amb 0 %. Obre la classificació des de la barra de navegació.</string>
+    <string name="bingo_rules_body">Set lletres, una paraula: guanya la que puntua més. No cal fer servir totes les lletres — una paraula de 7 fitxes dóna 50 punts extra.\n\nLa teva puntuació és el percentatge de la millor paraula possible. La classificació setmanal fa la mitjana de les teves partides.\n\nAl menú ⋯ de dalt a la dreta, «Passa» acaba la ronda amb 0 %. Obre la classificació des de la barra de navegació.</string>
     <string name="find_rules_title">Paraula oculta — com funciona</string>
-    <string name="find_rules_body">Guanya la paraula que puntua més — no cal fer servir totes les lletres. Una paraula de 7 fitxes dóna 50 punts extra.\n\nLa teva puntuació és el percentatge de la millor paraula possible. Les paraules trobades compten a la classificació.\n\nAl menú Opcions de baix a la dreta, «Rendeix-te» acaba la ronda i revela les millors paraules.</string>
+    <string name="find_rules_body">Guanya la paraula que puntua més — no cal fer servir totes les lletres. Una paraula de 7 fitxes dóna 50 punts extra.\n\nLa teva puntuació és el percentatge de la millor paraula possible. Les paraules trobades compten a la classificació.\n\nAl menú ⋯ de dalt a la dreta, «Rendeix-te» acaba la ronda i revela les millors paraules.</string>
     <string name="result_intro">Millors paraules del faristol</string>
     <string name="daily_next">Una altra paraula</string>
     <string name="menu_title">Jocs</string>
@@ -326,5 +316,8 @@
     <string name="joker_pick_clear">Treu la lletra</string>
     <string name="joker_tile_free">Escarràs — toca per triar una lletra</string>
     <string name="joker_tile_set">Escarràs = %1$s · 0 punts — toca per canviar</string>
-    <string name="joker_rack_note">Aquesta tirada té un escarràs: toca’l per triar una lletra.</string>
+    <string name="joker_rack_note">Toca l’escarràs per triar una lletra.</string>
+    <string name="lb_source_apk">Aplicació Android</string>
+    <string name="lb_source_mobile">Web mòbil</string>
+    <string name="lb_source_desktop">Web d’ordinador</string>
 </resources>

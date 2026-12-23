@@ -14,10 +14,10 @@
     <string name="menu_back">Volver</string>
     <string name="level_title">Nivel</string>
     <string name="level_beginner">Principiante</string>
-    <string name="level_confirmed">Confirmado</string>
+    <string name="level_confirmed">Avanzado</string>
     <string name="study_blurb">Toca una palabra para descubrir su definición.</string>
-    <string name="menu_comp_blurb">La palabra que más puntúa, clasificación semanal</string>
-    <string name="menu_find_blurb">Encuentra la palabra de mayor puntuación</string>
+    <string name="menu_comp_blurb">Juega tu mejor palabra y sube en la clasificación.</string>
+    <string name="menu_find_blurb">Busca la mejor puntuación a tu ritmo</string>
     <string name="menu_study_blurb">Las de 2 y 3 letras de hoy</string>
     <string name="board_title">Clasificación de la semana</string>
     <string name="tab_board">Tabla</string>
@@ -74,11 +74,7 @@
     <string name="lang_es">ES</string>
     <string name="lang_switch">Idioma</string>
     <string name="tab_about_sub">Acerca de</string>
-    <string name="competition">Competición</string>
-    <string name="competition_on">Competición · activa</string>
     <string name="challenge">Reto</string>
-    <string name="training">Combinaciones</string>
-    <string name="training_on">Combinaciones · activo</string>
     <string name="training_all">Todas</string>
     <string name="training_seven">7 letras</string>
     <string name="training_eight">8 letras</string>
@@ -97,8 +93,6 @@
     <string name="training_score">%1$d/%2$d palabras encontradas</string>
     <string name="training_stats">%1$d/%2$d repartos completados</string>
     <string name="training_new">Nuevo reparto</string>
-    <string name="avg_empty">Media —</string>
-    <string name="avg_score">Media %1$s %%</string>
     <string name="chart_avg">med.</string>
     <string name="board_score">%1$s · %2$s</string>
     <string name="mode_exact">Exacta</string>
@@ -109,8 +103,8 @@
     <string name="len_all">Todas</string>
     <string name="rack_type_hint">Escribe A–Z o Ñ, o añade un ?</string>
     <string name="rack_cap">%1$d ficha%2$s%3$s</string>
-    <string name="jokers_bit_one"> · 1 comodín</string>
-    <string name="jokers_bit_n"> · %1$d comodines</string>
+    <string name="jokers_bit_one">1 comodín</string>
+    <string name="jokers_bit_n">%1$d comodines</string>
     <string name="playable_count">%1$d palabra%2$s válida%2$s · ? = comodín</string>
     <string name="no_rack_words">Ninguna palabra de la lista con estas letras.</string>
     <string name="letters_n">%1$d letras</string>
@@ -136,8 +130,8 @@
     <string name="cat_long">Palabra larga</string>
     <string name="cat_hard">Letras difíciles</string>
     <string name="best_word">Mejor palabra</string>
-    <string name="tied">Empate · %1$s %2$d</string>
-    <string name="top_word">Mejor · %1$s %2$d</string>
+    <string name="tied">Empate · %1$s · %2$d ptos</string>
+    <string name="top_word">Mejor palabra · %1$s · %2$d ptos</string>
     <string name="pts_n">%1$d ptos</string>
     <string name="not_on_rack">No se forma con estas letras</string>
     <string name="need_best">Una palabra, la de mayor valor.</string>
@@ -150,7 +144,6 @@
     <string name="google_cancel">Inicio de sesión cancelado</string>
     <string name="google_unavailable">Inicio de sesión no disponible</string>
     <string name="ranked_as_guest">⚠ Clasificado como %1$s · toca aquí para iniciar sesión con Google</string>
-    <string name="not_connected_tap">⚠ Sin sesión · toca aquí para iniciar sesión y entrar en la clasificación</string>
     <string name="google_bad_token">Token de Google no válido</string>
     <string name="score_ranked">Puntuación clasificada</string>
     <string name="already_ranked">Ya estás en la clasificación de esta semana</string>
@@ -161,7 +154,6 @@
     <string name="board_unavailable">Clasificación no disponible</string>
     <string name="trail_unavailable">Reto no disponible</string>
     <string name="need_connection">Se necesita conexión</string>
-    <string name="mode_kids">Principiantes</string>
     <string name="kids_hint">Pista</string>
     <string name="kids_hint_letter">Una palabra empieza por %1$s</string>
     <string name="kids_hint_word">Prueba %1$s</string>
@@ -202,10 +194,9 @@
     <string name="feedback_err">No se pudo enviar. Inténtalo de nuevo.</string>
     <string name="feedback_need">Escribe un mensaje corto.</string>
     <string name="training_rules_title">Combinaciones — las reglas</string>
-    <string name="training_rules_body">Encuentra todas las palabras del atril. Escribe una palabra y valida; las fichas usadas se apagan.\n\n• Todas — cuentan todas las palabras de 2 a 7 letras.\n• 7 letras — solo cuentan las palabras que usan las 7 letras.\n• 8 letras — igual, con un atril de 8.\n• 7 + 1 — una palabra de 7 letras mezclada más una ficha extra (borde dorado): busca las palabras de 8 letras.\n• Comodín — el ? vale por cualquier letra (0 puntos).\n• Difíciles — el atril contiene J, K, Ñ, Q, W, X, Y o Z.\n• Palabras cortas — un atril corto de 3 a 5 fichas: solo cuentan las palabras de 2 y 3 letras.\n\nEn el menú Opciones de abajo a la derecha, «Revelar una palabra» muestra una respuesta en rojo.\n\n«Ver las respuestas» termina la ronda y muestra la lista.\n\nLas palabras que encuentres sin revelar la respuesta cuentan en la clasificación Combinaciones. Las estadísticas de las rondas quedan en este dispositivo.</string>
+    <string name="training_rules_body">Encuentra todas las palabras del atril. Escribe una palabra y valida; las fichas usadas se apagan.\n\n• Todas — cuentan todas las palabras de 2 a 7 letras.\n• 7 letras — solo cuentan las palabras que usan las 7 letras.\n• 8 letras — igual, con un atril de 8.\n• 7 + 1 — una palabra de 7 letras mezclada más una ficha extra (borde dorado): busca las palabras de 8 letras.\n• Comodín — el ? vale por cualquier letra (0 puntos).\n• Difíciles — el atril contiene J, K, Ñ, Q, W, X, Y o Z.\n• Palabras cortas — un atril corto de 3 a 5 fichas: solo cuentan las palabras de 2 y 3 letras.\n\nEn el menú ⋯ de arriba a la derecha, «Revelar una palabra» muestra una respuesta en rojo.\n\n«Ver las respuestas» termina la ronda y muestra la lista.\n\nLas palabras que encuentres sin revelar la respuesta cuentan en la clasificación Combinaciones. Las estadísticas de las rondas quedan en este dispositivo.</string>
     <string name="play_skip">Pasar</string>
     <string name="skip_done">Atril pasado</string>
-    <string name="skip_best">La mejor palabra era:</string>
     <string name="fav_title">Favoritos</string>
     <string name="fav_empty">Aún no hay favoritos. Toca ★ en una palabra para guardarla.</string>
     <string name="fav_add">Añadir a favoritos</string>
@@ -216,12 +207,11 @@
     <string name="opt_words_title">Mis palabras</string>
     <string name="opt_words_help">Palabras comprobadas y jugadas, más las marcadas con estrella.</string>
     <string name="training_min_cd">Longitud mínima de las palabras: %1$d letras</string>
-    <string name="find_goal">Gana la palabra que más puntúa — no hace falta usar todas las letras.</string>
+    <string name="find_goal">Consigue la máxima puntuación con las fichas que quieras.</string>
     <string name="find_better">%1$d pts — se puede mejorar</string>
     <string name="training_too_short">A partir de %1$d letras.</string>
     <string name="training_need_len">Hace falta una palabra de %1$d letras.</string>
     <string name="training_small">Palabras cortas</string>
-    <string name="training_mode_label">Modo de juego</string>
     <string name="training_hint">Pista</string>
     <string name="training_reveal_word">Revelar una palabra</string>
     <string name="training_too_long">Hasta %1$d letras como máximo.</string>
@@ -280,9 +270,9 @@
     <string name="daily_tap">Toca para comprobar</string>
     <string name="game_rules">Cómo funciona</string>
     <string name="bingo_rules_title">Bingo — cómo funciona</string>
-    <string name="bingo_rules_body">Siete letras, una palabra: gana la que más puntúa. No hace falta usar todas las letras — una palabra de 7 letras da 50 puntos extra.\n\nTu puntuación es el porcentaje de la mejor palabra posible. La clasificación semanal promedia tus partidas.\n\nEn el menú Opciones de abajo a la derecha, «Pasar» termina la ronda con 0 %. Abre la clasificación desde la barra de navegación.</string>
+    <string name="bingo_rules_body">Siete letras, una palabra: gana la que más puntúa. No hace falta usar todas las letras — una palabra de 7 letras da 50 puntos extra.\n\nTu puntuación es el porcentaje de la mejor palabra posible. La clasificación semanal promedia tus partidas.\n\nEn el menú ⋯ de arriba a la derecha, «Pasar» termina la ronda con 0 %. Abre la clasificación desde la barra de navegación.</string>
     <string name="find_rules_title">Palabra oculta — cómo funciona</string>
-    <string name="find_rules_body">Gana la palabra que más puntúa — no hace falta usar todas las letras. Una palabra de 7 letras da 50 puntos extra.\n\nTu puntuación es el porcentaje de la mejor palabra posible. Las palabras encontradas cuentan en la clasificación.\n\nEn el menú Opciones de abajo a la derecha, «Rendirse» termina la ronda y revela las mejores palabras.</string>
+    <string name="find_rules_body">Gana la palabra que más puntúa — no hace falta usar todas las letras. Una palabra de 7 letras da 50 puntos extra.\n\nTu puntuación es el porcentaje de la mejor palabra posible. Las palabras encontradas cuentan en la clasificación.\n\nEn el menú ⋯ de arriba a la derecha, «Rendirse» termina la ronda y revela las mejores palabras.</string>
     <string name="result_intro">Mejores palabras del atril</string>
     <string name="daily_next">Otra palabra</string>
     <string name="menu_title">Juegos</string>
@@ -326,5 +316,8 @@
     <string name="joker_pick_clear">Quitar la letra</string>
     <string name="joker_tile_free">Comodín — toca para elegir su letra</string>
     <string name="joker_tile_set">Comodín = %1$s · 0 puntos — toca para cambiar</string>
-    <string name="joker_rack_note">Esta tirada tiene un comodín: tócalo para elegir su letra.</string>
+    <string name="joker_rack_note">Toca el comodín para elegir su letra.</string>
+    <string name="lb_source_apk">Aplicación Android</string>
+    <string name="lb_source_mobile">Web móvil</string>
+    <string name="lb_source_desktop">Web de escritorio</string>
 </resources>

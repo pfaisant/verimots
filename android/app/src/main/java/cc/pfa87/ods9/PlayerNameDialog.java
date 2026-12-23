@@ -171,7 +171,7 @@ final class PlayerNameDialog extends Dialog {
         later.setOnClickListener(v -> dismiss());
         card.addView(later, sized(48, 8));
 
-        if (!linked) {
+        if (BuildConfig.GOOGLE_SIGN_IN && !linked) {
             TextView or = text(activity.getString(R.string.pn_or).toUpperCase(new java.util.Locale(Lang.get(activity))), 11, R.color.dim);
             or.setGravity(Gravity.CENTER);
             or.setLetterSpacing(0.12f);
@@ -183,10 +183,12 @@ final class PlayerNameDialog extends Dialog {
             });
             card.addView(google, sized(48, 10));
         }
-        TextView googleLead = text(activity.getString(linked ? R.string.pn_google_on : first ? R.string.pn_google_gate : R.string.pn_google_link), 12, R.color.muted);
-        googleLead.setGravity(Gravity.CENTER);
-        googleLead.setLineSpacing(0, 1.25f);
-        card.addView(googleLead, top(linked ? 16 : 10));
+        if (BuildConfig.GOOGLE_SIGN_IN) {
+            TextView googleLead = text(activity.getString(linked ? R.string.pn_google_on : first ? R.string.pn_google_gate : R.string.pn_google_link), 12, R.color.muted);
+            googleLead.setGravity(Gravity.CENTER);
+            googleLead.setLineSpacing(0, 1.25f);
+            card.addView(googleLead, top(linked ? 16 : 10));
+        }
 
         TextView fine = text(activity.getString(R.string.pn_fine), 11, R.color.dim);
         fine.setGravity(Gravity.CENTER);
@@ -327,6 +329,7 @@ final class PlayerNameDialog extends Dialog {
                 if ("offline".equals(error) || "too_many".equals(error)) {
                     // The check is a courtesy: with no answer, let the player try to save.
                     freeName = name;
+                    if (forced && "offline".equals(error)) later.setVisibility(View.VISIBLE);
                     say("offline".equals(error) ? R.string.pn_network : R.string.pn_rules,
                             "offline".equals(error) ? R.color.no : R.color.dim);
                     ready();

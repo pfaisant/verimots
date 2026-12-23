@@ -3,7 +3,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/felt_dark"
+    android:background="@drawable/bg_felt"
     android:orientation="vertical"
     android:paddingTop="4dp">
 
@@ -18,7 +18,6 @@
             android:id="@+id/header_identity"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:paddingEnd="0dp"
             android:gravity="center_vertical">
             <ImageButton
                 android:id="@+id/header_back"
@@ -30,7 +29,7 @@
                 android:id="@+id/mark"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:padding="6dp"
+                android:padding="2dp"
                 android:clickable="true"
                 android:focusable="true"
                 android:contentDescription="@string/app_name"
@@ -51,8 +50,26 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="@string/app_name"
-                android:textSize="20sp"
+                android:textSize="24sp"
+                android:letterSpacing="-0.025"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/header_dictionary"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_dict_button"
+                android:drawablePadding="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:textColor="@color/ink"
+                android:textSize="12sp" />
+            <ImageButton
+                android:id="@+id/game_options"
+                style="@style/IconAction"
+                android:src="@drawable/ic_more"
+                android:visibility="gone"
+                android:contentDescription="@string/game_options_label" />
         </LinearLayout>
 
         <TextView
@@ -116,6 +133,7 @@
         <TextView
             android:id="@+id/tab_board"
             style="@style/Tab"
+            android:layout_weight="1.16"
             android:drawableTop="@drawable/ic_tab_board"
             android:text="@string/tab_board" />
 

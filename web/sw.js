@@ -4,7 +4,7 @@ const SHELL = [
   './index.html',
   './leaderboard.html',
   './leaderboard',
-  './leaderboard.js?v=20261123-v1',
+  './leaderboard.js?v=20261130-v1',
   './icons.js?v=165',
   './activity.js?v=165',
   './app.css?v=20261123-v1',

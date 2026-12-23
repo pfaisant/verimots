@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/game_stage"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:background="@drawable/bg_rack_table"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="16dp"
+    android:paddingBottom="12dp">
+
+    <LinearLayout
+        android:id="@+id/rack_heading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="16dp"
+        android:paddingHorizontal="3dp">
+        <TextView style="@style/SectionLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/rack_title"
+            android:textAllCaps="true"
+            android:textColor="@color/gold"
+            android:letterSpacing="0.12" />
+        <LinearLayout
+            android:id="@+id/rack_meter"
+            android:orientation="horizontal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical" />
+        <TextView android:id="@+id/rack_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/ink"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/game_rack"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center"
+        android:minHeight="48dp"
+        android:orientation="horizontal" />
+    <View android:layout_width="match_parent" android:layout_height="5dp"
+        android:layout_marginTop="3dp"
+        android:background="@drawable/bg_rack_ledge" />
+
+    <TextView
+        android:id="@+id/joker_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:text="@string/joker_rack_note"
+        android:textColor="@color/muted"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/game_entry"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/game_rack_tools"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView android:id="@+id/game_shuffle" style="@style/RackControl"
+                android:drawableStart="@drawable/ic_shuffle"
+                android:drawablePadding="8dp"
+                android:maxLines="1"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeMaxTextSize="14sp"
+                android:text="@string/rack_shuffle" />
+            <TextView android:id="@+id/game_alpha" style="@style/RackControl"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/rack_sort"
+                android:text="@string/rack_alpha" />
+            <Space android:layout_width="0dp" android:layout_weight="1" android:layout_height="1dp" />
+            <ImageButton android:id="@+id/game_undo" style="@style/IconAction"
+                android:background="@drawable/bg_rack_control"
+                android:src="@drawable/ic_undo_tile"
+                android:contentDescription="@string/rack_undo" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/game_form"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical">
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="52dp">
+
+                <EditText
+                    android:id="@+id/game_q"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_game_input"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:hint="@string/play_hint"
+                    android:imeOptions="actionDone|flagNoExtractUi"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapCharacters|textNoSuggestions"
+                    android:letterSpacing="0.08"
+                    android:maxLength="24"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="48dp"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/dim"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/game_clear"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="2dp"
+                    android:background="@drawable/bg_icon_action"
+                    android:contentDescription="@string/clear"
+                    android:visibility="gone"
+                    style="@style/IconAction"
+                    android:src="@drawable/ic_clear"
+                    android:padding="12dp" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/game_go"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_gold_btn"
+                android:contentDescription="@string/validate"
+                android:padding="12dp"
+                android:src="@drawable/ic_check" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Keep a stable baseline below the field as the word changes. -->
+    <LinearLayout
+        android:id="@+id/game_live_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:minHeight="32dp"
+        android:gravity="center"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/game_live"
+            android:accessibilityLiveRegion="polite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="3"
+            android:textColor="@color/dim"
+            android:textSize="13.5sp" />
+    </LinearLayout>
+</LinearLayout>

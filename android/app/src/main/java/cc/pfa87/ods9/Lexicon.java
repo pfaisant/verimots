@@ -8,10 +8,13 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Comparator;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.PriorityQueue;
 import java.util.Random;
 import java.util.Set;
 import java.util.TimeZone;
@@ -126,7 +129,7 @@ public final class Lexicon {
         }
     }
 
-    private static Lexicon instance;
+    private static volatile Lexicon instance;
     private final String lang;
     private final String dict;
     private final String edition;
@@ -134,48 +137,46 @@ public final class Lexicon {
     private final int[] val;
     private final int[] bag;
     private final boolean[] hardMask = new boolean[ALPHABET.length()];
-    private final HashSet<String> set = new HashSet<>();
+    // Reuse the strings in the length buckets. A sorted array of references avoids
+    // a hash table entry per word (over 600,000 for RLA) for one lookup per edit.
+    private final ArrayList<String> lookup = new ArrayList<>();
+    // Only index lengths used by the games. Longer checker queries still work
+    // without paying for masks on the several hundred thousand longer words.
+    private final long[][] tileMasks = new long[9][];
+    private final ArrayList<String> hardSevens = new ArrayList<>();
+    private final ArrayList<String> discoverPool = new ArrayList<>();
     @SuppressWarnings("unchecked")
     private final ArrayList<String>[] byLen = new ArrayList[16];
     private final Random rng = new Random();
-    private int count;
     private ArrayList<String> bingo;
     private ArrayList<String> bingoRich;
     private ArrayList<String> longWords;
     private ArrayList<String> longRich;
     private ArrayList<String> hard;
 
-    public static synchronized Lexicon get(Context ctx) throws IOException {
-        return get(ctx, Dict.get(ctx));
-    }
-
-    public static synchronized Lexicon get(Context ctx, String dictOrLang) throws IOException {
-        return get(ctx, dictOrLang, null);
-    }
-
-    /** editionOverride forces a Spanish tile set (ranked play is always FISE). */
-    public static synchronized Lexicon get(Context ctx, String dictOrLang, String editionOverride) throws IOException {
+    /** Load without changing the tile rules of the visible screen. Only
+     *  accepted requests publish a dictionary, on the main thread. */
+    static Lexicon load(Context ctx, String dictOrLang, String editionOverride) throws IOException {
         String dict = Dict.normalize(dictOrLang);
         if (dict.isEmpty()) dict = Dict.defaultFor(dictOrLang);
         String wanted = Dict.langOf(dict);
         String edition = !Lang.ES.equals(wanted) ? Dict.ES_FISE
                 : editionOverride != null ? editionOverride : Dict.esEdition(ctx);
-        if (instance == null || !wanted.equals(instance.lang) || !dict.equals(instance.dict)
-                || !edition.equals(instance.edition)) {
-            instance = new Lexicon(ctx.getApplicationContext(), wanted, dict, edition);
-        }
-        return instance;
+        Lexicon current = instance;
+        if (current != null && dict.equals(current.dict) && edition.equals(current.edition)) return current;
+        return new Lexicon(openLexicon(ctx.getApplicationContext(), dict), wanted, dict, edition);
+    }
+
+    Lexicon activate() {
+        instance = this;
+        return this;
     }
 
     public String edition() {
         return edition;
     }
 
-    public static synchronized boolean ready() {
-        return instance != null;
-    }
-
-    private Lexicon(Context ctx, String lang, String dict, String edition) throws IOException {
+    Lexicon(InputStream raw, String lang, String dict, String edition) throws IOException {
         this.lang = lang;
         this.dict = dict;
         this.edition = edition;
@@ -188,19 +189,41 @@ public final class Lexicon {
         String hardSet = ca ? HARD_CA : na ? HARD_ES_NA : es ? HARD_ES : HARD_DEFAULT;
         for (int i = 0; i < hardSet.length(); i++) hardMask[letterIndex(hardSet.charAt(i))] = true;
         for (int i = 0; i < byLen.length; i++) byLen[i] = new ArrayList<>();
-        InputStream raw = openLexicon(ctx, dict);
         try (BufferedReader r = new BufferedReader(new InputStreamReader(raw, StandardCharsets.UTF_8), 64 * 1024)) {
             String line;
             while ((line = r.readLine()) != null) {
                 if (line.isEmpty()) continue;
                 String word = ca ? encodeCa(line) : es ? encode(line, chTile) : line;
                 if (word.length() < 2 || word.length() > 15) continue;
-                set.add(word);
-                count++;
+                lookup.add(word);
                 // FISE has no K/W tiles and a blank may not stand for them: such
                 // words stay checkable but never enter racks, deals or anagrams.
                 if (!unplayable(word)) byLen[word.length()].add(word);
             }
+        }
+        // ES/CA digraph folding changes the sort order. Keep byLen in file
+        // order for daily study and parity with the web word of the day.
+        lookup.sort(null);
+        lookup.trimToSize();
+        for (int len = 2; len < tileMasks.length; len++) {
+            ArrayList<String> words = byLen[len];
+            long[] masks = new long[words.size()];
+            for (int i = 0; i < words.size(); i++) {
+                String word = words.get(i);
+                long mask = 0;
+                int score = 0;
+                for (int j = 0; j < len; j++) {
+                    int index = letterIndex(word.charAt(j));
+                    if (index < 0) continue;
+                    mask |= 1L << index;
+                    score += val[index];
+                }
+                masks[i] = mask;
+                // Prepare the daily discovery list in the same traversal,
+                // preserving length and file order without a first-tap scan.
+                if (len >= 5 && score >= 9) discoverPool.add(word);
+            }
+            tileMasks[len] = masks;
         }
         buildPools();
     }
@@ -331,8 +354,8 @@ public final class Lexicon {
      */
     public String displayRack(String encoded) {
         if (encoded == null) return "";
-        // Catalan runs never re-merge, and '·' would read as half an L·L tile.
-        if (Lang.CA.equals(lang)) return display(encoded);
+        // Only Spanish racks need separators between adjacent single tiles.
+        if (!Lang.ES.equals(lang)) return display(encoded);
         StringBuilder b = new StringBuilder(encoded.length() + 6);
         for (int i = 0; i < encoded.length(); i++) {
             String glyph = tileGlyph(encoded.charAt(i));
@@ -354,23 +377,22 @@ public final class Lexicon {
     }
 
     private static InputStream openLexicon(Context ctx, String dict) throws IOException {
-        String gz = Dict.CSW.equals(dict) ? "data/yawl.txt.gz"
-                : Dict.WOW24.equals(dict) ? "data/wow24.txt.gz"
-                : Dict.RLA.equals(dict) ? "data/rla-es.txt.gz"
-                : Dict.DISC.equals(dict) ? "data/disc-ca.txt.gz" : "data/ods9.txt.gz";
-        String plain = Dict.CSW.equals(dict) ? "data/yawl.txt"
-                : Dict.WOW24.equals(dict) ? "data/wow24.txt"
-                : Dict.RLA.equals(dict) ? "data/rla-es.txt"
-                : Dict.DISC.equals(dict) ? "data/disc-ca.txt" : "data/ods9.txt";
+        String name = Dict.CSW.equals(dict) ? "yawl"
+                : Dict.WOW24.equals(dict) ? "wow24"
+                : Dict.RLA.equals(dict) ? "rla-es"
+                : Dict.DISC.equals(dict) ? "disc-ca" : "ods9";
+        String path = "data/" + name + ".txt";
+        // The Android asset merger expands .gz sources before APK compression.
+        // Prefer that path so a normal load does not throw a missing-file error.
         try {
-            return new GZIPInputStream(ctx.getAssets().open(gz));
-        } catch (IOException e) {
-            return ctx.getAssets().open(plain);
+            return ctx.getAssets().open(path);
+        } catch (java.io.FileNotFoundException e) {
+            return new GZIPInputStream(ctx.getAssets().open(path + ".gz"));
         }
     }
 
     public int size() {
-        return count;
+        return lookup.size();
     }
 
     public List<String> wordsOfLength(int len) {
@@ -401,14 +423,14 @@ public final class Lexicon {
     }
 
     public boolean has(String word) {
-        return set.contains(word);
+        return word != null && Collections.binarySearch(lookup, word) >= 0;
     }
 
     public List<String> find(String mode, String query, int limit) {
         ArrayList<String> out = new ArrayList<>();
         if (query == null || query.length() < 1) return out;
         int cap = Math.max(1, limit);
-        for (int len = 2; len < byLen.length && out.size() < cap; len++) {
+        for (int len = Math.max(2, query.length()); len < byLen.length && out.size() < cap; len++) {
             for (String w : byLen[len]) {
                 boolean hit = false;
                 if ("prefix".equals(mode)) hit = w.startsWith(query);
@@ -422,8 +444,14 @@ public final class Lexicon {
         return out;
     }
 
+    private static final int[] LETTER_INDEX = new int[256];
+    static {
+        Arrays.fill(LETTER_INDEX, -1);
+        for (int i = 0; i < ALPHABET.length(); i++) LETTER_INDEX[ALPHABET.charAt(i)] = i;
+    }
+
     private static int letterIndex(char ch) {
-        return ALPHABET.indexOf(ch);
+        return ch < LETTER_INDEX.length ? LETTER_INDEX[ch] : -1;
     }
 
     public static int letterScore(char ch) {
@@ -448,39 +476,22 @@ public final class Lexicon {
         return points(word, jokers);
     }
 
-    /** Word of the day: deterministic for a given key (Paris date + list),
-     *  5–8 letters and worth at least 9 points so there is something to read. */
-    private ArrayList<String> discoverPool;
-
-    private ArrayList<String> discoverPool() {
-        if (discoverPool != null) return discoverPool;
-        ArrayList<String> pool = new ArrayList<>();
-        for (int len = 5; len <= 8 && len < byLen.length; len++) {
-            for (String w : byLen[len]) if (scoreWord(w, null) >= 9) pool.add(w);
-        }
-        discoverPool = pool;
-        return pool;
-    }
-
     /** A random word to discover (5–8 letters, ≥ 9 points). */
     public String randomWord() {
-        ArrayList<String> pool = discoverPool();
-        if (pool.isEmpty()) return null;
-        return pool.get(rng.nextInt(pool.size()));
+        return discoverPool.isEmpty() ? null : pick(discoverPool);
     }
 
     /** Same pick as dailyWord() in dashboard/s/worker.js: FNV-1a of the key,
      *  plus `step` candidates skipped for having no usable definition. */
     public String dailyWord(String key, int step) {
-        ArrayList<String> pool = discoverPool();
-        if (pool.isEmpty()) return null;
+        if (discoverPool.isEmpty()) return null;
         int h = 0x811c9dc5;
         for (int i = 0; i < key.length(); i++) {
             h ^= key.charAt(i);
             h *= 16777619;
         }
-        int idx = (int) (((h & 0xffffffffL) + Math.max(0, step)) % pool.size());
-        return pool.get(idx);
+        int idx = (int) (((h & 0xffffffffL) + Math.max(0, step)) % discoverPool.size());
+        return discoverPool.get(idx);
     }
 
     public static int scoreWord(String word, Set<Integer> jokers) {
@@ -494,14 +505,14 @@ public final class Lexicon {
     }
 
     public static String normalize(String raw) {
-        return normalize(raw, false);
+        return normalize(raw, false, instance);
     }
 
     public static String normalizeRack(String raw) {
-        return normalize(raw, true);
+        return normalize(raw, true, instance);
     }
 
-    private static String normalize(String raw, boolean keepBlanks) {
+    private static String normalize(String raw, boolean keepBlanks, Lexicon instance) {
         boolean es = instance != null && "es".equals(instance.lang);
         boolean ca = instance != null && Lang.CA.equals(instance.lang);
         String composed = java.text.Normalizer.normalize(
@@ -552,109 +563,146 @@ public final class Lexicon {
      * playable: ATOM on a TOMATO rack was wrongly refused before.
      */
     public boolean canSpell(String rawWord, String rack) {
-        String word = normalize(rawWord, false);
-        String r = normalizeRack(rack);
-        if (word.length() < 2 || unplayable(word)) return false;
-        int[] counts = new int[ALPHABET.length()];
-        int blanks = 0;
-        for (int i = 0; i < r.length(); i++) {
-            char c = r.charAt(i);
-            if (c == '?') {
-                blanks++;
-                continue;
-            }
-            int idx = letterIndex(c);
-            if (idx >= 0) counts[idx]++;
-        }
-        return formable(word, counts, blanks) != null;
+        return canSpellEncoded(normalize(rawWord, false, this), normalize(rack, true, this));
+    }
+
+    boolean canSpellEncoded(String word, String rack) {
+        return word.length() >= 2 && !unplayable(word) && new Rack(rack).match(word, val) != null;
     }
 
     public Play probe(String rawWord, String rack) {
-        String word = normalize(rawWord, false);
-        String r = normalizeRack(rack);
+        return probeEncoded(normalize(rawWord, false, this), normalize(rack, true, this));
+    }
+
+    /** A dealt rack is already encoded. Normalizing it again can merge two
+     *  adjacent Spanish L tiles into a single LL after a shuffle. */
+    Play probeEncoded(String word, String rack) {
         if (word.length() < 2 || !has(word) || unplayable(word)) return null;
-        int[] counts = new int[ALPHABET.length()];
-        int blanks = 0;
-        for (int i = 0; i < r.length(); i++) {
-            char c = r.charAt(i);
-            if (c == '?') {
-                blanks++;
-                continue;
+        return new Rack(rack).match(word, val);
+    }
+
+    private static final int[] NO_JOKERS = new int[0];
+    private static final Comparator<Play> BEST_FIRST = Comparator.comparingInt(Play::pts).reversed()
+            .thenComparingInt(p -> -p.word.length()).thenComparing(p -> p.word);
+
+    /** One scratch buffer per query, never shared between threads. */
+    private static final class Rack {
+        final int[] counts = new int[ALPHABET.length()];
+        int blanks;
+        int size;
+        long mask;
+
+        Rack(String tiles) {
+            for (int i = 0; i < tiles.length(); i++) {
+                char ch = tiles.charAt(i);
+                if (ch == '?' || ch == '.' || ch == '*') {
+                    blanks++;
+                } else {
+                    int index = letterIndex(ch);
+                    if (index < 0) continue;
+                    counts[index]++;
+                    mask |= 1L << index;
+                }
+                size++;
             }
-            int idx = letterIndex(c);
-            if (idx >= 0) counts[idx]++;
         }
-        int[] jokers = formable(word, counts, blanks);
-        if (jokers == null) return null;
-        Set<Integer> jk = new HashSet<>();
-        for (int j : jokers) jk.add(j);
-        return new Play(word, scoreWord(word, jk), jokers);
+
+        // Consume real tiles first, then blanks. Restore even the partial
+        // prefix on failure so the next candidate starts with the same rack.
+        Play match(String word, int[] values) {
+            int spent = 0;
+            int score = 0;
+            int blankPositions = 0;
+            int used = 0;
+            while (used < word.length()) {
+                int index = letterIndex(word.charAt(used));
+                if (index < 0) break;
+                if (counts[index] > 0) {
+                    score += values[index];
+                } else {
+                    if (spent == blanks) break;
+                    blankPositions |= 1 << used;
+                    spent++;
+                }
+                counts[index]--;
+                used++;
+            }
+            for (int i = 0; i < used; i++) counts[letterIndex(word.charAt(i))]++;
+            if (used != word.length()) return null;
+            int[] jokers = spent == 0 ? NO_JOKERS : new int[spent];
+            for (int i = 0; i < spent; i++) {
+                jokers[i] = Integer.numberOfTrailingZeros(blankPositions);
+                blankPositions &= blankPositions - 1;
+            }
+            return new Play(word, score, jokers);
+        }
+    }
+
+    private void scanRack(String tiles, int minLen, int maxLen, java.util.function.Consumer<Play> accept) {
+        Rack rack = new Rack(tiles);
+        int hi = Math.min(byLen.length - 1, Math.min(maxLen, rack.size));
+        int lo = Math.max(2, minLen);
+        for (int len = hi; len >= lo; len--) {
+            List<String> words = byLen[len];
+            long[] masks = len < tileMasks.length ? tileMasks[len] : null;
+            for (int i = 0; i < words.size(); i++) {
+                // Each distinct missing letter costs at least one joker.
+                // The full match below still checks repeated letters.
+                if (masks != null && Long.bitCount(masks[i] & ~rack.mask) > rack.blanks) continue;
+                Play play = rack.match(words.get(i), val);
+                if (play != null) accept.accept(play);
+            }
+        }
     }
 
     public List<Play> anagrams(String rack, int minLen, int maxLen) {
-        int[] counts = new int[ALPHABET.length()];
-        int blanks = 0;
-        int tiles = 0;
-        for (int i = 0; i < rack.length(); i++) {
-            char ch = rack.charAt(i);
-            if (ch == '?' || ch == '.' || ch == '*') {
-                blanks++;
-                tiles++;
-            } else {
-                int index = letterIndex(ch);
-                if (index < 0) continue;
-                counts[index]++;
-                tiles++;
-            }
-        }
-        int hi = Math.min(maxLen, tiles);
-        int lo = Math.max(2, minLen);
         ArrayList<Play> all = new ArrayList<>();
-        for (int len = hi; len >= lo; len--) {
-            for (String word : byLen[len]) {
-                int[] jokers = formable(word, counts, blanks);
-                if (jokers == null) continue;
-                HashSet<Integer> jk = new HashSet<>();
-                for (int j : jokers) jk.add(j);
-                all.add(new Play(word, points(word, jk), jokers));
-            }
-        }
-        Collections.sort(all, (a, b) -> {
-            int d = b.pts() - a.pts();
-            if (d != 0) return d;
-            d = b.word.length() - a.word.length();
-            if (d != 0) return d;
-            return a.word.compareTo(b.word);
-        });
+        scanRack(rack, minLen, maxLen, all::add);
+        all.sort(BEST_FIRST);
         return all;
     }
 
-    private static int[] formable(String word, int[] counts, int blanks) {
-        int[] used = new int[ALPHABET.length()];
-        int need = 0;
-        int[] jk = new int[word.length()];
-        for (int i = 0; i < word.length(); i++) {
-            int c = letterIndex(word.charAt(i));
-            if (c < 0) return null;
-            used[c]++;
-            if (used[c] > counts[c]) {
-                if (need >= blanks) return null;
-                jk[need++] = i;
+    /** The checker renders at most 40 words per length. Keep exact counts
+     *  without retaining or sorting thousands of hidden wildcard matches. */
+    static final class Matches {
+        final int[] counts = new int[16];
+        final List<List<Play>> groups = new ArrayList<>(16);
+        int total;
+    }
+
+    Matches rackMatches(String rack, int minLen, int maxLen, int limit) {
+        Matches result = new Matches();
+        List<PriorityQueue<Play>> groups = new ArrayList<>(16);
+        for (int i = 0; i < 16; i++) groups.add(new PriorityQueue<>(BEST_FIRST.reversed()));
+        scanRack(rack, minLen, maxLen, p -> {
+            int len = p.word.length();
+            result.counts[len]++;
+            result.total++;
+            PriorityQueue<Play> group = groups.get(len);
+            if (group.size() < limit) group.add(p);
+            else if (limit > 0 && BEST_FIRST.compare(p, group.peek()) < 0) {
+                group.poll();
+                group.add(p);
             }
+        });
+        for (PriorityQueue<Play> group : groups) {
+            ArrayList<Play> visible = new ArrayList<>(group);
+            visible.sort(BEST_FIRST);
+            result.groups.add(visible);
         }
-        if (need == 0) return new int[0];
-        int[] out = new int[need];
-        System.arraycopy(jk, 0, out, 0, need);
-        return out;
+        return result;
     }
 
     private void buildPools() {
-        bingo = new ArrayList<>(byLen[7]);
-        longWords = new ArrayList<>(byLen[6]);
+        bingo = byLen[7];
+        longWords = byLen[6];
         bingoRich = new ArrayList<>();
         longRich = new ArrayList<>();
         hard = new ArrayList<>();
-        for (String w : bingo) if (points(w, null) >= 12) bingoRich.add(w);
+        for (String w : bingo) {
+            if (points(w, null) >= 12) bingoRich.add(w);
+            if (usesHard(w, null)) hardSevens.add(w);
+        }
         for (String w : longWords) if (points(w, null) >= 11) longRich.add(w);
         for (int len = 3; len <= 5; len++) {
             for (String w : byLen[len]) {
@@ -664,10 +712,10 @@ public final class Lexicon {
     }
 
     private boolean usesHard(String word, int[] jokers) {
-        boolean[] jk = new boolean[word.length()];
-        if (jokers != null) for (int j : jokers) if (j >= 0 && j < jk.length) jk[j] = true;
+        int blanks = 0;
+        if (jokers != null) for (int j : jokers) blanks |= 1 << j;
         for (int i = 0; i < word.length(); i++) {
-            if (jk[i]) continue;
+            if ((blanks & (1 << i)) != 0) continue;
             char ch = word.charAt(i);
             int index = letterIndex(ch);
             if (index >= 0 && hardMask[index]) return true;
@@ -731,11 +779,7 @@ public final class Lexicon {
         int target = "eight".equals(preset) || "plusOne".equals(preset) ? 8 : 7;
         List<String> base = byLen[target];
         if (base == null || base.isEmpty()) return challenge();
-        ArrayList<String> source = new ArrayList<>();
-        if ("hard".equals(preset)) {
-            for (String word : base) if (usesHard(word, null)) source.add(word);
-        }
-        if (source.isEmpty()) source.addAll(base);
+        List<String> source = "hard".equals(preset) && !hardSevens.isEmpty() ? hardSevens : base;
         for (int attempt = 0; attempt < 40; attempt++) {
             String seed = pick(source);
             String rack = seed;
@@ -821,46 +865,39 @@ public final class Lexicon {
 
     public Deal fromRack(String rack, String seed) {
         // Racks arrive in display form; a '·' keeps two single tiles apart.
-        String tiles = normalizeRack(rack).replace("?", "");
-        if (tiles.length() < 2) return challenge();
+        String normalized = normalize(rack, true, this);
+        // Preserve legal shared blanks. Bound externally supplied racks to the
+        // bag limit so a link cannot request every possible seven-letter word.
         int max = seed.isEmpty() ? 7 : 8;
-        if (tiles.length() > max) tiles = tiles.substring(0, max);
+        StringBuilder letters = new StringBuilder(max);
+        int blanks = 0;
+        for (int i = 0; i < normalized.length() && letters.length() < max; i++) {
+            char c = normalized.charAt(i);
+            if (c == '?' && ++blanks > 2) continue;
+            letters.append(c);
+        }
+        String tiles = letters.toString();
+        if (tiles.length() < 2 || tiles.equals("??")) return challenge();
         List<Play> catalog = seed.isEmpty()
                 ? anagrams(tiles, 2, tiles.length())
                 : kidsAnagrams(tiles);
-        return new Deal(seed.isEmpty() ? guessCategory(tiles) : "kids", tiles, catalog, normalize(seed));
+        return new Deal(seed.isEmpty() ? guessCategory(tiles, catalog) : "kids", tiles, catalog, normalize(seed, false, this));
     }
 
     private List<Play> kidsAnagrams(String rack) {
-        int[] counts = new int[ALPHABET.length()];
-        int tiles = 0;
-        for (int i = 0; i < rack.length(); i++) {
-            char ch = rack.charAt(i);
-            int index = letterIndex(ch);
-            if (index >= 0) {
-                counts[index]++;
-                tiles++;
-            }
-        }
+        Rack tiles = new Rack(rack);
         ArrayList<Play> out = new ArrayList<>();
         HashSet<String> seen = new HashSet<>();
         for (String word : kidsWords()) {
-            if (word.length() < 3 || word.length() > tiles || !seen.add(word)) continue;
-            if (formable(word, counts, 0) == null) continue;
-            out.add(new Play(word, points(word, null), new int[0]));
+            if (word.length() < 3 || word.length() > tiles.size || !seen.add(word)) continue;
+            Play play = tiles.match(word, val);
+            if (play != null) out.add(play);
         }
-        Collections.sort(out, (a, b) -> {
-            int d = b.pts() - a.pts();
-            if (d != 0) return d;
-            d = b.word.length() - a.word.length();
-            if (d != 0) return d;
-            return a.word.compareTo(b.word);
-        });
+        out.sort(BEST_FIRST);
         return out;
     }
 
-    private String guessCategory(String tiles) {
-        List<Play> cat = anagrams(tiles, 2, tiles.length());
+    private String guessCategory(String tiles, List<Play> cat) {
         if (!cat.isEmpty() && cat.get(0).word.length() == 7) return "bingo";
         if (tiles.length() <= 5) return "hard";
         if (!cat.isEmpty() && cat.get(0).word.length() >= 6) return "long";

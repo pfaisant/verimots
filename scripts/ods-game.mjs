@@ -1070,6 +1070,7 @@ function publicEntry(entry, rank) {
     word: entry.word || null,
     pts: entry.pts || null,
     timestamp: entry.timestamp,
+    source: Object.hasOwn(entry, 'source') ? entry.source : null,
   }
 }
 
@@ -1091,11 +1092,200 @@ function sortBoard(board) {
 
 const BOARD_LANGS = ['fr', 'en', 'es', 'ca']
 
+const PLAYER_PLATFORMS = ['apk', 'mobile', 'desktop']
+
+/** Prefer an explicit client (header, then body), otherwise the User-Agent. */
+export function playerPlatform(req, body) {
+  const header = String(req?.headers?.['x-verimots-client'] || '').toLowerCase()
+  const fromBody = String(body?.client || '').toLowerCase()
+  if (PLAYER_PLATFORMS.includes(header)) return header
+  if (PLAYER_PLATFORMS.includes(fromBody)) return fromBody
+  const ua = String(req?.headers?.['user-agent'] || '')
+  if (/Dalvik\//.test(ua)) return 'apk'
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? 'mobile' : 'desktop'
+}
+
+function emptySourceTally() {
+  return Object.fromEntries(PLAYER_PLATFORMS.map((p) => [p, { count: 0, at: null }]))
+}
+
+function addSource(tally, platform, count, timestamp) {
+  if (!PLAYER_PLATFORMS.includes(platform) || !(count > 0) || !Number.isFinite(count)) return
+  const row = tally[platform] || (tally[platform] = { count: 0, at: null })
+  row.count += count
+  if (timestamp && (!row.at || timestamp > row.at)) row.at = timestamp
+}
+
+export function dominantSource(tally) {
+  let best = 0
+  for (const p of PLAYER_PLATFORMS) best = Math.max(best, Number(tally?.[p]?.count) || 0)
+  if (best <= 0) return null
+  const tied = PLAYER_PLATFORMS.filter((p) => (Number(tally?.[p]?.count) || 0) === best)
+  if (tied.length === 1) return tied[0]
+  let latest = null
+  let latestAt = ''
+  let clash = false
+  for (const p of tied) {
+    const at = tally[p]?.at || ''
+    if (!at) continue
+    if (!latestAt || at > latestAt) {
+      latest = p
+      latestAt = at
+      clash = false
+    } else if (at === latestAt) clash = true
+  }
+  return clash || !latest ? null : latest
+}
+
+function ledgerPlatforms(sub, day, players) {
+  if (!players?.since || !day || day < players.since) return []
+  const list = players?.days?.[day]?.[sub]
+  return Array.isArray(list) ? list.filter((p) => PLAYER_PLATFORMS.includes(p)) : []
+}
+
+function attributeRemainder(tally, sub, day, remainder, timestamp, players) {
+  if (!(remainder > 0)) return
+  const plats = ledgerPlatforms(sub, day, players)
+  if (plats.length === 1) addSource(tally, plats[0], remainder, timestamp)
+}
+
+function attributeCompeteSlice(tally, sub, day, slice, players) {
+  if (!slice) return
+  const plays = Math.max(1, Number(slice.plays) || 1)
+  const at = slice.timestamp
+  let accounted = 0
+  if (slice.platforms && typeof slice.platforms === 'object' && !Array.isArray(slice.platforms)) {
+    for (const p of PLAYER_PLATFORMS) {
+      const n = Number(slice.platforms[p]) || 0
+      if (n > 0) {
+        addSource(tally, p, n, at)
+        accounted += n
+      }
+    }
+  } else if (PLAYER_PLATFORMS.includes(slice.platform)) {
+    addSource(tally, slice.platform, plays, at)
+    return
+  }
+  attributeRemainder(tally, sub, day, Math.max(0, plays - accounted), at, players)
+}
+
+function weekPeriodOf(day) {
+  return trailPeriod(isoWeekTrailId(new Date(`${day}T12:00:00Z`)))
+}
+
+function competeEntryInScope(day, { scope, range, day: onlyDay, weekPeriod } = {}) {
+  if (range) return inBoardRange(day, range)
+  if (onlyDay) return day === onlyDay
+  if (scope === 'all') return true
+  if (weekPeriod) return weekPeriodOf(day) === trailPeriod(weekPeriod)
+  if (scope === 'week') return weekPeriodOf(day) === trailPeriod(todayTrailId())
+  return true
+}
+
+function attributeWeekAggregate(tally, sub, entry, weekPeriod, players) {
+  const plays = Math.max(1, Number(entry.plays) || 1)
+  const at = entry.timestamp
+  if (PLAYER_PLATFORMS.includes(entry.platform)) {
+    addSource(tally, entry.platform, plays, at)
+    return
+  }
+  if (entry.platforms && typeof entry.platforms === 'object' && !Array.isArray(entry.platforms)) {
+    let accounted = 0
+    for (const p of PLAYER_PLATFORMS) {
+      const n = Number(entry.platforms[p]) || 0
+      if (n > 0) {
+        addSource(tally, p, n, at)
+        accounted += n
+      }
+    }
+    if (accounted >= plays) return
+    attributeRemainder(tally, sub, null, 0, at, players)
+    if (accounted) return
+  }
+  const want = trailPeriod(weekPeriod || '')
+  const seen = new Set()
+  if (want && players?.since) {
+    for (const d of Object.keys(players.days || {})) {
+      if (d < players.since || weekPeriodOf(d) !== want) continue
+      for (const p of ledgerPlatforms(sub, d, players)) seen.add(p)
+    }
+  }
+  if (seen.size === 1) addSource(tally, [...seen][0], plays, at)
+}
+
+function addCompeteEntryToTally(tally, entry, players, opts = {}) {
+  if (!entry?.sub) return
+  const sub = entry.sub
+  if (entry.days && Object.keys(entry.days).length) {
+    let any = false
+    for (const [day, slice] of Object.entries(entry.days)) {
+      if (!(Number(slice?.plays) > 0)) continue
+      if (!competeEntryInScope(day, opts)) continue
+      attributeCompeteSlice(tally, sub, day, slice, players)
+      any = true
+    }
+    if (any) return
+  }
+  const dated = entry.timestamp && Number.isFinite(new Date(entry.timestamp).getTime())
+    ? parisDateString(new Date(entry.timestamp))
+    : (/^\d{4}-\d{2}-\d{2}$/.test(opts.weekPeriod || '') ? opts.weekPeriod : null)
+  if (dated) {
+    if (!competeEntryInScope(dated, opts)) return
+    attributeCompeteSlice(tally, sub, dated, entry, players)
+    return
+  }
+  if (opts.range || opts.day) return
+  if (opts.scope === 'all' || opts.scope === 'week' || opts.weekPeriod) {
+    attributeWeekAggregate(tally, sub, entry, opts.weekPeriod || todayTrailId(), players)
+  }
+}
+
+function activityDayInScope(date, scope) {
+  if (scope === 'all') return true
+  const range = boardDateRange(scope)
+  if (range) return inBoardRange(date, range)
+  if (scope === 'day') return date === parisDateString()
+  return isoWeekTrailId(new Date(`${date}T12:00:00Z`)) === todayTrailId()
+}
+
+function addActivityToTally(tally, sub, user, category, lang, scope, players) {
+  const days = user?.activity?.days || {}
+  for (const [date, categories] of Object.entries(days)) {
+    if (!activityDayInScope(date, scope)) continue
+    const row = categories?.[category]?.[lang]
+    const need = Number(row?.count) || 0
+    if (need <= 0) continue
+    let accounted = 0
+    if (row.platforms && typeof row.platforms === 'object') {
+      for (const p of PLAYER_PLATFORMS) {
+        const n = Number(row.platforms[p]) || 0
+        if (n > 0) {
+          addSource(tally, p, n, row.timestamp)
+          accounted += n
+        }
+      }
+    } else {
+      for (const ev of user.activity?.recent || []) {
+        if (ev.category !== category || ev.lang !== lang || !PLAYER_PLATFORMS.includes(ev.platform) || !ev.at) continue
+        if (parisDateString(new Date(ev.at)) !== date) continue
+        addSource(tally, ev.platform, 1, ev.at)
+        accounted += 1
+      }
+    }
+    attributeRemainder(tally, sub, date, Math.max(0, need - accounted), row.timestamp, players)
+  }
+}
+
+function sourceFromTally(tally) {
+  return dominantSource(tally)
+}
+
+
 function anyPublicEntry(entry, rank, extra = {}) {
   return { ...publicEntry(entry, rank), lang: entry.lang, ...extra }
 }
 
-async function recordCompete(trailId, sub, pseudo, scored) {
+async function recordCompete(trailId, sub, pseudo, scored, platform) {
   return withBoardLock(async () => {
   await loadLeaderboards()
   if (!(await getMe(sub))) return { ok: false, error: 'user_not_found' }
@@ -1121,7 +1311,7 @@ async function recordCompete(trailId, sub, pseudo, scored) {
       word: scored.pass ? prev.word : scored.word,
       pts: scored.pass ? prev.pts : scored.pts,
       timestamp: stamp,
-      days: addDayPlay(prev.days, stamp, scored),
+      days: addDayPlay(prev.days, stamp, scored, platform),
     }
   } else {
     board.entries.push({
@@ -1133,7 +1323,7 @@ async function recordCompete(trailId, sub, pseudo, scored) {
       word: scored.word,
       pts: scored.pts,
       timestamp: stamp,
-      days: addDayPlay({}, stamp, scored),
+      days: addDayPlay({}, stamp, scored, platform),
     })
   }
   sortBoard(board)
@@ -1156,6 +1346,7 @@ async function recordCompete(trailId, sub, pseudo, scored) {
 async function getLeaderboard(trailId, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
+    const players = await loadPlayers()
     const board = Object.hasOwn(leaderboards, trailId) ? leaderboards[trailId] : null
     const hidden = await unpublishedSubs()
     const waiting = pendingName(hidden, sessionSub)
@@ -1164,20 +1355,28 @@ async function getLeaderboard(trailId, sessionSub = null) {
     }
     sortBoard(board)
     const entries = board.entries.filter((e) => !hidden.has(e.sub))
-    const top = entries.slice(0, 50).map((e, i) => publicEntry(e, i + 1))
+    const publish = (e, i) => {
+      const tally = emptySourceTally()
+      addCompeteEntryToTally(tally, e, players, { scope: 'week', weekPeriod: trailId })
+      return publicEntry({ ...e, source: sourceFromTally(tally) }, i + 1)
+    }
+    const top = entries.slice(0, 50).map((e, i) => publish(e, i))
     let me = null
     if (sessionSub) {
       const idx = entries.findIndex((e) => e.sub === sessionSub)
-      if (idx !== -1) me = publicEntry(entries[idx], idx + 1)
+      if (idx !== -1) me = publish(entries[idx], idx)
     }
     return { ok: true, trailId, scope: 'week', lang: trailLang(trailId), total: entries.length, top, me, ...waiting }
   })
 }
 
-function addDayPlay(days, stamp, scored) {
+function addDayPlay(days, stamp, scored, platform) {
   const key = parisDateString(new Date(stamp))
   const next = { ...(days && typeof days === 'object' ? days : {}) }
   const prev = next[key]
+  const platforms = { ...(prev?.platforms && typeof prev.platforms === 'object' ? prev.platforms : {}) }
+  if (PLAYER_PLATFORMS.includes(platform)) platforms[platform] = (Number(platforms[platform]) || 0) + 1
+  const stamped = Object.keys(platforms).length ? platforms : undefined
   if (!prev) {
     next[key] = {
       plays: 1,
@@ -1186,6 +1385,7 @@ function addDayPlay(days, stamp, scored) {
       word: scored.pass ? null : scored.word,
       pts: scored.pass ? 0 : scored.pts,
       timestamp: stamp,
+      ...(stamped ? { platforms: stamped } : {}),
     }
     return next
   }
@@ -1199,6 +1399,7 @@ function addDayPlay(days, stamp, scored) {
     word: scored.pass ? prev.word : scored.word,
     pts: scored.pass ? prev.pts : scored.pts,
     timestamp: stamp,
+    ...(stamped ? { platforms: stamped } : {}),
   }
   return next
 }
@@ -1216,6 +1417,8 @@ function daySlice(entry, day) {
       word: stored.word,
       pts: stored.pts,
       timestamp: stored.timestamp,
+      ...(stored.platforms ? { platforms: stored.platforms } : {}),
+      ...(stored.platform ? { platform: stored.platform } : {}),
     }
   }
   if (Number(entry?.plays || 1) === 1 && entry?.timestamp && parisDateString(new Date(entry.timestamp)) === day) {
@@ -1241,11 +1444,16 @@ async function getDayBoard(lang, kids, sessionSub = null) {
     const day = parisDateString()
     const trailId = todayTrailId(lang, kids)
     const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const entries = []
     for (const entry of leaderboards[trailId]?.entries || []) {
       if (hidden.has(entry.sub)) continue
       const slice = daySlice(entry, day)
-      if (slice) entries.push(slice)
+      if (slice) {
+        const tally = emptySourceTally()
+        attributeCompeteSlice(tally, entry.sub, day, slice, players)
+        entries.push({ ...slice, source: sourceFromTally(tally) })
+      }
     }
     const board = { entries }
     sortBoard(board)
@@ -1264,6 +1472,7 @@ async function getAnyDayBoard(kids, sessionSub = null) {
     await loadLeaderboards()
     const day = parisDateString()
     const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const entries = []
     for (const lang of BOARD_LANGS) {
       const source = leaderboards[todayTrailId(lang, kids)]
@@ -1271,7 +1480,11 @@ async function getAnyDayBoard(kids, sessionSub = null) {
       for (const entry of source.entries) {
         if (hidden.has(entry.sub)) continue
         const slice = daySlice(entry, day)
-        if (slice) entries.push({ ...slice, lang })
+        if (slice) {
+          const tally = emptySourceTally()
+          attributeCompeteSlice(tally, entry.sub, day, slice, players)
+          entries.push({ ...slice, lang, source: sourceFromTally(tally) })
+        }
       }
     }
     const board = { entries }
@@ -1304,11 +1517,16 @@ async function getAnyLeaderboard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const entries = []
     for (const lang of BOARD_LANGS) {
       const board = leaderboards[todayTrailId(lang, kids)]
       if (!board?.entries?.length) continue
-      for (const entry of board.entries) if (!hidden.has(entry.sub)) entries.push({ ...entry, lang })
+      for (const entry of board.entries) if (!hidden.has(entry.sub)) {
+        const tally = emptySourceTally()
+        addCompeteEntryToTally(tally, entry, players, { scope: 'week', weekPeriod: todayTrailId(lang, kids) })
+        entries.push({ ...entry, lang, source: sourceFromTally(tally) })
+      }
     }
     const board = { entries }
     sortBoard(board)
@@ -1329,6 +1547,7 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const agg = new Map()
     let weeks = 0
     for (const [id, board] of Object.entries(leaderboards)) {
@@ -1339,10 +1558,11 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
         if (!e?.sub || hidden.has(e.sub)) continue
         const plays = Math.max(1, Number(e.plays) || 1)
         const sum = Number.isFinite(Number(e.sumPercent)) ? Number(e.sumPercent) : (Number(e.percent) || 0) * plays
-        const row = agg.get(e.sub) || { sub: e.sub, pseudo: e.pseudo, plays: 0, sumPercent: 0, word: null, pts: 0, timestamp: null, weeks: 0 }
+        const row = agg.get(e.sub) || { sub: e.sub, pseudo: e.pseudo, plays: 0, sumPercent: 0, word: null, pts: 0, timestamp: null, weeks: 0, _tally: emptySourceTally() }
         row.plays += plays
         row.sumPercent += sum
         row.weeks += 1
+        addCompeteEntryToTally(row._tally, e, players, { scope: 'all', weekPeriod: id })
         if (e.word && (Number(e.pts) || 0) >= (row.pts || 0)) {
           row.word = e.word
           row.pts = Number(e.pts) || 0
@@ -1356,7 +1576,7 @@ async function getGeneralBoard(lang, kids, sessionSub = null) {
     }
     const board = { entries: [...agg.values()] }
     sortBoard(board)
-    const pub = (e, i) => ({ ...publicEntry(e, i + 1), weeks: e.weeks })
+    const pub = (e, i) => ({ ...publicEntry({ ...e, source: sourceFromTally(e._tally) }, i + 1), weeks: e.weeks })
     const top = board.entries.slice(0, 100).map(pub)
     let me = null
     if (sessionSub) {
@@ -1373,6 +1593,7 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
   return withBoardLock(async () => {
     await loadLeaderboards()
     const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const agg = new Map()
     const periods = new Set()
     for (const [id, source] of Object.entries(leaderboards)) {
@@ -1397,10 +1618,12 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
           pts: 0,
           timestamp: null,
           weeks: 0,
+          _tally: emptySourceTally(),
         }
         row.plays += plays
         row.sumPercent += sum
         row.weeks += 1
+        addCompeteEntryToTally(row._tally, entry, players, { scope: 'all', weekPeriod: id })
         if (entry.word && (Number(entry.pts) || 0) >= (row.pts || 0)) {
           row.word = entry.word
           row.pts = Number(entry.pts) || 0
@@ -1414,7 +1637,7 @@ async function getAnyGeneralBoard(kids, sessionSub = null) {
     }
     const board = { entries: [...agg.values()] }
     sortBoard(board)
-    const publish = (entry, index) => anyPublicEntry(entry, index + 1, { weeks: entry.weeks })
+    const publish = (entry, index) => anyPublicEntry({ ...entry, source: sourceFromTally(entry._tally) }, index + 1, { weeks: entry.weeks })
     const top = board.entries.slice(0, 100).map(publish)
     const mine = sessionSub
       ? board.entries
@@ -1499,12 +1722,23 @@ async function validateActivity(body) {
   return result
 }
 
-function addActivityCount(target, category, lang, count, timestamp) {
+function addActivityCount(target, category, lang, count, timestamp, platform, morePlatforms) {
   target[category] ||= {}
   const previous = target[category][lang]
+  const platforms = { ...(previous?.platforms && typeof previous.platforms === 'object' ? previous.platforms : {}) }
+  if (morePlatforms && typeof morePlatforms === 'object') {
+    for (const p of PLAYER_PLATFORMS) {
+      const n = Number(morePlatforms[p]) || 0
+      if (n > 0) platforms[p] = (Number(platforms[p]) || 0) + n
+    }
+  }
+  if (PLAYER_PLATFORMS.includes(platform) && count > 0) {
+    platforms[platform] = (Number(platforms[platform]) || 0) + count
+  }
   target[category][lang] = {
     count: (Number(previous?.count) || 0) + count,
     timestamp: previous?.timestamp && previous.timestamp > timestamp ? previous.timestamp : timestamp,
+    ...(Object.keys(platforms).length ? { platforms } : {}),
   }
 }
 
@@ -1534,9 +1768,9 @@ async function recordActivity(sub, event) {
     }
     if (recent.length >= MAX_ACTIVITY_RECENT) return { status: 429, error: 'activity_limit' }
     const day = parisDateString()
-    addActivityCount(activity.totals, event.category, event.lang, 1, stamp)
+    addActivityCount(activity.totals, event.category, event.lang, 1, stamp, event.platform)
     activity.days[day] ||= {}
-    addActivityCount(activity.days[day], event.category, event.lang, 1, stamp)
+    addActivityCount(activity.days[day], event.category, event.lang, 1, stamp, event.platform)
     activity.recent = [...recent, { ...event, at: stamp }]
     // Day/week views use current buckets; retain a year for future summaries.
     const oldDay = parisDateString(new Date(Date.now() - 400 * 86400_000))
@@ -1566,12 +1800,13 @@ function inBoardRange(day, range) {
 // update. Legacy daily entries and single-play entries have a known date.
 function rangeSlices(entry, period, range) {
   if (entry.days && Object.keys(entry.days).length) {
-    return Object.entries(entry.days).filter(([day, row]) => inBoardRange(day, range) && row?.plays > 0).map(([, row]) => row)
+    return Object.entries(entry.days).filter(([day, row]) => inBoardRange(day, range) && row?.plays > 0).map(([day, row]) => ({ ...row, day }))
   }
-  if (inBoardRange(period, range)) return [entry]
+  if (inBoardRange(period, range)) return [{ ...entry, day: period }]
   if (Number(entry.plays || 1) === 1 && entry.timestamp) {
     const stamp = new Date(entry.timestamp)
-    if (Number.isFinite(stamp.getTime()) && inBoardRange(parisDateString(stamp), range)) return [entry]
+    const day = parisDateString(stamp)
+    if (Number.isFinite(stamp.getTime()) && inBoardRange(day, range)) return [{ ...entry, day }]
   }
   return []
 }
@@ -1581,6 +1816,7 @@ async function getRollingBoard(lang, kids, scope, sessionSub) {
     await loadLeaderboards()
     const range = boardDateRange(scope)
     const hidden = await unpublishedSubs()
+    const players = await loadPlayers()
     const rows = new Map()
     for (const [id, source] of Object.entries(leaderboards)) {
       const rowLang = trailLang(id), period = trailPeriod(id)
@@ -1590,7 +1826,7 @@ async function getRollingBoard(lang, kids, scope, sessionSub) {
         if (!entry.sub || hidden.has(entry.sub)) continue
         for (const slice of rangeSlices(entry, period, range)) {
           const key = `${rowLang}\0${entry.sub}`
-          const row = rows.get(key) || { sub: entry.sub, pseudo: entry.pseudo, lang: rowLang, plays: 0, sumPercent: 0, timestamp: null }
+          const row = rows.get(key) || { sub: entry.sub, pseudo: entry.pseudo, lang: rowLang, plays: 0, sumPercent: 0, timestamp: null, _tally: emptySourceTally() }
           const plays = Math.max(1, Number(slice.plays) || 1)
           row.plays += plays
           row.sumPercent += Number.isFinite(Number(slice.sumPercent)) ? Number(slice.sumPercent) : (Number(slice.percent) || 0) * plays
@@ -1600,12 +1836,13 @@ async function getRollingBoard(lang, kids, scope, sessionSub) {
             row.pts = slice.pts || 0
             row.pseudo = entry.pseudo
           }
+          attributeCompeteSlice(row._tally, entry.sub, slice.day || period, slice, players)
           rows.set(key, row)
         }
       }
     }
     const entries = [...rows.values()].sort(compareBoardEntries)
-    const publish = (entry, index) => anyPublicEntry(entry, index + 1)
+    const publish = (entry, index) => anyPublicEntry({ ...entry, source: sourceFromTally(entry._tally) }, index + 1)
     const mine = entries.flatMap((entry, index) => entry.sub === sessionSub ? [publish(entry, index)] : [])
     return { ok: true, trailId: scope, scope, lang, kids, total: entries.length, top: entries.slice(0, 100).map(publish), me: mine[0] || null, mine, ...range, ...pendingName(hidden, sessionSub) }
   })
@@ -1631,6 +1868,7 @@ function activitySlice(activity, category, lang, scope) {
 async function getActivityBoard(category, lang, scope, sessionSub) {
   return withAuthLock(async () => {
     await loadAuthDb()
+    const players = await loadPlayers()
     const entries = []
     let trackingSince = null
     for (const [sub, user] of Object.entries(authDb.users)) {
@@ -1638,7 +1876,11 @@ async function getActivityBoard(category, lang, scope, sessionSub) {
       if (unpublished(user)) continue
       for (const rowLang of lang === 'any' ? BOARD_LANGS : [lang]) {
         const row = activitySlice(user.activity, category, rowLang, scope)
-        if (row?.count > 0) entries.push({ sub, pseudo: user.name || 'Anonyme', lang: rowLang, count: row.count, timestamp: row.timestamp })
+        if (row?.count > 0) {
+          const tally = emptySourceTally()
+          addActivityToTally(tally, sub, user, category, rowLang, scope, players)
+          entries.push({ sub, pseudo: user.name || 'Anonyme', lang: rowLang, count: row.count, timestamp: row.timestamp, source: sourceFromTally(tally) })
+        }
       }
     }
     return publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, needsName: unpublished(authDb.users[sessionSub]) })
@@ -1647,7 +1889,7 @@ async function getActivityBoard(category, lang, scope, sessionSub) {
 
 function publishCountBoard(entries, { category, lang, scope, sessionSub, trackingSince, unit = 'words', needsName: waiting = false }) {
   entries.sort((a, b) => b.count - a.count || new Date(a.timestamp || 0) - new Date(b.timestamp || 0) || a.pseudo.localeCompare(b.pseudo))
-  const publish = ({ sub, ...row }, index) => ({ ...row, rank: index + 1, unit })
+  const publish = ({ sub, ...row }, index) => ({ ...row, rank: index + 1, unit, source: row.source ?? null })
   const mine = entries.map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => entry.sub === sessionSub)
     .map(({ entry, index }) => publish(entry, index))
@@ -1724,6 +1966,35 @@ async function getCombinedBoard(lang, scope, sessionSub) {
         add(entry.sub, rowLang, category, Math.max(1, Number(slice.plays) || 1), slice.timestamp, entry.pseudo)
       }
     }
+    const players = await loadPlayers()
+    const ranged = boardDateRange(scope)
+    for (const row of entries.values()) {
+      const tally = emptySourceTally()
+      const user = authDb.users[row.sub]
+      for (const category of ACTIVITY_CATEGORIES) {
+        addActivityToTally(tally, row.sub, user, category, row.lang, scope, players)
+      }
+      for (const [id, board] of Object.entries(leaderboards)) {
+        const period = trailPeriod(id)
+        const daily = /^\d{4}-\d{2}-\d{2}$/.test(period)
+        if (!daily && !isWeekPeriod(id)) continue
+        if (trailLang(id) !== row.lang) continue
+        const periodWeek = daily ? isoWeekTrailId(new Date(`${period}T12:00:00Z`)) : period
+        if (scope === 'week' && periodWeek !== week) continue
+        const opts = ranged
+          ? { scope, range: ranged }
+          : scope === 'day'
+            ? { scope, day: parisDateString() }
+            : scope === 'all'
+              ? { scope: 'all', weekPeriod: id }
+              : { scope: 'week', weekPeriod: id }
+        for (const entry of board?.entries || []) {
+          if (entry.sub !== row.sub) continue
+          addCompeteEntryToTally(tally, entry, players, opts)
+        }
+      }
+      row.source = sourceFromTally(tally)
+    }
     return publishCountBoard([...entries.values()], {
       category: 'combined', unit: 'activities', lang, scope, sessionSub, trackingSince,
       needsName: unpublished(authDb.users[sessionSub]),
@@ -1740,7 +2011,7 @@ function mergeGuestActivity(user, guest) {
     for (const category of ACTIVITY_CATEGORIES) {
       for (const lang of BOARD_LANGS) {
         const row = input?.[category]?.[lang]
-        if (row?.count > 0) addActivityCount(out, category, lang, row.count, row.timestamp)
+        if (row?.count > 0) addActivityCount(out, category, lang, row.count, row.timestamp, null, row.platforms)
       }
     }
   }
@@ -2303,6 +2574,15 @@ export function seedLeaderboardForTests(trailId, entries = []) {
   leaderboards[trailId] = { entries: structuredClone(entries), updatedAt: null }
 }
 
+export function seedPlayersForTests({ since, days } = {}) {
+  playersDb = {
+    version: 1,
+    since: since || parisDateString(),
+    days: days && typeof days === 'object' ? structuredClone(days) : {},
+  }
+}
+
+
 export function sessionCookieForTests(sub) {
   cachedSessionSecret = process.env.SESSION_SECRET || 'test-session-secret'
   return 'ods9_session=' + signSession(sub)
@@ -2315,17 +2595,10 @@ export function sessionCookieForTests(sub) {
 // which identities played (a lookup, a find/training word or a Bingo play) and
 // from where: the APK (HttpURLConnection sends "Dalvik/…"), a phone browser or a
 // desktop browser. Only counts leave this module.
-const PLAYER_PLATFORMS = ['apk', 'mobile', 'desktop']
 const PLAYER_RETAIN_DAYS = 400
 let playersDb = null
 let playersSave = Promise.resolve()
 let playersTimer = null
-
-export function playerPlatform(req) {
-  const ua = String(req?.headers?.['user-agent'] || '')
-  if (/Dalvik\//.test(ua)) return 'apk'
-  return /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? 'mobile' : 'desktop'
-}
 
 async function loadPlayers() {
   if (playersDb) return playersDb
@@ -2627,8 +2900,9 @@ export async function handleOdsGame(req, res, url, helpers) {
         json(res, 400, { ok: false, error: event.error }, { 'Cache-Control': 'no-store' }, req.method)
         return true
       }
-      const result = await recordActivity(sub, event)
-      if (!result.error) await notePlayer(sub, playerPlatform(req))
+      const platform = playerPlatform(req, body)
+      const result = await recordActivity(sub, { ...event, platform })
+      if (!result.error) await notePlayer(sub, platform)
       const { status = 200, ...payload } = result
       json(res, status, { ok: !result.error, ...payload }, { 'Cache-Control': 'no-store' }, req.method)
     } catch (err) {
@@ -2687,8 +2961,9 @@ export async function handleOdsGame(req, res, url, helpers) {
         return true
       }
       const pseudo = user.name || 'Anonyme'
-      const result = await recordCompete(trailId, sessionSub, pseudo, scored)
-      if (result.ok) await notePlayer(sessionSub, playerPlatform(req))
+      const platform = playerPlatform(req, body)
+      const result = await recordCompete(trailId, sessionSub, pseudo, scored, platform)
+      if (result.ok) await notePlayer(sessionSub, platform)
       json(
         res,
         result.ok ? 200 : 400,

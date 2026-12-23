@@ -469,6 +469,17 @@ final class LeaderboardDialog extends Dialog {
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setPadding(dp(10), 0, dp(8), 0);
         line.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        int sourceIcon = sourceIcon(entry.optString("source", ""));
+        if (sourceIcon != 0) {
+            ImageView source = new ImageView(activity);
+            source.setImageResource(sourceIcon);
+            source.setImageTintList(ColorStateList.valueOf(activity.getColor(R.color.dim)));
+            source.setContentDescription(sourceLabel(entry.optString("source", "")));
+            LinearLayout.LayoutParams sourceParams = new LinearLayout.LayoutParams(dp(14), dp(14));
+            sourceParams.setMarginEnd(dp(8));
+            sourceParams.gravity = Gravity.CENTER_VERTICAL;
+            line.addView(source, sourceParams);
+        }
         TextView value = text("", 16, R.color.gold);
         value.setText(scoreText(entry));
         value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
@@ -486,7 +497,9 @@ final class LeaderboardDialog extends Dialog {
             extra.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(extra);
         }
+        String sourceName = sourceLabel(entry.optString("source", ""));
         card.setContentDescription(rank + ". " + entry.optString("pseudo") + ", " + valueWithUnit(entry)
+                + (sourceName.isEmpty() ? "" : ". " + sourceName)
                 + (sub.isEmpty() ? "" : ". " + sub));
         list.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View divider = new View(activity);
@@ -677,5 +690,19 @@ final class LeaderboardDialog extends Dialog {
         view.setTooltipText(activity.getString(description));
         return view;
     }
+    private int sourceIcon(String source) {
+        if ("apk".equals(source)) return R.drawable.ic_source_apk;
+        if ("mobile".equals(source)) return R.drawable.ic_source_mobile;
+        if ("desktop".equals(source)) return R.drawable.ic_source_desktop;
+        return 0;
+    }
+
+    private String sourceLabel(String source) {
+        if ("apk".equals(source)) return activity.getString(R.string.lb_source_apk);
+        if ("mobile".equals(source)) return activity.getString(R.string.lb_source_mobile);
+        if ("desktop".equals(source)) return activity.getString(R.string.lb_source_desktop);
+        return "";
+    }
+
     private int dp(int value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }
 }

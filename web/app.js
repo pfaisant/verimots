@@ -1,4 +1,4 @@
-import { mountLeaderboard } from './leaderboard.js?v=20261123-v1'
+import { mountLeaderboard } from './leaderboard.js?v=20261130-v1'
 import { polishIcons, icon } from './icons.js?v=165'
 import { activityId, recordActivity } from './activity.js?v=165'
 import { initGame, parseRack, readRackAlpha, setRackAlpha, linkifyDef, backBtn, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=165'

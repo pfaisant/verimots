@@ -16,8 +16,8 @@
     <string name="level_beginner">Débutant</string>
     <string name="level_confirmed">Confirmé</string>
     <string name="study_blurb">Touchez un mot pour découvrir sa définition.</string>
-    <string name="menu_comp_blurb">Le mot le plus payant, classement de la semaine</string>
-    <string name="menu_find_blurb">Trouve le mot qui rapporte le plus</string>
+    <string name="menu_comp_blurb">Joue ton meilleur mot et grimpe au classement.</string>
+    <string name="menu_find_blurb">Cherche le meilleur score à ton rythme</string>
     <string name="menu_study_blurb">Les 2 et 3 lettres du jour</string>
     <string name="board_title">Classement de la semaine</string>
     <string name="tab_board">Classement</string>
@@ -74,11 +74,7 @@
     <string name="lang_es">ES</string>
     <string name="lang_switch">Langue</string>
     <string name="tab_about_sub">À propos</string>
-    <string name="competition">Compétition</string>
-    <string name="competition_on">Compétition · on</string>
     <string name="challenge">Défi</string>
-    <string name="training">Combinaisons</string>
-    <string name="training_on">Combinaisons · on</string>
     <string name="training_all">Tous</string>
     <string name="training_seven">7 lettres</string>
     <string name="training_eight">8 lettres</string>
@@ -91,7 +87,7 @@
     <string name="training_complete">Tous trouvés !</string>
     <string name="training_blurb">Trouve tous les mots du tirage</string>
     <string name="training_rules_title">Combinaisons — les règles</string>
-    <string name="training_rules_body">Trouve tous les mots du tirage. Tape un mot puis valide ; les tuiles utilisées se grisent.\n\n• Tous — tous les mots de 2 à 7 lettres comptent.\n• 7 lettres — seuls les mots qui utilisent les 7 lettres comptent.\n• 8 lettres — pareil, avec un tirage de 8.\n• 7 + 1 — un mot de 7 lettres mélangé plus une lettre bonus (encadrée d’or) : cherche les mots de 8 lettres.\n• Joker — le ? remplace n’importe quelle lettre (0 point).\n• Difficiles — le tirage contient J, K, Q, W, X, Y ou Z.\n• Petits mots — un tirage court de 3 à 5 lettres : seuls les mots de 2 et 3 lettres comptent.\n\nDans le menu Options en bas à droite, « Dévoiler un mot » affiche une réponse en rouge.\n\n« Voir les réponses » termine la manche et révèle la liste.\n\nLes mots trouvés sans dévoiler la réponse comptent dans le classement Combinaisons. Les statistiques des manches restent sur cet appareil.</string>
+    <string name="training_rules_body">Trouve tous les mots du tirage. Tape un mot puis valide ; les tuiles utilisées se grisent.\n\n• Tous — tous les mots de 2 à 7 lettres comptent.\n• 7 lettres — seuls les mots qui utilisent les 7 lettres comptent.\n• 8 lettres — pareil, avec un tirage de 8.\n• 7 + 1 — un mot de 7 lettres mélangé plus une lettre bonus (encadrée d’or) : cherche les mots de 8 lettres.\n• Joker — le ? remplace n’importe quelle lettre (0 point).\n• Difficiles — le tirage contient J, K, Q, W, X, Y ou Z.\n• Petits mots — un tirage court de 3 à 5 lettres : seuls les mots de 2 et 3 lettres comptent.\n\nDans le menu ⋯ en haut à droite, « Dévoiler un mot » affiche une réponse en rouge.\n\n« Voir les réponses » termine la manche et révèle la liste.\n\nLes mots trouvés sans dévoiler la réponse comptent dans le classement Combinaisons. Les statistiques des manches restent sur cet appareil.</string>
     <string name="training_revealed">Réponses affichées</string>
     <string name="training_found">%1$s · %2$d points</string>
     <string name="training_found_left">%1$s · %2$d points · encore %3$d</string>
@@ -99,8 +95,6 @@
     <string name="training_score">%1$d/%2$d mots trouvés</string>
     <string name="training_stats">%1$d/%2$d tirages terminés</string>
     <string name="training_new">Nouveau tirage</string>
-    <string name="avg_empty">Score moyen —</string>
-    <string name="avg_score">Score moyen %1$s %%</string>
     <string name="chart_avg">moy.</string>
     <string name="board_score">%1$s · %2$s</string>
     <string name="mode_exact">Exact</string>
@@ -111,8 +105,8 @@
     <string name="len_all">Toutes</string>
     <string name="rack_type_hint">Tapez A–Z ou posez un ?</string>
     <string name="rack_cap">%1$d lettre%2$s%3$s</string>
-    <string name="jokers_bit_one"> · 1 joker</string>
-    <string name="jokers_bit_n"> · %1$d jokers</string>
+    <string name="jokers_bit_one">1 joker</string>
+    <string name="jokers_bit_n">%1$d jokers</string>
     <string name="playable_count">%1$d mot%2$s jouable%2$s · ? = joker</string>
     <string name="no_rack_words">Aucun mot de la liste avec ces lettres.</string>
     <string name="letters_n">%1$d lettres</string>
@@ -138,8 +132,8 @@
     <string name="cat_long">Mot long</string>
     <string name="cat_hard">Lettres dures</string>
     <string name="best_word">Le meilleur mot</string>
-    <string name="tied">À égalité · %1$s %2$d</string>
-    <string name="top_word">Top %1$s %2$d</string>
+    <string name="tied">À égalité · %1$s · %2$d pts</string>
+    <string name="top_word">Meilleur mot · %1$s · %2$d pts</string>
     <string name="pts_n">%1$d pts</string>
     <string name="not_on_rack">Pas avec ces lettres</string>
     <string name="need_best">Un mot, le plus cher.</string>
@@ -152,18 +146,16 @@
     <string name="google_cancel">Connexion Google annulée</string>
     <string name="google_unavailable">Connexion Google indisponible</string>
     <string name="ranked_as_guest">⚠ Classé comme %1$s · appuie ici pour te connecter avec Google</string>
-    <string name="not_connected_tap">⚠ Non connecté · appuie ici pour te connecter et être classé</string>
     <string name="google_bad_token">Jeton Google invalide</string>
     <string name="score_ranked">Score classé</string>
     <string name="already_ranked">Déjà classé cette semaine</string>
     <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* est dans %5$s\n%2$d lettres · %3$d pts\n%4$shttps://s.hackdict.com/?w=%1$s</string>
     <string name="share_check_no">Verimots · %2$s\n\n*%1$s* n\'est pas dans %2$s\nhttps://s.hackdict.com/?w=%1$s</string>
-    <string name="share_game">Verimots — Défi\n\nTrouve le mot le plus cher avec :\n%1$s\n%2$shttps://s.hackdict.com/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
+    <string name="share_game">Verimots — Défi\n\nTrouve le meilleur mot avec ces lettres\n%1$s\n%2$shttps://s.hackdict.com/?vue=jeu&amp;d=%3$s&amp;c=%4$s</string>
     <string name="share_game_score">J\'ai fait %1$d %%.\n</string>
     <string name="board_unavailable">Classement non disponible</string>
     <string name="trail_unavailable">Trail non disponible</string>
     <string name="need_connection">Connexion requise</string>
-    <string name="mode_kids">Débutants</string>
     <string name="kids_hint">Indice</string>
     <string name="kids_hint_letter">Un mot commence par %1$s</string>
     <string name="kids_hint_word">Essaie %1$s</string>
@@ -205,7 +197,6 @@
     <string name="feedback_need">Écrivez un petit message.</string>
     <string name="play_skip">Passer</string>
     <string name="skip_done">Tirage passé</string>
-    <string name="skip_best">Le meilleur mot était :</string>
     <string name="fav_title">Favoris</string>
     <string name="fav_empty">Aucun favori pour l’instant. Touchez ★ sur un mot pour le retenir.</string>
     <string name="fav_add">Ajouter aux favoris</string>
@@ -216,12 +207,11 @@
     <string name="opt_words_title">Mes mots</string>
     <string name="opt_words_help">Les mots vérifiés et joués, et ceux marqués d’une étoile.</string>
     <string name="training_min_cd">Longueur minimale des mots : %1$d lettres</string>
-    <string name="find_goal">Le mot le plus payant gagne — pas besoin d’utiliser toutes les lettres.</string>
+    <string name="find_goal">Vise le meilleur score avec tout ou partie du tirage.</string>
     <string name="find_better">%1$d pts — on peut faire mieux</string>
     <string name="training_too_short">À partir de %1$d lettres.</string>
     <string name="training_need_len">Il faut un mot de %1$d lettres.</string>
     <string name="training_small">Petits mots</string>
-    <string name="training_mode_label">Mode de jeu</string>
     <string name="training_hint">Indice</string>
     <string name="training_reveal_word">Dévoiler un mot</string>
     <string name="training_too_long">Jusqu’à %1$d lettres seulement.</string>
@@ -280,9 +270,9 @@
     <string name="daily_tap">Touchez pour vérifier</string>
     <string name="game_rules">Comment ça marche</string>
     <string name="bingo_rules_title">Bingo — comment ça marche</string>
-    <string name="bingo_rules_body">Sept lettres, un seul mot : le plus payant gagne. Pas besoin d’utiliser toutes les lettres — un mot de 7 lettres rapporte 50 points de bonus.\n\nTon score est le pourcentage du meilleur mot possible. Le classement de la semaine fait la moyenne de tes parties.\n\nDans le menu Options en bas à droite, « Passer » termine la manche avec 0 %. Le classement est accessible dans la barre de navigation.</string>
+    <string name="bingo_rules_body">Sept lettres, un seul mot : le plus payant gagne. Pas besoin d’utiliser toutes les lettres — un mot de 7 lettres rapporte 50 points de bonus.\n\nTon score est le pourcentage du meilleur mot possible. Le classement de la semaine fait la moyenne de tes parties.\n\nDans le menu ⋯ en haut à droite, « Passer » termine la manche avec 0 %. Le classement est accessible dans la barre de navigation.</string>
     <string name="find_rules_title">Trouver un mot — comment ça marche</string>
-    <string name="find_rules_body">Le mot le plus payant gagne — pas besoin d’utiliser toutes les lettres. Un mot de 7 lettres rapporte 50 points de bonus.\n\nTon score est le pourcentage du meilleur mot possible. Les mots trouvés comptent dans le classement.\n\nDans le menu Options en bas à droite, « Abandonner » termine la manche et révèle les meilleurs mots.</string>
+    <string name="find_rules_body">Le mot le plus payant gagne — pas besoin d’utiliser toutes les lettres. Un mot de 7 lettres rapporte 50 points de bonus.\n\nTon score est le pourcentage du meilleur mot possible. Les mots trouvés comptent dans le classement.\n\nDans le menu ⋯ en haut à droite, « Abandonner » termine la manche et révèle les meilleurs mots.</string>
     <string name="result_intro">Meilleurs mots du tirage</string>
     <string name="daily_next">Un autre mot</string>
     <string name="menu_title">Les jeux</string>
@@ -324,7 +314,10 @@
     <string name="joker_pick_title">Le joker remplace…</string>
     <string name="joker_pick_note">Le joker vaut 0 point. Une tuile réelle disponible est utilisée en premier.</string>
     <string name="joker_pick_clear">Enlever la lettre</string>
-    <string name="joker_tile_free">Joker — touchez pour choisir sa lettre</string>
-    <string name="joker_tile_set">Joker = %1$s · 0 point — touchez pour changer</string>
-    <string name="joker_rack_note">Ce tirage contient un joker : touchez-le pour choisir sa lettre.</string>
+    <string name="joker_tile_free">Joker · touche pour choisir sa lettre</string>
+    <string name="joker_tile_set">Joker = %1$s · 0 point · touche pour changer</string>
+    <string name="joker_rack_note">Touche le joker pour choisir sa lettre.</string>
+    <string name="lb_source_apk">Application Android</string>
+    <string name="lb_source_mobile">Web mobile</string>
+    <string name="lb_source_desktop">Web ordinateur</string>
 </resources>
