@@ -68,6 +68,10 @@ public class DefTextView extends TextView {
         float thick = Math.max(1f, Math.round(dp));
         float below = Math.round(2.5f * dp);
         int lines = layout.getLineCount();
+        // A collapsed preview keeps the layout of its hidden lines, and the card
+        // around it does not clip its children: no rule may leave this view.
+        canvas.save();
+        canvas.clipRect(getScrollX(), getScrollY(), getScrollX() + getWidth(), getScrollY() + getHeight());
         for (Link link : links) {
             int start = spanned.getSpanStart(link);
             int end = spanned.getSpanEnd(link);
@@ -93,5 +97,6 @@ public class DefTextView extends TextView {
                 }
             }
         }
+        canvas.restore();
     }
 }
