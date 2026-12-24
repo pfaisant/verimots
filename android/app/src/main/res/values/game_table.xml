@@ -31,7 +31,7 @@
     <string name="training_answers">Solutions</string>
     <string name="training_assist">Avec aide · %1$d</string>
     <string name="joker_closed">Joker · 0 point</string>
-    <string name="point_one">%1$d pt</string>
+    <string name="point_one">%1$d\u00A0pt</string>
     <string name="add_blank">Ajouter un joker</string>
     <string name="remove_blank">Enlever le joker</string>
     <string name="training_rounds">%1$d/%2$d tirages</string>

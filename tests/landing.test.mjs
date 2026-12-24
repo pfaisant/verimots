@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { tileSpec, encodeTiles, tileTokens, unplayableWord, scoreTiles } from '../web/tiles.js?v=166'
+import { tileSpec, encodeTiles, tileTokens, unplayableWord, scoreTiles } from '../web/tiles.js?v=167'
 
 const read = (path) => readFileSync(new URL(`../landing/${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const html = read('index.html')

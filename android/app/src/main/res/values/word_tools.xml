@@ -24,7 +24,7 @@
     <string name="anagrams_title">Anagrammes</string>
     <string name="near_title">Mots proches</string>
     <string name="near_none">Aucun mot proche dans la liste.</string>
-    <string name="letters_cta">Que jouer avec ces lettres ?</string>
+    <string name="letters_cta">Que jouer avec ces lettres\u00A0?</string>
     <string name="rack_back">Retour à %1$s</string>
     <string name="lists_back">Retour aux listes</string>
     <string name="game_back">Retour au jeu</string>

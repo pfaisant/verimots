@@ -1,0 +1,7 @@
+<!-- Launcher shortcut: three tiles on a rack -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#1F3A2B" android:pathData="M24,2A22,22 0,1 1,24 46A22,22 0,1 1,24 2Z" />
+    <path android:fillColor="#FFF4D8" android:pathData="M11,17h7a1.5,1.5 0,0 1,1.5 1.5v9a1.5,1.5 0,0 1,-1.5 1.5h-7a1.5,1.5 0,0 1,-1.5 -1.5v-9a1.5,1.5 0,0 1,1.5 -1.5ZM20.500,17h7a1.500,1.500 0,0 1,1.500 1.500v9a1.500,1.500 0,0 1,-1.500 1.500h-7a1.500,1.500 0,0 1,-1.500 -1.500v-9a1.500,1.500 0,0 1,1.500 -1.500ZM30,17h7a1.500,1.500 0,0 1,1.500 1.500v9a1.500,1.500 0,0 1,-1.500 1.500h-7a1.500,1.500 0,0 1,-1.500 -1.500v-9a1.500,1.500 0,0 1,1.500 -1.500Z" />
+    <path android:strokeColor="#E8C56B" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M9,32.5h30" />
+</vector>

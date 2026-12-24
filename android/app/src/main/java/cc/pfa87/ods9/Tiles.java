@@ -185,9 +185,10 @@ final class Tiles {
             setBackgroundResource(bg);
             setSelected(used);
             Context ctx = getContext();
-            String name = joker ? (getParent() instanceof View && ((View) getParent()).getId() == R.id.check_rack_row
-                    ? ctx.getString(R.string.remove_blank)
-                    : tap == null ? ctx.getString(R.string.joker_closed)
+            // In the checker's preview, a tap takes the tile off the rack.
+            boolean typed = getParent() instanceof View && ((View) getParent()).getId() == R.id.check_rack_row;
+            String name = typed ? joker ? ctx.getString(R.string.remove_blank) : ctx.getString(R.string.rack_remove, glyph)
+                    : joker ? (tap == null ? ctx.getString(R.string.joker_closed)
                     : face == null ? ctx.getString(R.string.joker_tile_free)
                     : ctx.getString(R.string.joker_tile_set, glyph))
                     : (bonus ? "+1 " : "") + glyph + ", " + pointsLabel(ctx, Lexicon.letterScore(ch));
@@ -223,8 +224,8 @@ final class Tiles {
         }
     }
 
-    private static String pointsLabel(Context context, int points) {
-        return context.getString(points == 1 ? R.string.point_one : R.string.pts_n, points);
+    static String pointsLabel(Context context, int points) {
+        return context.getString(Lang.pointsEnd(context, points).isEmpty() ? R.string.point_one : R.string.pts_n, points);
     }
 
     /** Always show the solution. Underline each letter supplied by a blank,
@@ -315,8 +316,7 @@ final class Tiles {
     static void setStudySelected(TextView tile, boolean selected) {
         Context ctx = tile.getContext();
         String word = String.valueOf(tile.getTag());
-        int pts = 0;
-        for (int i = 0; i < word.length(); i++) pts += Lexicon.letterScore(word.charAt(i));
+        int pts = Lexicon.worth(word);
         String shown = Lexicon.display(word);
         String label = shown + "\n" + pts + " " + ctx.getString(R.string.pts_unit);
         android.text.SpannableString styled = new android.text.SpannableString(label);
@@ -333,6 +333,56 @@ final class Tiles {
 
     static TextView resultChip(Context ctx, String word, int pts, int[] jokers) {
         return resultChip(ctx, word, pts, jokers, 0);
+    }
+
+    /** Letters of the board inside a word: a tile already in its square. */
+    private static final class Square extends android.text.style.ReplacementSpan {
+        private final float d;
+
+        Square(float density) {
+            d = density;
+        }
+
+        @Override
+        public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end, android.graphics.Paint.FontMetricsInt metrics) {
+            if (metrics != null) paint.getFontMetricsInt(metrics);
+            return Math.round(paint.measureText(text, start, end) + 5 * d);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, android.graphics.Paint paint) {
+            int ink = paint.getColor();
+            float width = paint.measureText(text, start, end) + 5 * d;
+            paint.setColor(0x3DF4EFE4);
+            canvas.drawRoundRect(x + d / 2, y + paint.ascent() * 0.98f, x + width - d / 2, y + paint.descent() * 1.1f, 4 * d, 4 * d, paint);
+            paint.setColor(0xFFFFFFFF);
+            canvas.drawText(text, start, end, x + 3 * d, y, paint);
+            paint.setColor(ink);
+        }
+    }
+
+    /** A word made around {@code run} letters of the board: these are set in the chip like tiles in their squares. */
+    static TextView boardChip(Context ctx, Lexicon.Play play, int run) {
+        TextView chip = resultChip(ctx, play.word, play.pts(), play.jokers);
+        StringBuilder said = new StringBuilder(chip.getContentDescription());
+        if (play.jokers.length > 0) {
+            StringBuilder blanks = new StringBuilder();
+            for (int i : play.jokers) blanks.append(blanks.length() == 0 ? "" : ", ").append(Lexicon.tileGlyph(play.word.charAt(i)));
+            said.append(", ").append(ctx.getString(R.string.play_blank, blanks));
+        }
+        if (play.at >= 0 && run > 0) {
+            SpannableString shown = new SpannableString(chip.getText());
+            int from = Lexicon.display(play.word.substring(0, play.at)).length();
+            String glyphs = Lexicon.display(play.word.substring(play.at, play.at + run));
+            shown.setSpan(new Square(ctx.getResources().getDisplayMetrics().density), from, from + glyphs.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            chip.setText(shown);
+            // The room the square takes: three words still hold on a line of a phone.
+            int side = chip.getPaddingStart() - Math.round(2.5f * ctx.getResources().getDisplayMetrics().density);
+            chip.setPadding(side, chip.getPaddingTop(), side, chip.getPaddingBottom());
+            said.append(", ").append(ctx.getString(R.string.play_board, glyphs));
+        }
+        chip.setContentDescription(said);
+        return chip;
     }
 
     static TextView resultChip(Context ctx, String word, int pts, int[] jokers, int inkColor) {

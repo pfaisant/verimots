@@ -37,3 +37,17 @@ test('Android handoff pages never load analytics or third-party scripts before r
     assert.doesNotMatch(html, /analytics\.js/)
   }
 })
+
+// Google Play signs its copies with its own keys: a phone opens Verimots links in
+// the app only when the key of its copy is in this file.
+test('shared links are tied to every copy of the Android app', async () => {
+  const [statement, ...others] = JSON.parse(await readFile(new URL('../web/.well-known/assetlinks.json', import.meta.url), 'utf8'))
+  assert.equal(others.length, 0)
+  assert.deepEqual(statement.relation, ['delegate_permission/common.handle_all_urls'])
+  assert.equal(statement.target.package_name, 'cc.pfa87.verimots')
+  const keys = statement.target.sha256_cert_fingerprints
+  assert.equal(new Set(keys).size, 4)
+  for (const key of keys) assert.match(key, /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/)
+  assert.ok(keys.some((key) => key.startsWith('8F:41:EA:BD')), 'the copy signed by the original key')
+  assert.ok(keys.some((key) => key.startsWith('FF:CB:45:8A')), 'the copy signed by Google Play')
+})

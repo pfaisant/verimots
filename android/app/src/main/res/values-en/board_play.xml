@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same texts as web/i18n.js -->
+<resources>
+    <string name="calc_title">Word score</string>
+    <string name="calc_square">Square under the letter</string>
+    <string name="calc_blank">Blank</string>
+    <string name="calc_bonus">7 tiles played</string>
+    <string name="calc_reset">Start again</string>
+    <string name="calc_note">Tap a letter, then its square. Crossing words are counted separately. On the first move, the centre square doubles the word.</string>
+    <string name="calc_on_board">Already on the board: its square has been counted.</string>
+    <string name="calc_spot">Other spot</string>
+    <string name="onboard_label">On the board</string>
+    <string name="onboard_help">letters side by side</string>
+    <string name="onboard_ph">E or TION</string>
+    <string name="onboard_clear">Clear the letters on the board</string>
+    <string name="onboard_blank">A blank already played: type the letter it stands for.</string>
+    <string name="rack_need">Add at least one of your letters.</string>
+    <string name="unknown_letter">unknown letter</string>
+    <string name="calc_l2">L×2</string>
+    <string name="calc_l2_name">double letter</string>
+    <string name="calc_l3">L×3</string>
+    <string name="calc_l3_name">triple letter</string>
+    <string name="calc_w2">W×2</string>
+    <string name="calc_w2_name">double word</string>
+    <string name="calc_w3">W×3</string>
+    <string name="calc_w3_name">triple word</string>
+    <string name="calc_tile">%1$s, letter %2$d of %3$d, %4$s</string>
+    <string name="rack_board_one">1 possible word around %1$s, if there is room</string>
+    <string name="rack_board_n">%1$d possible words around %2$s, if there is room</string>
+    <string name="rack_board_none">No word in the list fits your letters around %1$s.</string>
+    <string name="rack_remove">Remove %1$s</string>
+    <string name="play_blank">blank: %1$s</string>
+    <string name="play_board">%1$s on the board</string>
+    <string name="too_long">%1$d letters: a row of the board only has 15 squares.</string>
+    <string name="calc_bag">With a blank: the set has too few %1$s tiles.</string>
+    <string name="several_ok">All playable · %1$s</string>
+    <string name="several_no_one">1 word refused · %1$s</string>
+    <string name="several_no_n">%1$d words refused · %2$s</string>
+    <string name="shortcut_word">Check a word</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same texts as web/i18n.js -->
+<resources>
+    <string name="calc_title">Score du mot</string>
+    <string name="calc_square">Case sous la lettre</string>
+    <string name="calc_blank">Joker</string>
+    <string name="calc_bonus">7 lettres posées</string>
+    <string name="calc_reset">Remettre à zéro</string>
+    <string name="calc_note">Touchez une lettre, puis sa case. Les autres mots formés s’ajoutent à part. Au premier coup, la case du centre double le mot.</string>
+    <string name="calc_on_board">Déjà sur le plateau : sa case a déjà compté.</string>
+    <string name="calc_spot">Autre place</string>
+    <string name="onboard_label">Sur le plateau</string>
+    <string name="onboard_help">lettres qui se suivent</string>
+    <string name="onboard_ph">E ou TION</string>
+    <string name="onboard_clear">Effacer les lettres du plateau</string>
+    <string name="onboard_blank">Joker déjà posé : écrivez la lettre qu’il remplace.</string>
+    <string name="rack_need">Ajoutez au moins une de vos lettres.</string>
+    <string name="unknown_letter">lettre inconnue</string>
+    <string name="calc_l2">L×2</string>
+    <string name="calc_l2_name">lettre compte double</string>
+    <string name="calc_l3">L×3</string>
+    <string name="calc_l3_name">lettre compte triple</string>
+    <string name="calc_w2">M×2</string>
+    <string name="calc_w2_name">mot compte double</string>
+    <string name="calc_w3">M×3</string>
+    <string name="calc_w3_name">mot compte triple</string>
+    <string name="calc_tile">%1$s, lettre %2$d sur %3$d, %4$s</string>
+    <string name="rack_board_one">1 mot possible autour de %1$s, selon la place</string>
+    <string name="rack_board_n">%1$d mots possibles autour de %2$s, selon la place</string>
+    <string name="rack_board_none">Aucun mot de la liste avec vos lettres autour de %1$s.</string>
+    <string name="rack_remove">Retirer %1$s</string>
+    <string name="play_blank">joker : %1$s</string>
+    <string name="play_board">%1$s sur le plateau</string>
+    <string name="too_long">%1$d lettres : le plateau n’en a que 15 par ligne.</string>
+    <string name="calc_bag">Avec joker : le jeu n’a pas assez de %1$s.</string>
+    <string name="several_ok">Tous jouables · %1$s</string>
+    <string name="several_no_one">1 mot refusé · %1$s</string>
+    <string name="several_no_n">%1$d mots refusés · %2$s</string>
+    <string name="shortcut_word">Vérifier un mot</string>
+</resources>

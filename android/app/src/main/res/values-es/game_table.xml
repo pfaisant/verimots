@@ -31,7 +31,7 @@
     <string name="training_answers">Soluciones</string>
     <string name="training_assist">Con ayuda · %1$d</string>
     <string name="joker_closed">Comodín · 0 puntos</string>
-    <string name="point_one">%1$d pto</string>
+    <string name="point_one">%1$d\u00A0pto</string>
     <string name="add_blank">Añadir comodín</string>
     <string name="remove_blank">Quitar comodín</string>
     <string name="training_rounds">%1$d/%2$d atriles</string>

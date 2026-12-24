@@ -1,6 +1,6 @@
-import { flagSvg } from './flags.js?v=166'
-import { icon } from './icons.js?v=166'
-import { tileSpec } from './tiles.js?v=166'
+import { flagSvg } from './flags.js?v=167'
+import { icon } from './icons.js?v=167'
+import { tileSpec } from './tiles.js?v=167'
 const LANGS = ['fr', 'en', 'es', 'ca']
 const SECTIONS = ['any', ...LANGS]
 const SCOPES = ['day', '3d', 'week', '7d', '30d', 'all']
@@ -599,7 +599,7 @@ if (typeof document !== 'undefined' && document.body.classList.contains('leaderb
   mountLeaderboard(document.querySelector('main'), {
     standalone: true,
     onName: async () => {
-      const { openNameDialog } = await import('./player.js?v=166')
+      const { openNameDialog } = await import('./player.js?v=167')
       openNameDialog({ mode: 'gate', lang: document.documentElement.lang, dismissable: true })
     },
   })

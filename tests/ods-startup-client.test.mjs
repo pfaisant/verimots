@@ -11,12 +11,12 @@ function setup() {
   const context = vm.createContext({
     Date: { now: () => state.now }, Promise, document,
     window: { addEventListener: (type, fn) => windowEvents.set(type, fn), scrollTo() {} },
-    nav: 'game', ready: false, LANGS: [], brandSub: null, hint: null, advanced: false,
+    nav: 'game', q: { value: '' }, ready: false, LANGS: [], brandSub: null, hint: null, advanced: false,
     initLang() {}, polishIcons() {}, initAlphaBtnOption() {}, readUrl() {}, syncChrome() {}, paintApkLink() {}, paintHistBtn() {},
     showPanel: name => calls.push(['panel', name]), enterGame: () => calls.push(['game']),
     loadMeta: async () => { calls.push(['meta']) },
     ask: async () => { calls.push(['lexicon']); return { count: 100 } },
-    renderLists() {}, renderStudy() {}, setLive() {}, paintAboutCount() {}, paintLevel() {}, run() {}, mountBoardPage() {},
+    renderLists() {}, renderStudy() {}, setLive() {}, paintAboutCount() {}, paintLevel() {}, run: () => calls.push(['run']), mountBoardPage() {},
     liveCount: String, getLang: () => 'fr', t: value => value, writeUrl() {},
     checkSession: () => { calls.push(['session']); return state.session() },
     syncCloudHistory: () => { calls.push(['history']); return state.history() },
@@ -48,6 +48,18 @@ test('local UI and dictionary boot while session lookup remains unresolved', asy
   assert.deepEqual(ui.calls.filter(call => call[0] === 'name-gate'), [['name-gate', 'fr']])
   assert.ok(ui.calls.findIndex(call => call[0] === 'name-gate') < ui.calls.findIndex(call => call[0] === 'session'))
   await boot
+})
+
+test('a word in the link says the list is loading before anything is fetched', async () => {
+  const ui = setup()
+  ui.context.nav = 'check'
+  await ui.api.boot()
+  assert.equal(ui.calls.filter(call => call[0] === 'run').length, 1)
+  const linked = setup()
+  Object.assign(linked.context, { nav: 'check', q: { value: 'CHEVAL' } })
+  await linked.api.boot()
+  assert.equal(linked.calls.filter(call => call[0] === 'run').length, 2)
+  assert.ok(linked.calls.findIndex(call => call[0] === 'run') < linked.calls.findIndex(call => call[0] === 'meta'))
 })
 
 test('a page embedded in the app never opens the name gate', async () => {

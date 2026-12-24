@@ -133,7 +133,6 @@
                 android:importantForAutofill="no"
                 android:inputType="textCapCharacters|textNoSuggestions"
                 android:letterSpacing="0.04"
-                android:maxLength="16"
                 android:paddingStart="14dp"
                 android:paddingEnd="52dp"
                 android:textColor="@color/ink"
@@ -220,21 +219,80 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
-        <HorizontalScrollView
-            android:id="@+id/check_lens_scroll"
+        <!-- Letters of the board the word must go through -->
+        <LinearLayout
+            android:id="@+id/check_board_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:overScrollMode="never"
-            android:scrollbars="none"
+            android:layout_marginTop="8dp"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:visibility="gone">
 
             <LinearLayout
-                android:id="@+id/check_lens"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:labelFor="@+id/check_board"
+                    android:text="@string/onboard_label"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/check_board_help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/onboard_help"
+                    android:textColor="@color/dim"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1.35">
+
+                <EditText
+                    android:id="@+id/check_board"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_input"
+                    android:fontFamily="sans-serif-medium"
+                    android:hint="@string/onboard_ph"
+                    android:imeOptions="actionSearch|flagNoExtractUi"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapCharacters|textNoSuggestions"
+                    android:letterSpacing="0.04"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="48dp"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/dim"
+                    android:textSize="17sp" />
+
+                <ImageButton
+                    android:id="@+id/check_board_clear"
+                    style="@style/IconAction"
+                    android:layout_gravity="end"
+                    android:contentDescription="@string/onboard_clear"
+                    android:src="@drawable/ic_clear"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <cc.pfa87.ods9.EvenRows
+            android:id="@+id/check_lens"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/check_rack_help"
@@ -315,6 +373,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_card"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:orientation="vertical"
             android:padding="14dp"
             android:visibility="gone">
@@ -397,23 +457,53 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
-            <!-- Meta line: "N lettres · P pts" … [WA icon] Wiktionnaire -->
+            <!-- An accepted word: tiles to touch, two rows of them when it is long -->
+            <cc.pfa87.ods9.EvenRows
+                android:id="@+id/check_score_tiles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-2.5dp"
+                android:layout_marginTop="9dp"
+                android:layout_marginEnd="-2.5dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:visibility="gone" />
+
+            <!-- Several words at once, one under the other -->
+            <LinearLayout
+                android:id="@+id/check_several"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical"
+                android:visibility="gone" />
+
+            <!-- Meta line: "N lettres · P pts" … Wiktionnaire. For an accepted word it opens the controls below. -->
             <LinearLayout
                 android:id="@+id/check_meta_row"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
+                android:minHeight="48dp"
                 android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/check_meta"
+                <FrameLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="@color/muted"
-                    android:textSize="13sp" />
+                    android:layout_weight="1">
+
+                    <TextView
+                        android:id="@+id/check_meta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:drawablePadding="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center_vertical"
+                        android:textColor="@color/muted"
+                        android:textSize="13sp" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/check_wiki"
@@ -428,6 +518,19 @@
             android:minHeight="48dp"
             android:gravity="center_vertical" />
             </LinearLayout>
+
+            <!-- PIZZA with the only Z of the bag: why one tile counts 0 -->
+            <TextView
+                android:id="@+id/check_score_bag"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:lineSpacingMultiplier="1.2"
+                android:textColor="@color/muted"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <include layout="@layout/word_score" />
 
             <LinearLayout
                 android:id="@+id/check_related"

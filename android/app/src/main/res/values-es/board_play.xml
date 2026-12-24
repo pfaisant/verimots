@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same texts as web/i18n.js -->
+<resources>
+    <string name="calc_title">Puntos de la palabra</string>
+    <string name="calc_square">Casilla bajo la letra</string>
+    <string name="calc_blank">Comodín</string>
+    <string name="calc_bonus">7 fichas puestas</string>
+    <string name="calc_reset">Empezar de nuevo</string>
+    <string name="calc_note">Toca una letra y luego su casilla. Las otras palabras formadas se suman aparte. En la primera jugada, la casilla central duplica la palabra.</string>
+    <string name="calc_on_board">Ya está en el tablero: su casilla ya contó.</string>
+    <string name="calc_spot">Otro lugar</string>
+    <string name="onboard_label">En el tablero</string>
+    <string name="onboard_help">fichas seguidas</string>
+    <string name="onboard_ph">E o CIÓN</string>
+    <string name="onboard_clear">Borrar las letras del tablero</string>
+    <string name="onboard_blank">Un comodín ya puesto: escribe la letra que representa.</string>
+    <string name="rack_need">Añade al menos una de tus letras.</string>
+    <string name="unknown_letter">letra desconocida</string>
+    <string name="calc_l2">L×2</string>
+    <string name="calc_l2_name">doble letra</string>
+    <string name="calc_l3">L×3</string>
+    <string name="calc_l3_name">triple letra</string>
+    <string name="calc_w2">P×2</string>
+    <string name="calc_w2_name">doble palabra</string>
+    <string name="calc_w3">P×3</string>
+    <string name="calc_w3_name">triple palabra</string>
+    <string name="calc_tile">%1$s, ficha %2$d de %3$d, %4$s</string>
+    <string name="rack_board_one">1 palabra posible con %1$s, según el espacio</string>
+    <string name="rack_board_n">%1$d palabras posibles con %2$s, según el espacio</string>
+    <string name="rack_board_none">Ninguna palabra de la lista con tus letras alrededor de %1$s.</string>
+    <string name="rack_remove">Quitar %1$s</string>
+    <string name="play_blank">comodín: %1$s</string>
+    <string name="play_board">%1$s en el tablero</string>
+    <string name="too_long">%1$d fichas: una línea del tablero solo tiene 15 casillas.</string>
+    <string name="calc_bag">Con comodín: no hay suficientes %1$s en el juego.</string>
+    <string name="several_ok">Todas válidas · %1$s</string>
+    <string name="several_no_one">1 palabra no válida · %1$s</string>
+    <string name="several_no_n">%1$d palabras no válidas · %2$s</string>
+    <string name="shortcut_word">Comprobar una palabra</string>
+</resources>
