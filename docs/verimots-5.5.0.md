@@ -47,6 +47,7 @@ The web part is tested in a local browser, the app on an Android 15 emulator.
 - On its side, the phone shows the tabs in the header and the word keeps the height.
 - Enter hides the keyboard, and over 15 letters the app says why there is no answer.
 - In a full field, the `L·L` key no longer writes half a tile.
+- A folded definition draws no dotted rule under its hidden lines.
 
 ## Links
 
@@ -54,14 +55,28 @@ The web part is tested in a local browser, the app on an Android 15 emulator.
 - `w=` accepts several words. `t=multi` holds `start=`, `has=`, `end=`. The app opens
   the longest of the three, since its lists take one filter.
 
+## Release
+
+- **Web:** v179 deployed on 24 December 2026 from the M6 (`dashboard/s`, 33 files, two
+  new). The previous files are in
+  `~/Dev/_agent_work/verimots-web-v178-backup-20261224` on the M6.
+- **Google Play:** 5.5.0 (96) is built and signed, not submitted. 5.4.0 (95) was still in
+  review on 24 December 2026, and 5.5.0 goes after it.
+
+| File | SHA-256 |
+| --- | --- |
+| `verimots-5.5.0-96.aab` | `404ebee47fa563312fb8734aa5b8a85a23194fa75fc403a501aa43ca799a31e2` |
+| `verimots-5.5.0.apk` (not published) | `ab7217079d6e6edc33810596cc92d427ceb7920e0c0dc441ddd0f973a356ad76` |
+| Upload certificate | `8f41eabd2c423d061abcc8e8545ce656094fd6d76745e64d0cd00e68208e25b2` |
+
+Built on Windows without a key, signed on the M1, where both files are kept in
+`~/Dev/verimots-releases/5.5.0-96`.
+
 ## Release steps
 
-1. Merge `improve/20261223-board-score`, then deploy `web/` from the M6 mirror. Two
-   files are new: `board-play.js` and `word-score.js`.
-2. Check that `https://s.hackdict.com/.well-known/assetlinks.json` serves the
-   new keys.
-3. Once 5.4.0 is live on Google Play: build 5.5.0, sign it on the M1, test
-   the upgrade from 5.4.0, then submit it.
+1. Done: merge, web deployment, signed build, upgrade test.
+2. Once 5.4.0 is live on Google Play: submit 5.5.0 (96), full rollout in the existing
+   countries, notes in French, Catalan, English (UK) and Spanish.
 
 ## Verification
 
@@ -71,7 +86,10 @@ The web part is tested in a local browser, the app on an Android 15 emulator.
   about plurals, all on numbers above one.
 - The service worker of v178, taken from `main`, was run against the new one: the
   offline copy survives, then replaces the old one.
-- The shrunk release build, signed with a test key, passed the same tour as the debug one.
+- The signed 5.5.0 installed over 5.4.0 on Android 15 kept a favourite and a missed draw,
+  passed the tour, and Android reports the site's links as verified.
+- Live site: every versioned file compared with the commit, 20 read-only visits, a
+  returning visitor moved from v178 to v179 on the first visit, offline included.
 - The app was replayed at 320 and 360 dp, with a large text, on its side and in the
   four languages.
 
