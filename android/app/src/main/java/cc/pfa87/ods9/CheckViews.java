@@ -104,6 +104,28 @@ final class CheckViews {
         return view;
     }
 
+    /** One word of a play checked at once: accepted or not, its points, a tap from its page. */
+    static TextView wordLine(Context ctx, String word, boolean ok, String detail) {
+        TextView view = text(ctx, R.color.ink, 17);
+        String shown = Lexicon.display(word);
+        SpannableString styled = new SpannableString(shown + "   " + detail);
+        styled.setSpan(new android.text.style.RelativeSizeSpan(0.8f), shown.length(), styled.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new ForegroundColorSpan(ctx.getColor(ok ? R.color.muted : R.color.no)), shown.length(), styled.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        view.setText(styled);
+        view.setContentDescription(shown + ", " + detail);
+        view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setMinHeight(px(ctx, 48));
+        view.setCompoundDrawablesRelativeWithIntrinsicBounds(ok ? R.drawable.ic_check : R.drawable.ic_clear, 0, R.drawable.ic_forward, 0);
+        view.getCompoundDrawablesRelative()[0].mutate().setTint(ctx.getColor(ok ? R.color.ok : R.color.no));
+        view.getCompoundDrawablesRelative()[2].mutate().setTint(ctx.getColor(R.color.dim));
+        view.setCompoundDrawablePadding(px(ctx, 10));
+        view.setBackgroundResource(R.drawable.bg_row_tap);
+        view.setPadding(0, px(ctx, 4), px(ctx, 4), px(ctx, 4));
+        view.setFocusable(true);
+        return view;
+    }
+
     static TextView button(Context ctx, CharSequence label, View.OnClickListener action) {
         TextView view = text(ctx, R.color.gold, 14);
         view.setText(label);

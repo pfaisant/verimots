@@ -125,8 +125,15 @@ public class MainActivity extends Activity {
     private View checkRackScroll;
     private LinearLayout checkRackRow;
     private TextView checkRackCap;
-    private View checkLensScroll;
-    private LinearLayout checkLens;
+    private EvenRows checkLens;
+    private View checkBoardRow;
+    private EditText checkBoard;
+    private TextView checkBoardHelp;
+    private View checkBoardClear;
+    private LinearLayout checkSeveral;
+    private WordScore wordScore;
+    // The count of a word before the screen was built again.
+    private Bundle countedWord;
     private View checkRackHelp;
     private int rackLen;
     private View authStats;
@@ -168,6 +175,7 @@ public class MainActivity extends Activity {
     private static final class CheckStep {
         String mode;
         String query;
+        String board = "";
         String daily;
         boolean dailyRandom;
         String opened;
@@ -181,6 +189,7 @@ public class MainActivity extends Activity {
             Bundle out = new Bundle();
             out.putString("mode", mode);
             out.putString("query", query);
+            out.putString("board", board);
             out.putString("daily", daily);
             out.putBoolean("dailyRandom", dailyRandom);
             out.putString("opened", opened);
@@ -201,6 +210,7 @@ public class MainActivity extends Activity {
             CheckStep step = new CheckStep();
             step.mode = in.getString("mode", "exact");
             step.query = in.getString("query", "");
+            step.board = in.getString("board", "");
             step.daily = in.getString("daily");
             step.dailyRandom = in.getBoolean("dailyRandom");
             step.opened = in.getString("opened");
@@ -213,7 +223,7 @@ public class MainActivity extends Activity {
             return step;
         }
     }
-    private String lastShare;
+    private java.util.function.Supplier<String> lastShare;
     private String lastPlayedWord = "";
     private int lastPlayedPts;
     private String lastPlayedDef = "";
@@ -417,6 +427,7 @@ public class MainActivity extends Activity {
         competitiveMode = new CompetitiveMode(this);
         bubblesOn = getSharedPreferences("verimots-prefs", MODE_PRIVATE).getBoolean("bubbles", false);
         paintBuildStamp();
+        offerShortcuts();
         bindLang();
         bindDicts();
         if (savedInstanceState != null) {
@@ -493,6 +504,22 @@ public class MainActivity extends Activity {
         applyBubbles();
     }
 
+    /** A long press on the icon goes straight to a word or to one's letters, in the language of the app. */
+    private void offerShortcuts() {
+        List<androidx.core.content.pm.ShortcutInfoCompat> shortcuts = new ArrayList<>();
+        String[] ids = {"check", "tiroir"};
+        int[] labels = {R.string.shortcut_word, R.string.nav_letters};
+        int[] icons = {R.drawable.ic_shortcut_word, R.drawable.ic_shortcut_letters};
+        for (int i = 0; i < ids.length; i++) {
+            shortcuts.add(new androidx.core.content.pm.ShortcutInfoCompat.Builder(this, ids[i])
+                    .setShortLabel(getString(labels[i]))
+                    .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, icons[i]))
+                    .setIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(RemoteApi.HOST + "/?vue=" + ids[i]), this, MainActivity.class))
+                    .build());
+        }
+        dictionaryIo.execute(() -> androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts));
+    }
+
     private void openPrivacy(String section) {
         String lang = Lang.get(this);
         String page = "en".equals(lang) ? "privacy.html" : "es".equals(lang) ? "privacidad.html"
@@ -528,6 +555,7 @@ public class MainActivity extends Activity {
         out.putString("checkList", checkList);
         out.putString("lastActivityCheck", lastActivityCheck);
         out.putBundle("checkStep", stepNow(null).save());
+        out.putBundle("counted", wordScore.save());
         ArrayList<Bundle> steps = new ArrayList<>();
         // The round itself is not kept, so neither is the way back to it.
         for (CheckStep step : trail) if (!step.game) steps.add(step.save());
@@ -547,6 +575,7 @@ public class MainActivity extends Activity {
         checkList = listKey();
         lastActivityCheck = in.getString("lastActivityCheck", "");
         for (Bundle step : steps) trail.addLast(CheckStep.from(step));
+        countedWord = in.getBundle("counted");
         returning = CheckStep.from(now);
         unfolded = returning.unfolded;
     }
@@ -588,6 +617,12 @@ public class MainActivity extends Activity {
         // The page named in the link decides; without one, what the link carries does.
         String vue = linkValue(u, "vue", "vue");
         String kind = linkValue(u, "t", "t");
+        if ("multi".equals(kind)) {
+            // Several filters at once are for the web page: the longest one says the most here.
+            String start = linkValue(u, "start", "start"), has = linkValue(u, "has", "has"), end = linkValue(u, "end", "end");
+            kind = start.length() >= has.length() && start.length() >= end.length() ? "prefix" : has.length() >= end.length() ? "has" : "suffix";
+            w = "prefix".equals(kind) ? start : "has".equals(kind) ? has : end;
+        }
         boolean search = kind.matches("prefix|suffix|has");
         if (vue.isEmpty()) vue = d.length() >= 2 ? "jeu" : search ? "lists" : w.length() >= 2 ? "check" : "";
         if (("jeu".equals(vue) || "game".equals(vue)) && d.length() < 2) {
@@ -612,7 +647,8 @@ public class MainActivity extends Activity {
             leaveTrail();
             findMode = "rack";
             rackLen = len.matches("[2-9]|1[0-5]") ? Integer.parseInt(len) : 0;
-            showQuery(Lexicon.displayRackOf(Lexicon.normalizeRack(w)), false);
+            showQuery(Lexicon.displayRackOf(Lexicon.normalizeRack(w)), Lexicon.display(boardLetters(linkValue(u, "b", "b"))), false);
+            if (w.isEmpty()) askLetters();
         } else if ("lists".equals(vue)) {
             welcomeCompetition = false;
             leaveTrail();
@@ -627,11 +663,12 @@ public class MainActivity extends Activity {
             showTab(2);
         } else if (w.length() >= 2) {
             welcomeCompetition = false;
-            // A '?' in the link is a letter to find.
-            openExact(Lexicon.normalizePattern(w));
+            // A '?' in the link is a letter to find; spaces part the words of one play.
+            openTyped(Lexicon.several(w).size() > 1 ? w : Lexicon.display(Lexicon.normalizePattern(w)));
         } else if ("check".equals(vue)) {
             welcomeCompetition = false;
-            openExact("");
+            openTyped("");
+            askLetters();
         }
     }
 
@@ -798,6 +835,7 @@ public class MainActivity extends Activity {
     private void placeCheckField() {
         android.content.res.Configuration screen = getResources().getConfiguration();
         boolean beside = screen.screenHeightDp < 480 && screen.screenWidthDp >= 600;
+        placeTabs(beside, screen.screenWidthDp);
         LinearLayout head = findViewById(R.id.check_head);
         View field = findViewById(R.id.check_field), bar = findViewById(R.id.check_mode_bar), kinds = findViewById(R.id.check_kinds);
         if (beside == (field.getParent() == head)) return;
@@ -813,6 +851,26 @@ public class MainActivity extends Activity {
         ((ViewGroup.MarginLayoutParams) kinds.getLayoutParams()).bottomMargin = beside ? 0 : dp(10);
         setTopMargin(kinds, beside ? 10 : 0);
         if (writing) checkQ.requestFocus();
+    }
+
+    /** On a phone held sideways the tabs join the title: below, they would cover half of what is left. */
+    private void placeTabs(boolean above, int screenWidth) {
+        LinearLayout tabs = findViewById(R.id.tabs), title = findViewById(R.id.header_identity);
+        if (above == (tabs.getParent() == title)) return;
+        ((ViewGroup) tabs.getParent()).removeView(tabs);
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
+                above ? dp(Math.min(400, screenWidth - 390)) : ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.setMargins(dp(above ? 4 : 12), dp(above ? 0 : 4), dp(above ? 8 : 12), dp(above ? 0 : 6));
+        tabs.setPadding(dp(above ? 0 : 4), dp(above ? 0 : 4), dp(above ? 0 : 4), dp(above ? 0 : 4));
+        tabs.setBackgroundResource(above ? 0 : R.drawable.bg_dock);
+        for (int i = 0; i < tabs.getChildCount(); i++) {
+            TextView tab = (TextView) tabs.getChildAt(i);
+            tab.setMinHeight(dp(above ? 48 : 56));
+            tab.setPadding(tab.getPaddingLeft(), dp(above ? 4 : 6), tab.getPaddingRight(), dp(above ? 3 : 5));
+            tab.setCompoundDrawablePadding(dp(above ? 2 : 4));
+        }
+        if (above) title.addView(tabs, title.indexOfChild(findViewById(R.id.header_dictionary)), at);
+        else ((ViewGroup) findViewById(R.id.root)).addView(tabs, at);
     }
 
     @Override
@@ -1354,15 +1412,17 @@ public class MainActivity extends Activity {
         checkRackScroll = findViewById(R.id.check_rack_scroll);
         checkRackRow = findViewById(R.id.check_rack_row);
         checkRackCap = findViewById(R.id.check_rack_cap);
-        checkLensScroll = findViewById(R.id.check_lens_scroll);
         checkLens = findViewById(R.id.check_lens);
+        checkSeveral = findViewById(R.id.check_several);
+        wordScore = new WordScore(checkCard, checkMeta);
+        bindBoardField();
         checkRackHelp = findViewById(R.id.check_rack_help);
         checkClear = findViewById(R.id.check_clear);
         checkFav = findViewById(R.id.check_fav);
         if (checkFav != null) {
             checkFav.setOnClickListener(v -> {
                 if (checkWordShown.isEmpty() || lex == null) return;
-                FavStore.toggle(this, checkWordShown, lex.score(checkWordShown, null));
+                FavStore.toggle(this, checkWordShown, lex.tableScore(checkWordShown));
                 paintFavStar(checkFav, checkWordShown);
             });
         }
@@ -1374,11 +1434,15 @@ public class MainActivity extends Activity {
             });
         }
         if (checkJoker != null) {
-            checkJoker.setOnClickListener(v -> addJoker());
+            checkJoker.setOnClickListener(v -> {
+                if ("rack".equals(findMode)) addJoker();
+                else typeInQuery("?");
+            });
         }
         TextView ex = findViewById(R.id.check_rack_ex);
         if (ex != null) {
             ex.setOnClickListener(v -> {
+                checkBoard.setText("");
                 checkQ.setText("AERTIN?");
                 checkQ.setSelection(checkQ.length());
             });
@@ -1397,13 +1461,84 @@ public class MainActivity extends Activity {
             if (action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_DONE
                     || (e != null && e.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
                 doCheck(true);
+                // The answer is under the keyboard.
+                hideKeyboard();
                 return true;
             }
             return false;
         });
-        checkShare.setOnClickListener(v -> {
-            if (lastShare != null) share(lastShare);
+        // Back at the table for another word: the first key replaces the last one. Entering the
+        // field does it (paintModes); so does a tap when only the keyboard had been put away.
+        checkQ.setOnClickListener(v -> {
+            boolean screenKeys = getResources().getConfiguration().keyboard == android.content.res.Configuration.KEYBOARD_NOKEYS;
+            if (!imeOpen && screenKeys && "exact".equals(findMode) && checkQ.length() > 0) checkQ.post(checkQ::selectAll);
         });
+        checkShare.setOnClickListener(v -> {
+            if (lastShare != null) share(lastShare.get());
+        });
+    }
+
+    private void bindBoardField() {
+        checkBoardRow = findViewById(R.id.check_board_row);
+        checkBoard = findViewById(R.id.check_board);
+        checkBoardHelp = findViewById(R.id.check_board_help);
+        checkBoardClear = findViewById(R.id.check_board_clear);
+        checkBoard.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.AllCaps(),
+                // On the board a blank stands for one letter, and that letter is what counts.
+                (source, start, end, dest, at, to) -> {
+                    String typed = source.subSequence(start, end).toString();
+                    if (typed.indexOf('?') < 0 && typed.indexOf('*') < 0) return null;
+                    sayBoardHelp(R.string.onboard_blank);
+                    return typed.replace("?", "").replace("*", "");
+                },
+                new android.text.InputFilter.LengthFilter(24)});
+        checkBoard.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                if (settingQuery) return;
+                sayBoardHelp(R.string.onboard_help);
+                leaveTrail();
+                doCheck(false);
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+        checkBoard.setOnEditorActionListener((v, action, e) -> {
+            hideKeyboard();
+            return true;
+        });
+        checkBoardClear.setOnClickListener(v -> {
+            checkBoard.setText("");
+            checkBoard.requestFocus();
+        });
+    }
+
+    private void sayBoardHelp(int message) {
+        checkBoardHelp.setText(message);
+        checkBoardHelp.setTextColor(getColor(message == R.string.onboard_blank ? R.color.hint_orange : R.color.dim));
+        checkBoardHelp.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    }
+
+    /** Letters side by side on the board: known ones, and room for one of the rack at least. */
+    private static String boardLetters(String typed) {
+        String run = Lexicon.normalize(typed);
+        return run.length() > 14 ? run.substring(0, 14) : run;
+    }
+
+    /** Opened from the launcher to write something: the keyboard is already there. */
+    private void askLetters() {
+        checkQ.post(() -> {
+            checkQ.requestFocus();
+            WindowCompat.getInsetsController(getWindow(), checkQ).show(WindowInsetsCompat.Type.ime());
+        });
+    }
+
+    private String shareOk(String word, String line, String def) {
+        return getString(R.string.share_check_ok, Lexicon.display(word), line, def, Dict.label(this), wordLink(word, Dict.esEdition(this)));
+    }
+
+    private String lettersPts(String word, int pts) {
+        return getString(R.string.letters_pts, word.length(), pts, Lang.pointsEnd(this, pts));
     }
 
     /** Empty checker → the word of the day, with its definition, in the card. */
@@ -1449,7 +1584,7 @@ public class MainActivity extends Activity {
                 : Lang.CA.equals(Lang.get(this)) ? new Locale("ca", "ES")
                 : Locale.FRANCE;
         String when = new SimpleDateFormat("EEEE d MMMM", loc).format(new Date());
-        int pts = lex.score(word, null);
+        int pts = lex.tableScore(word);
         checkCard.setVisibility(View.VISIBLE);
         View next = findViewById(R.id.check_daily_next);
         if (next != null) {
@@ -1463,6 +1598,8 @@ public class MainActivity extends Activity {
         checkStatus.setBackground(null);
         checkStatus.setPadding(0, dp(4), 0, dp(4));
         checkWord.setVisibility(View.GONE);
+        checkSeveral.setVisibility(View.GONE);
+        wordScore.end();
         checkWordShown = word;
         if (checkFav != null) {
             checkFav.setVisibility(View.VISIBLE);
@@ -1473,15 +1610,14 @@ public class MainActivity extends Activity {
         if (checkTiles != null) checkTiles.setOnClickListener(v -> openFrom(word));
         checkRelated.setVisibility(View.GONE);
         findViewById(R.id.check_meta_row).setVisibility(View.VISIBLE);
-        checkMeta.setText(getString(R.string.letters_pts, word.length(), pts, pts > 1 ? "s" : "")
-                + " · " + getString(R.string.daily_tap));
+        checkMeta.setText(lettersPts(word, pts) + " · " + getString(R.string.daily_tap));
         checkPos.setText("");
         showDefinition(true);
         checkDef.setText(R.string.def_pending);
         if (checkLemma != null) checkLemma.setVisibility(View.GONE);
         showPage(checkWiki, null);
         checkShare.setVisibility(View.VISIBLE);
-        lastShare = getString(R.string.share_check_ok, Lexicon.display(word), word.length(), pts, "", Dict.label(this), wordLink(word, Dict.esEdition(this)));
+        lastShare = () -> shareOk(word, lettersPts(word, pts), "");
         final int seq = ++checkSeq;
         comeBack(back, checkCard);
         RemoteApi.define(word, new RemoteApi.DefCb() {
@@ -1550,7 +1686,9 @@ public class MainActivity extends Activity {
             findWords("pattern", Lexicon.normalizePattern(typed));
         } else {
             hideMatches();
-            showVerdict(Lexicon.normalize(typed), immediateDef);
+            List<String> words = Lexicon.several(typed);
+            if (words.size() > 1) showSeveral(words);
+            else showVerdict(words.isEmpty() ? Lexicon.normalize(typed) : words.get(0), immediateDef);
         }
     }
 
@@ -1559,6 +1697,8 @@ public class MainActivity extends Activity {
         if (word.length() < 2) {
             if (word.isEmpty()) paintDailyWord();
             else checkCard.setVisibility(View.GONE);
+            wordScore.end();
+            countedWord = null;
             returning = null;
             return;
         }
@@ -1570,14 +1710,13 @@ public class MainActivity extends Activity {
         if (dailyNext != null) dailyNext.setVisibility(View.GONE);
         boolean ok = lex.has(word);
         boolean unplayable = ok && lex.unplayable(word);
-        int pts = ok && !unplayable ? lex.score(word, null) : 0;
+        int pts = ok && !unplayable ? lex.tableScore(word) : 0;
         String shown = Lexicon.display(word);
         String status = getString(unplayable ? R.string.listed_unplayable : ok ? R.string.playable : R.string.not_in_list, Dict.label(this));
         checkCard.setVisibility(View.VISIBLE);
-        checkStatus.setText(status);
-        checkStatus.setTextColor(getColor(unplayable ? R.color.hint_orange : ok ? R.color.ok : R.color.no));
-        checkStatus.setBackgroundResource(unplayable ? R.drawable.bg_status_warn : ok ? R.drawable.bg_status_ok : R.drawable.bg_status_no);
-        checkStatus.setPadding(dp(10), dp(4), dp(10), dp(4));
+        checkSeveral.setVisibility(View.GONE);
+        paintStatus(status, unplayable ? R.color.hint_orange : ok ? R.color.ok : R.color.no,
+                unplayable ? R.drawable.bg_status_warn : ok ? R.drawable.bg_status_ok : R.drawable.bg_status_no);
         sayVerdict(shown + ", " + status, immediateDef ? 0 : 700);
         // Tiles already spell the word — the headline only shows when refused.
         checkWord.setText(shown);
@@ -1587,12 +1726,21 @@ public class MainActivity extends Activity {
             checkFav.setVisibility(ok ? View.VISIBLE : View.GONE);
             paintFavStar(checkFav, checkWordShown);
         }
-        if (checkTilesScroll != null) checkTilesScroll.setVisibility(ok ? View.VISIBLE : View.GONE);
-        Tiles.fill(checkTiles, ok ? word : "", null, null);
-        findViewById(R.id.check_meta_row).setVisibility(ok ? View.VISIBLE : View.GONE);
-        checkMeta.setText(!ok ? "" : unplayable
-                ? getString(R.string.unplayable_kw)
-                : getString(R.string.letters_pts, word.length(), pts, pts > 1 ? "s" : ""));
+        boolean counted = ok && !unplayable;
+        boolean tooLong = word.length() > 15;
+        if (checkTilesScroll != null) checkTilesScroll.setVisibility(unplayable ? View.VISIBLE : View.GONE);
+        Tiles.fill(checkTiles, unplayable ? word : "", null, null);
+        findViewById(R.id.check_meta_row).setVisibility(ok || tooLong ? View.VISIBLE : View.GONE);
+        if (counted) {
+            // Made with the player's letters, it keeps their blanks, the board's letters and the bonus.
+            CheckStep from = trail.peek();
+            boolean made = from != null && "rack".equals(from.mode) && word.equals(from.opened);
+            wordScore.begin(word, lex, made ? Lexicon.normalizeRack(from.query) : null, made ? boardLetters(from.board) : "", countedWord);
+        } else {
+            wordScore.end();
+            checkMeta.setText(unplayable ? getString(R.string.unplayable_kw) : tooLong ? getString(R.string.too_long, word.length()) : "");
+        }
+        countedWord = null;
         checkPos.setText("");
         showDefinition(ok);
         checkDef.setText(ok ? getString(R.string.def_pending) : "");
@@ -1600,10 +1748,10 @@ public class MainActivity extends Activity {
         showPage(checkWiki, null);
         checkShare.setVisibility(View.VISIBLE);
         String link = wordLink(word, Dict.esEdition(this));
-        lastShare = unplayable ? getString(R.string.share_unplayable, shown, Dict.label(this), link)
-                : ok ? getString(R.string.share_check_ok, shown, word.length(), pts, "", Dict.label(this), link)
-                : getString(R.string.share_check_no, shown, Dict.label(this), link);
-        findRelated(word, ok, back);
+        lastShare = counted ? () -> shareOk(word, wordScore.shared(), "")
+                : () -> getString(unplayable ? R.string.share_unplayable : R.string.share_check_no, shown, Dict.label(this), link);
+        if (tooLong) checkRelated.setVisibility(View.GONE);
+        else findRelated(word, ok, back);
         if (!ok) return;
         // Coming back to a word is not another lookup.
         if (back != null && back.opened != null) lastActivityCheck = lookupKey(word);
@@ -1619,7 +1767,7 @@ public class MainActivity extends Activity {
                 paintDef(checkDef, checkLemma, text, lemma, word);
                 showPage(checkWiki, url);
                 String def = text == null || text.isEmpty() ? "" : text + "\n";
-                if (!unplayable) lastShare = getString(R.string.share_check_ok, shown, word.length(), pts, def, Dict.label(MainActivity.this), link);
+                if (counted) lastShare = () -> shareOk(word, wordScore.shared(), def);
             }
 
             @Override
@@ -1632,6 +1780,50 @@ public class MainActivity extends Activity {
         }, lang);
         if (immediateDef) fetch.run();
         else checkHandler.postDelayed(fetch, 180);
+    }
+
+    private void paintStatus(String text, int ink, int background) {
+        checkStatus.setText(text);
+        checkStatus.setTextColor(getColor(ink));
+        checkStatus.setBackgroundResource(background);
+        checkStatus.setPadding(dp(10), dp(4), dp(10), dp(4));
+    }
+
+    /** Every word one play makes: a single verdict, then each word, a tap away from its page. */
+    private void showSeveral(List<String> words) {
+        CheckStep back = returning;
+        returning = null;
+        wordScore.end();
+        checkWordShown = "";
+        checkSeveral.removeAllViews();
+        StringBuilder refused = new StringBuilder();
+        int no = 0;
+        for (String word : words) {
+            boolean listed = lex.has(word), ok = listed && !lex.unplayable(word);
+            if (!ok) {
+                no++;
+                refused.append(refused.length() == 0 ? "" : ", ").append(Lexicon.display(word));
+            }
+            TextView row = CheckViews.wordLine(this, word, ok, ok ? Tiles.pointsLabel(this, lex.tableScore(word))
+                    : getString(listed ? R.string.listed_unplayable : R.string.not_in_list, Dict.label(this)));
+            row.setTag(word);
+            row.setOnClickListener(v -> openFrom(word));
+            checkSeveral.addView(row);
+        }
+        String status = no == 0 ? getString(R.string.several_ok, Dict.label(this))
+                : no == 1 ? getString(R.string.several_no_one, Dict.label(this)) : getString(R.string.several_no_n, no, Dict.label(this));
+        checkCard.setVisibility(View.VISIBLE);
+        checkSeveral.setVisibility(View.VISIBLE);
+        paintStatus(status, no == 0 ? R.color.ok : R.color.no, no == 0 ? R.drawable.bg_status_ok : R.drawable.bg_status_no);
+        sayVerdict(status + (no == 0 ? "" : ": " + refused), 700);
+        for (int id : new int[]{R.id.check_daily_next, R.id.check_fav, R.id.check_word, R.id.check_meta_row, R.id.check_related, R.id.check_lemma, R.id.check_share}) {
+            findViewById(id).setVisibility(View.GONE);
+        }
+        if (checkTilesScroll != null) checkTilesScroll.setVisibility(View.GONE);
+        showDefinition(false);
+        checkDef.setText("");
+        lastShare = null;
+        comeBack(back, checkCard);
     }
 
     private void showDefinition(boolean on) {
@@ -1673,7 +1865,8 @@ public class MainActivity extends Activity {
         });
         paneGame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int inset = Math.max(0, (r - l - dp(620)) / 2);
-            if (v.getPaddingLeft() != inset) v.setPadding(inset, 0, inset, 0);
+            // After this pass: asked for during it, the children would keep their first width.
+            if (v.getPaddingLeft() != inset) v.post(() -> v.setPadding(inset, 0, inset, 0));
         });
         gameStudy = findViewById(R.id.game_study);
         levelBeginner = findViewById(R.id.level_beginner);
@@ -1979,7 +2172,7 @@ public class MainActivity extends Activity {
         gameDefPanel = findViewById(R.id.game_def_panel);
         if (trainingDefFav != null) trainingDefFav.setOnClickListener(v -> {
             if (trainingDefWord.isEmpty() || lex == null) return;
-            FavStore.toggle(this, trainingDefWord, lex.score(trainingDefWord, null));
+            FavStore.toggle(this, trainingDefWord, lex.tableScore(trainingDefWord));
             paintFavStar(trainingDefFav, trainingDefWord);
         });
         roundExits = findViewById(R.id.round_exits);
@@ -2329,7 +2522,7 @@ public class MainActivity extends Activity {
         });
         if (studyFav != null) studyFav.setOnClickListener(v -> {
             if (studyDefShown.isEmpty() || lex == null) return;
-            FavStore.toggle(this, studyDefShown, lex.score(studyDefShown, null));
+            FavStore.toggle(this, studyDefShown, lex.tableScore(studyDefShown));
             paintFavStar(studyFav, studyDefShown);
         });
         for (int id : new int[]{R.id.game_study_twos_words, R.id.game_study_threes_words}) {
@@ -2638,11 +2831,18 @@ public class MainActivity extends Activity {
         checkQ.setSelection(checkQ.getText().length());
     }
 
+    /** Characters the checker's field holds. */
+    private int queryRoom = 40;
+
     private void typeInQuery(String text) {
         int from = Math.max(0, Math.min(checkQ.getSelectionStart(), checkQ.getSelectionEnd()));
         int to = Math.max(from, Math.max(checkQ.getSelectionStart(), checkQ.getSelectionEnd()));
-        checkQ.getText().replace(from, to, text);
+        // No room left: half a tile would be another word.
+        if (checkQ.length() - (to - from) + text.length() > queryRoom) return;
+        // Entering the field selects the word: the key goes where the cursor was.
         checkQ.requestFocus();
+        checkQ.getText().replace(from, to, text);
+        checkQ.setSelection(Math.min(from + text.length(), checkQ.length()));
     }
 
     private void bindTools() {
@@ -2706,76 +2906,74 @@ public class MainActivity extends Activity {
         }
         boolean gem = Lang.isCa(this);
         checkGem.setVisibility(gem ? View.VISIBLE : View.GONE);
-        if (checkJoker != null) checkJoker.setVisibility(rack ? View.VISIBLE : View.GONE);
+        // On a rack a blank, in a word a letter to find.
+        checkJoker.setVisibility(rack || exact ? View.VISIBLE : View.GONE);
+        checkJoker.setContentDescription(getString(rack ? R.string.add_blank : R.string.unknown_letter));
+        queryRoom = !rack ? 40 : Lang.isEs(this) || gem ? 26 : 16;
         checkQ.setFilters(new android.text.InputFilter[]{
                 // Written as the words are shown, whatever the keyboard sends.
                 new android.text.InputFilter.AllCaps(),
-                // Multi-character tiles need room: the longest 15-tile Catalan
-                // word runs to 19 characters, and eight L·L tiles to 24.
-                new android.text.InputFilter.LengthFilter(
-                        Lang.isEs(this) ? (rack ? 26 : 17)
-                                : gem ? (rack ? 26 : 21)
-                                : (rack ? 16 : 15))
+                // Multi-character tiles need room: eight L·L tiles are 24 characters. A word is
+                // never cut: past the 15 squares of the board it is refused, and the card says why.
+                new android.text.InputFilter.LengthFilter(queryRoom)
         });
+        checkQ.setSelectAllOnFocus(exact);
         checkQ.setPaddingRelative(checkQ.getPaddingStart(), checkQ.getPaddingTop(),
-                dp(52 + (rack ? 50 : 0) + (gem ? 56 : 0)), checkQ.getPaddingBottom());
+                dp(52 + (rack || exact ? 50 : 0) + (gem ? 56 : 0)), checkQ.getPaddingBottom());
         checkQ.setHint(getString(rack ? R.string.rack_hint_short : exact ? R.string.word_hint : R.string.find_hint));
         if (checkRackHelp != null && !rack) checkRackHelp.setVisibility(View.GONE);
         paintLens();
         paintRackPreview();
     }
 
+    private String board() {
+        return "rack".equals(findMode) ? boardLetters(checkBoard.getText().toString()) : "";
+    }
+
+    /** The lengths these letters can reach, on as many rows as it takes; up to seven, the next ones wait greyed. */
     private void paintLens() {
         boolean on = "rack".equals(findMode);
-        if (checkLensScroll != null) checkLensScroll.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (!on || checkLens == null) return;
-        // As many lengths as the letters allow, seven at least.
-        int longest = Math.max(7, Math.min(15, Lexicon.normalizeRack(checkQ.getText().toString()).length()));
-        int[] lens = new int[longest];
-        for (int i = 1; i < longest; i++) lens[i] = i + 1;
-        boolean built = checkLens.getChildCount() == lens.length;
-        if (!built) checkLens.removeAllViews();
-        for (int i = 0; i < lens.length; i++) {
-            TextView chip = built ? (TextView) checkLens.getChildAt(i) : new TextView(this);
-            boolean sel = rackLen == lens[i];
-            chip.setSelected(sel);
-            chip.setTextColor(getColor(sel ? R.color.tile_ink : R.color.gold));
-            chip.setBackgroundResource(sel ? R.drawable.bg_gold_btn : R.drawable.bg_pill);
-            chip.setPadding(dp(12), 0, dp(12), 0);
-            if (built) continue;
-            chip.setText(lens[i] == 0 ? getString(R.string.len_all) : String.valueOf(lens[i]));
-            if (lens[i] > 0) chip.setContentDescription(getString(R.string.letters_tiles, lens[i]));
-            chip.setMinHeight(dp(48));
-            chip.setMinWidth(dp(48));
-            chip.setGravity(android.view.Gravity.CENTER);
-            chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            chip.setTextSize(12);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMarginEnd(dp(6));
-            chip.setLayoutParams(lp);
-            final int next = lens[i];
-            chip.setOnClickListener(v -> {
-                rackLen = next;
-                unfolded = new java.util.HashMap<>();
-                paintLens();
-                doCheck(false);
-            });
-            checkLens.addView(chip);
+        checkLens.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (!on) return;
+        int rack = Lexicon.normalizeRack(checkQ.getText().toString()).length();
+        int run = board().length();
+        int[] reach = BoardPlay.lengths(rack, run);
+        int longest = run > 0 ? BoardPlay.lengths(BoardPlay.RACK_SIZE, run)[1] : Math.max(7, reach[1]);
+        int count = longest - reach[0] + 2;
+        // Chips are kept while the letters are typed: only their number changes.
+        while (checkLens.getChildCount() > count) checkLens.removeViewAt(checkLens.getChildCount() - 1);
+        while (checkLens.getChildCount() < count) checkLens.addView(lengthChip());
+        for (int i = 0; i < count; i++) {
+            TextView chip = (TextView) checkLens.getChildAt(i);
+            int length = i == 0 ? 0 : reach[0] + i - 1;
+            boolean chosen = rackLen == length;
+            chip.setTag(length);
+            chip.setText(length == 0 ? getString(R.string.len_all) : String.valueOf(length));
+            chip.setContentDescription(length == 0 ? null : getString(R.string.letters_tiles, length));
+            chip.setSelected(chosen);
+            chip.setTextColor(getColor(chosen ? R.color.tile_ink : R.color.gold));
+            chip.setBackgroundResource(chosen ? R.drawable.bg_gold_btn : R.drawable.bg_pill);
+            chip.setPadding(length == 0 ? dp(12) : 0, 0, length == 0 ? dp(12) : 0, 0);
+            chip.setEnabled(rack == 0 || length <= reach[1]);
+            chip.setAlpha(chip.isEnabled() ? 1f : 0.4f);
         }
-        // The chosen length is always in view, even past the edge of the row.
-        if (checkLensScroll != null) checkLensScroll.post(() -> {
-            for (int i = 0; i < checkLens.getChildCount(); i++) {
-                View chip = checkLens.getChildAt(i);
-                if (!chip.isSelected()) continue;
-                int from = checkLensScroll.getScrollX();
-                int width = checkLensScroll.getWidth();
-                if (chip.getLeft() < from || chip.getRight() > from + width) {
-                    checkLensScroll.scrollTo(chip.getLeft() - (width - chip.getWidth()) / 2, 0);
-                }
-                return;
-            }
+        checkLens.shape(dp(5), dp(26), dp(56), true, width -> dp(48));
+    }
+
+    private TextView lengthChip() {
+        TextView chip = new TextView(this);
+        chip.setGravity(Gravity.CENTER);
+        chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        chip.setTextSize(13);
+        chip.setMaxLines(1);
+        chip.setFocusable(true);
+        chip.setOnClickListener(v -> {
+            rackLen = (Integer) v.getTag();
+            unfolded = new java.util.HashMap<>();
+            paintLens();
+            doCheck(false);
         });
+        return chip;
     }
 
     private void paintRackPreview() {
@@ -2794,7 +2992,10 @@ public class MainActivity extends Activity {
                         : getString(R.string.rack_cap, rack.length(), Lang.plural(this, rack.length()), suffix));
             }
         }
-        setPillEnabled(checkJoker, canAdd);
+        // A word can miss as many letters as one likes.
+        setPillEnabled(checkJoker, canAdd || "exact".equals(findMode));
+        checkBoardRow.setVisibility(on && (!rack.isEmpty() || checkBoard.length() > 0) ? View.VISIBLE : View.GONE);
+        checkBoardClear.setVisibility(checkBoard.length() > 0 ? View.VISIBLE : View.GONE);
         if (!on || checkRackRow == null) return;
         Tiles.fill(checkRackRow, rack, null, v -> {
             int i = (Integer) v.getTag();
@@ -2811,18 +3012,23 @@ public class MainActivity extends Activity {
         boolean pattern = "pattern".equals(mode);
         CheckStep back = returning;
         returning = null;
+        wordScore.end();
         checkCard.setVisibility(View.GONE);
+        String run = rack ? board() : "";
+        int[] reach = BoardPlay.lengths(query.length(), run.length());
         if (rack) {
             // A length the letters cannot give any more is let go.
-            if (rackLen > Math.max(7, query.length())) rackLen = 0;
+            if (!query.isEmpty() && rackLen != 0 && (rackLen < reach[0] || rackLen > reach[1])) rackLen = 0;
             paintRackPreview();
             paintLens();
         }
         int blanks = 0;
         for (int i = 0; i < query.length(); i++) if (query.charAt(i) == '?') blanks++;
-        if (checkRackHelp != null) checkRackHelp.setVisibility(rack && query.length() < 2 ? View.VISIBLE : View.GONE);
-        if (rack && query.length() < 2) {
+        boolean few = rack && query.length() < (run.isEmpty() ? 2 : 1);
+        checkRackHelp.setVisibility(few && run.isEmpty() ? View.VISIBLE : View.GONE);
+        if (few) {
             hideMatches();
+            if (!run.isEmpty()) paintSum(getString(R.string.rack_need));
             return;
         }
         if (pattern && (query.length() < 2 || blanks == query.length())) {
@@ -2830,8 +3036,8 @@ public class MainActivity extends Activity {
             paintSum(getString(R.string.pattern_hint));
             return;
         }
-        int min = rackLen == 0 ? 2 : rackLen;
-        int max = rackLen == 0 ? Math.min(15, query.length()) : rackLen;
+        int min = rackLen == 0 ? reach[0] : rackLen;
+        int max = rackLen == 0 ? reach[1] : rackLen;
         boolean letters = pattern && blanks <= 2;
         int request = checkSeq;
         Lexicon list = lex;
@@ -2843,30 +3049,28 @@ public class MainActivity extends Activity {
             List<WordGroups.Block> blocks = new ArrayList<>();
             int found = 0;
             if (rack) {
-                Lexicon.Matches matches = list.rackMatches(query, min, max, WordGroups.KEPT);
+                Lexicon.Matches matches = run.isEmpty() ? list.rackMatches(query, min, max, WordGroups.KEPT)
+                        : list.boardMatches(query, run, min, max, WordGroups.KEPT);
                 found = matches.total;
                 // The longest first: those are the ones worth playing.
                 for (int len = 15; len >= 2; len--) {
                     List<Lexicon.Play> plays = matches.groups.get(len);
                     if (!plays.isEmpty()) blocks.add(new WordGroups.Block(len, matches.counts[len], plays.size(),
-                            plays.get(0).pts() > plays.get(0).score ? " · " + bonus : "", i -> {
-                        Lexicon.Play play = plays.get(i);
-                        return resultChip(play.word, play.pts(), play.jokers);
-                    }));
+                            plays.get(0).pts() > plays.get(0).score ? " · " + bonus : "", i -> openable(Tiles.boardChip(this, plays.get(i), run.length()))));
                 }
             } else {
                 for (Lexicon.Group group : list.list(mode, query, WordGroups.KEPT)) {
                     found += group.total;
                     blocks.add(new WordGroups.Block(group.length, group.total, group.words.size(), "", i -> {
                         String word = group.words.get(i);
-                        return list.unplayable(word) ? unplayableChip(word) : resultChip(word, list.score(word, null), null);
+                        return list.unplayable(word) ? unplayableChip(word) : openable(Tiles.resultChip(this, word, list.tableScore(word), null));
                     }));
                 }
             }
             int total = found;
             runOnUiThread(() -> {
                 if (request != checkSeq || isDestroyed() || isFinishing() || lex != list) return;
-                paintSum(wordsFound(mode, query, total));
+                paintSum(run.isEmpty() ? wordsFound(mode, query, total) : wordsAround(Lexicon.display(run), total));
                 freshMatches();
                 WordGroups.show(checkMatches, blocks, unfolded, rack ? 160 : 80);
                 if (letters) checkMatches.addView(lettersButton(query));
@@ -2886,9 +3090,13 @@ public class MainActivity extends Activity {
                 java.text.NumberFormat.getIntegerInstance(new Locale(Lang.get(this))).format(total), Lang.plural(this, total));
     }
 
-    private TextView resultChip(String word, int pts, int[] jokers) {
-        TextView chip = Tiles.resultChip(this, word, pts, jokers);
-        chip.setOnClickListener(v -> { if (!matchesStale) openFrom(word); });
+    private String wordsAround(String run, int total) {
+        return total == 0 ? getString(R.string.rack_board_none, run)
+                : total == 1 ? getString(R.string.rack_board_one, run) : getString(R.string.rack_board_n, total, run);
+    }
+
+    private TextView openable(TextView chip) {
+        chip.setOnClickListener(v -> { if (!matchesStale) openFrom((String) chip.getTag()); });
         return chip;
     }
 
@@ -2898,8 +3106,7 @@ public class MainActivity extends Activity {
         chip.setTextColor(getColor(R.color.muted));
         chip.setContentDescription(Lexicon.display(word) + ", " + getString(R.string.listed_unplayable, Dict.label(this)));
         chip.setTag(word);
-        chip.setOnClickListener(v -> { if (!matchesStale) openFrom(word); });
-        return chip;
+        return openable(chip);
     }
 
     private void freshMatches() {
@@ -3018,6 +3225,7 @@ public class MainActivity extends Activity {
         CheckStep step = new CheckStep();
         step.mode = findMode;
         step.query = checkQ.getText().toString();
+        step.board = "rack".equals(findMode) ? checkBoard.getText().toString() : "";
         step.daily = step.query.trim().isEmpty() && "exact".equals(findMode) && !checkWordShown.isEmpty() ? checkWordShown : null;
         step.dailyRandom = dailyRandom;
         step.opened = opened;
@@ -3039,17 +3247,26 @@ public class MainActivity extends Activity {
 
     /** Opens a word from outside the checker: a link, the history, the favourites. */
     private void openExact(String word) {
+        openTyped(Lexicon.display(word));
+    }
+
+    private void openTyped(String text) {
         leaveTrail();
         findMode = "exact";
-        showQuery(Lexicon.display(word), true);
+        showQuery(text, true);
     }
 
     private void showQuery(String query, boolean submitted) {
+        showQuery(query, "", submitted);
+    }
+
+    private void showQuery(String query, String board, boolean submitted) {
         hideKeyboard();
         paintModes();
         settingQuery = true;
         checkQ.setText(query);
         checkQ.setSelection(checkQ.length());
+        checkBoard.setText(board);
         settingQuery = false;
         if (tab != 0) showTab(0);
         doCheck(submitted);
@@ -3063,7 +3280,7 @@ public class MainActivity extends Activity {
         rackLen = step.rackLen;
         unfolded = step.unfolded;
         returning = step;
-        showQuery(step.query, true);
+        showQuery(step.query, step.board, true);
         if (step.game) showTab(1);
         return true;
     }
@@ -3097,7 +3314,7 @@ public class MainActivity extends Activity {
         checkBack.setVisibility(step == null ? View.GONE : View.VISIBLE);
         if (step == null) return;
         boolean lists = !"exact".equals(step.mode) && !"rack".equals(step.mode);
-        String from = step.query.trim();
+        String from = step.query.trim() + (step.board.isEmpty() ? "" : " + " + step.board);
         checkBack.setText(step.game ? getString(R.string.game_back) : lists ? getString(R.string.lists_back)
                 : from.isEmpty() ? getString(R.string.menu_back) : getString(R.string.rack_back, from));
     }
@@ -3682,7 +3899,7 @@ public class MainActivity extends Activity {
         if (gameSkip != null) gameSkip.setOnClickListener(v -> skipPlay());
         if (gameFav != null) gameFav.setOnClickListener(v -> {
             if (gameDefWord.isEmpty() || lex == null) return;
-            FavStore.toggle(this, gameDefWord, lex.score(gameDefWord, null));
+            FavStore.toggle(this, gameDefWord, lex.tableScore(gameDefWord));
             paintFavStar(gameFav, gameDefWord);
         });
         if (gameAlpha != null) {

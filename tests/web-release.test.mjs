@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import * as tiles from '../web/tiles.js'
 import * as kids from '../web/kids.js'
+import * as boardPlay from '../web/board-play.js?v=167'
 import { rememberScore, rememberTrainingRound, parseRack, lexiconFileName, initGame } from '../web/game.js'
 import { loadHistory, clearHistory, mergeHistory } from '../web/history.js'
 import { loadFavorites, toggleFavorite } from '../web/favorites.js'
@@ -156,7 +157,7 @@ async function worker(fetchOverride) {
   let id = 0
   const self = { postMessage: message => pending.get(message.id)(message) }
   const context = vm.createContext({
-    ...tiles, ...kids, self, Response, Blob, DecompressionStream, TextDecoder, AbortController, setTimeout, clearTimeout,
+    ...tiles, ...kids, ...boardPlay, self, Response, Blob, DecompressionStream, TextDecoder, AbortController, setTimeout, clearTimeout,
     fetch: fetchOverride || (async path => new Response(await readFile(new URL(`../web/${path}`, import.meta.url)))),
   })
   vm.runInContext(noImports(await source('worker.js')), context)
@@ -177,6 +178,18 @@ test('Spanish and Catalan pattern searches match tiles, including digraph wildca
   assert.ok(result.words.includes('ANY'))
   result = await ask({ type: 'find', lang: 'ca', mode: 'pattern', q: '[' })
   assert.equal(result.type, 'find', 'unexpected punctuation cannot break the worker queue')
+})
+
+test('a word is counted with the tiles of one game, and a list stops at 15 tiles', async () => {
+  const ask = await worker()
+  assert.equal((await ask({ type: 'check', lang: 'fr', word: 'KAYAK' })).score, 22)
+  assert.equal((await ask({ type: 'check', lang: 'fr', word: 'CHEVAL' })).score, 14)
+  // The letters of a word give it back at the same price; a draw of the games keeps its own count.
+  const rack = async (table) => (await ask({ type: 'anagram', lang: 'fr', rack: 'PIZZA', min: 5, max: 5, table })).groups[0].words.find((play) => play.word === 'PIZZA')
+  assert.deepEqual([(await rack(true)).score, (await rack(true)).jokers], [15, [3]])
+  assert.equal((await rack(false)).score, 25)
+  const long = await ask({ type: 'find', lang: 'es', dict: 'rla', edition: 'na', mode: 'multi', filters: { start: 'ACHA', end: 'MIENTO' } })
+  assert.ok(!long.words.includes('ACHABACANAMIENTO'))
 })
 
 test('kids opening racks retain all eight tiles and their seed answer', async () => {
@@ -305,6 +318,36 @@ test('service worker installation waits and activation preserves other apps cach
   await sw.dispatch('install')
   await sw.dispatch('activate')
   assert.deepEqual(sw.deleted, ['verimots-v1'])
+})
+
+test('an update waiting its turn keeps its offline files, whoever cleans up', async () => {
+  const text = await source('sw.js')
+  const name = text.match(/const CACHE = '([^']+)'/)[1]
+  // The rule of v178, still running on players' devices: it deletes these, a newer one included.
+  assert.doesNotMatch(name, /^verimots-(?:v\d+|words-\w+)$/)
+  const mine = Number(name.match(/\d+$/)[0])
+  const later = name.replace(/\d+$/, mine + 1)
+  const boxes = new Map([['verimots-v178', new Map()], [later, new Map()], ['unrelated-app', new Map()]])
+  const box = (key) => {
+    if (!boxes.has(key)) boxes.set(key, new Map())
+    const files = boxes.get(key)
+    return { match: async (k) => files.get(k), put: async (k, v) => void files.set(k, v), add: async (k) => void files.set(k, 1), addAll: async (all) => all.forEach((k) => files.set(k, 1)), delete: async (k) => files.delete(k) }
+  }
+  const listeners = {}
+  vm.runInNewContext(text, {
+    URL, Response, fetch: async () => new Response(''),
+    self: { location: { origin: 'https://example.test' }, addEventListener: (n, fn) => { listeners[n] = fn }, clients: { claim: async () => {} } },
+    caches: { open: async (key) => box(key), keys: async () => [...boxes.keys()], delete: async (key) => boxes.delete(key) },
+  })
+  const run = async (n, data) => {
+    const work = []
+    listeners[n]({ data, waitUntil: (p) => work.push(p) })
+    await Promise.all(work)
+  }
+  await run('install')
+  await run('activate')
+  await run('message', { type: 'keep-words' })
+  assert.deepEqual([...boxes.keys()].filter((key) => !key.startsWith('verimots-words-')).sort(), [name, later, 'unrelated-app'].sort())
 })
 
 test('service worker serves cached pages on server errors and tolerates cache write failures', async () => {

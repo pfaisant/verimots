@@ -5,6 +5,9 @@
       "namespace": "android_app",
       "package_name": "cc.pfa87.verimots",
       "sha256_cert_fingerprints": [
+        "FF:CB:45:8A:71:3F:DE:ED:FA:EE:75:1E:B4:15:52:7E:0F:D5:A5:98:25:64:82:6F:D1:C1:C8:BA:50:80:2C:B3",
+        "3D:1B:AC:F5:E2:F9:47:D4:2A:69:18:81:81:43:9E:D8:2B:97:91:51:9C:2B:1F:A0:62:11:1D:DB:38:B6:6D:EC",
+        "F6:E3:0E:3D:3F:EB:FE:11:6F:29:2D:DF:80:AD:73:BD:CB:5A:2C:38:6A:66:6F:77:99:00:C9:CD:69:3D:3F:2C",
         "8F:41:EA:BD:2C:42:3D:06:1A:BC:C8:E8:54:5C:E6:56:09:4F:D6:D7:67:45:E6:4D:0C:D0:0E:68:20:8E:25:B2"
       ]
     }

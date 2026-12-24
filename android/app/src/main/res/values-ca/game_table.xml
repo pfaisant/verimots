@@ -31,7 +31,7 @@
     <string name="training_answers">Solucions</string>
     <string name="training_assist">Amb ajuda · %1$d</string>
     <string name="joker_closed">Escarràs · 0 punts</string>
-    <string name="point_one">%1$d punt</string>
+    <string name="point_one">%1$d\u00A0punt</string>
     <string name="add_blank">Afegeix un escarràs</string>
     <string name="remove_blank">Treu l’escarràs</string>
     <string name="training_rounds">%1$d/%2$d faristols</string>

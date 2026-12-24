@@ -1,14 +1,16 @@
-import { mountLeaderboard } from './leaderboard.js?v=20261222-v1'
-import { polishIcons, icon } from './icons.js?v=166'
-import { activityId, recordActivity } from './activity.js?v=166'
-import { initGame, parseRack, readRackAlpha, setRackAlpha, linkifyDef, backBtn, playPoints, tileValues, letterScore, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=166'
-import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=166'
-import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=166'
-import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, needsPlayerName, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=166'
-import { openNameDialog, watchPlayerName, nameTile } from './player.js?v=166'
-import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=166'
-import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=166'
-import { initReviews } from './review.js?v=166'
+import { mountLeaderboard } from './leaderboard.js?v=20261223-v1'
+import { polishIcons, icon } from './icons.js?v=167'
+import { activityId, recordActivity } from './activity.js?v=167'
+import { initGame, parseRack, readRackAlpha, setRackAlpha, linkifyDef, backBtn, playPoints, tileValues, dailyStudySlice, dailyStudyText, studyListText, studyDateLabel, STUDY_TWOS, STUDY_THREES, lexicalDefinition, defBody, lemmaLine, senseHeader, extractFormOf, isInflectionDef } from './game.js?v=167'
+import { loadHistory, rememberWord, mergeHistory, historyLabel, historyDayLabel, clearHistory } from './history.js?v=167'
+import { loadFavorites, toggleFavorite, favButtonHtml, paintFavStar } from './favorites.js?v=167'
+import { isCompetitive, isKids, isTraining, setGameMode, initGoogleSignIn, checkSession, handleGoogleCallback, logout, getCurrentUser, needsPlayerName, fetchDailyTrail, fetchLeaderboard, getTrailData } from './competitive.js?v=167'
+import { openNameDialog, watchPlayerName, nameTile } from './player.js?v=167'
+import { initLang, setLang, setDict, getLang, getDict, getEsEdition, setEsEdition, dictSpec, dictLabel, t, DICTS, LANGS } from './i18n.js?v=167'
+import { tileSpec, tileGlyph, tileTokens, tileCount, encodeTiles, decodeRack } from './tiles.js?v=167'
+import { initReviews } from './review.js?v=167'
+import { lengthsAround, boardScore, bagBlanks } from './board-play.js?v=167'
+import { createWordScore, playOf } from './word-score.js?v=167'
 
 function letterValues() {
   return tileValues(getLang())
@@ -50,6 +52,11 @@ const listsOut = document.getElementById('lists-out')
 const addJoker = document.getElementById('add-joker') || document.getElementById('q-joker')
 const qJoker = document.getElementById('q-joker')
 const qGem = document.getElementById('q-gem')
+const qUnknown = document.getElementById('q-unknown')
+const onBoardBox = document.getElementById('on-board')
+const boardQ = document.getElementById('q-board')
+const boardClear = document.getElementById('board-clear')
+const boardHelp = document.getElementById('board-help')
 const search = document.getElementById('search')
 const listsFind = document.getElementById('lists-find')
 const listsShort = document.getElementById('lists-short')
@@ -69,7 +76,7 @@ const multiInfinitives = document.getElementById('find-infinitives')
 const multiHideInflections = document.getElementById('find-hide-inflections')
 
 const inApp = new URLSearchParams(location.search).get('app') === '1'
-const worker = new Worker('worker.js?v=166', { type: 'module' })
+const worker = new Worker('worker.js?v=167', { type: 'module' })
 let seq = 0
 const pending = new Map()
 let ready = false
@@ -93,6 +100,8 @@ let wordStack = []
 // Where to go back to after opening a word from the rack's results.
 let rackReturn = null
 let rackBack = null
+// How the rack wrote the word on screen: its blanks, the board letters it goes around.
+let openedPlay = null
 // The word whose letters are on the rack, asked for under its verdict.
 let lettersFrom = ''
 let writingUrl = false
@@ -101,8 +110,12 @@ let gameCat = ''
 
 const WA_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.15 6.4 2.15 11.83c0 1.73.46 3.41 1.33 4.9L2 22l5.43-1.42a10.1 10.1 0 0 0 4.61 1.11h.01c5.46 0 9.89-4.4 9.89-9.83C21.94 6.4 17.5 2 12.04 2zm5.75 13.99c-.24.68-1.4 1.3-1.94 1.38-.5.08-1.12.11-1.81-.11-.41-.14-.94-.3-1.62-.59-2.85-1.23-4.7-4.1-4.84-4.29-.14-.19-1.15-1.53-1.15-2.92 0-1.39.73-2.07.99-2.36.26-.28.57-.35.76-.35h.55c.17 0 .41-.07.64.49.24.58.82 2 .89 2.15.07.14.12.31.02.5-.09.19-.14.31-.28.48-.14.16-.3.37-.42.49-.14.14-.28.29-.12.56.16.28.72 1.19 1.55 1.93 1.07.95 1.97 1.24 2.25 1.38.28.14.44.12.61-.07.16-.19.7-.81.89-1.09.19-.28.37-.23.64-.14.26.09 1.66.78 1.95.93.28.14.47.21.54.33.07.12.07.68-.17 1.36z"/></svg>`
 
+/** A play counted with one set of tiles says nothing about another one. */
+const tileSet = () => `${getDict()}:${getEsEdition()}`
+
 function staleResult(result) {
   return (result.lang && result.lang !== getLang()) || (result.dict && result.dict !== getDict())
+    || (result.edition && getLang() === 'es' && result.edition !== effectiveEdition())
 }
 
 function ask(type, payload = {}) {
@@ -166,9 +179,11 @@ function normalize(value, opts = {}) {
   if (getLang() === 'ca') {
     // 4/5/6 type NY/QU/L·L directly. '·' is part of the L·L tile and never
     // separates, so nothing here needs a separator: LL is simply two L tiles.
+    // Few phones offer the '·': L.L and L-L are the same tile written in haste.
     return s
       .replace(/Ŀ/g, 'L·')
       .replace(/[•‧∙]/g, '·')
+      .replace(/L[.-](?=L)/g, 'L·')
       .replace(/[^A-ZÇ456?.*·]/g, '')
   }
   if (getLang() === 'es') {
@@ -184,9 +199,34 @@ function normalize(value, opts = {}) {
   return s.replace(/[^A-ZÑ?.*]/g, '')
 }
 
+/** "COL-" on its way to "COL-LEGI": the dash waits for the L that makes it one tile. */
+const halfTile = (value) => (getLang() === 'ca' && /L-$/i.test(value) ? '-' : '')
+
+/**
+ * What the checker's field holds: a word, or every word a play makes ("CHEVAL EX AI").
+ * A lone letter at the end is a word being typed; anywhere else it is one word in pieces.
+ */
+function splitPlay(value) {
+  const typed = String(value || '')
+  // After a first word, "L." is not a letter to find but "COL.LEGI" being typed.
+  const half = halfTile(typed) || (getLang() === 'ca' && /\S[\s,;/+]+\S*L\.$/i.test(typed) ? '.' : '')
+  const body = half ? typed.slice(0, -1) : typed
+  const trail = /[^\s,;/+][\s,;/+]+$/.test(typed) ? ' ' : half
+  const one = normalize(body)
+  const parts = body.split(/[\s,;/+]+/).map((part) => normalize(part)).filter(Boolean)
+  if (/[?.*]/.test(one) || parts.length < 2 || parts.slice(0, -1).some((part) => tlen(part) < 2)) return { text: one && one + trail, words: [] }
+  return { text: parts.join(' ') + trail, words: parts.filter((part) => tlen(part) >= 2) }
+}
+
+/** The word, or the words, the checker is asked for. */
+function checkedText() {
+  const { words } = splitPlay(q.value)
+  return words.length ? words.join(' ') : normalize(q.value)
+}
+
 function tilesHtml(word, jokers = [], opts = {}) {
   const jk = new Set(jokers)
-  const tap = opts.tap
+  const tap = opts.tap || opts.remove
   // Letter each blank currently stands for, by rack index: the joker shows
   // the letter it is playing rather than a bare '?'.
   const stands = opts.stands instanceof Map ? opts.stands : new Map()
@@ -203,7 +243,9 @@ function tilesHtml(word, jokers = [], opts = {}) {
     const glyph = blank ? stood || '?' : token
     const tag = tap ? 'button' : 'span'
     const label = blank ? (stood ? t('joker_tile_set', stood) : t('joker_tile_free')) : ''
-    const extra = tap
+    const extra = opts.remove
+      ? ` type="button" data-rack-i="${i}" aria-label="${escapeHtml(blank ? t('rack_remove_blank') : t('rack_remove', token))}"`
+      : tap
       ? ` type="button" data-rack-i="${i}"${blank ? ` data-rack-blank="${i}" aria-controls="joker-pick" aria-expanded="false" aria-label="${escapeHtml(label)}"` : ''}`
       : blank ? ` aria-label="${escapeHtml(label)}"` : ''
     const cls = `tile${blank ? ' blank' : ''}${blank && stood ? ' blank-set' : ''}${glyph.length > 1 ? ' tile-digraph' : ''}`
@@ -297,7 +339,7 @@ function shareMessage(share) {
   if (share.unplayable) return `Verimots · ${dictLabel()}\n\n*${t('share_unplayable', share.word, dictLabel())}*\n\n${link}`
   if (share.ok) {
     const def = share.def ? `\n${share.def}\n` : '\n'
-    return `Verimots · ${dictLabel()}\n\n*${t('share_valid', share.word, dictLabel())}*\n${t('letters_pts', tlen(share.word), share.score)}\n${def}\n${link}`
+    return `Verimots · ${dictLabel()}\n\n*${t('share_valid', share.word, dictLabel())}*\n${share.count || t('letters_pts', tlen(share.word), share.score)}\n${def}\n${link}`
   }
   return `Verimots · ${dictLabel()}\n\n*${t('share_invalid', share.word, dictLabel())}*\n\n${link}`
 }
@@ -318,6 +360,8 @@ function firstDef(payload) {
   return lexicalDefinition(payload)?.senses?.[0]?.defs?.[0] || ''
 }
 
+const sourceHtml = (payload) => `<p class="defs-src">${t('def_src')} <a href="${escapeHtml(payload.url || wikiUrl(payload.word, payload.lemma))}" target="_blank" rel="noopener noreferrer">${t('wiki')}</a> ${t('wiki_need_net')}</p>`
+
 function defsHtml(payload) {
   payload = lexicalDefinition(payload)
   if (!payload) return `<div class="defs" id="defs"><p class="pending">${t('def_pending')}</p></div>`
@@ -325,6 +369,7 @@ function defsHtml(payload) {
     return `<div class="defs" id="defs">
       <h3>${t('def_heading')}</h3>
       <p class="empty">${payload.unavailable ? t('def_unavailable') : payload.offline ? t('def_need_net') : t('def_missing')}</p>
+      ${payload.word ? sourceHtml(payload) : ''}
     </div>`
   }
   const lemma = lemmaLine(payload, escapeHtml, 'lemma')
@@ -343,7 +388,7 @@ function defsHtml(payload) {
     <h3>${t('def_heading')}</h3>
     ${lemma}
     ${blocks}
-    <p class="defs-src">${t('def_src')} <a href="${escapeHtml(payload.url || wikiUrl(payload.word, payload.lemma))}" target="_blank" rel="noopener noreferrer">${t('wiki')}</a> ${t('wiki_need_net')}</p>
+    ${sourceHtml(payload)}
   </div>`
 }
 
@@ -526,7 +571,7 @@ function recordWords(entries) {
   if (histSheet && !histSheet.hidden) renderHistory()
   const owner = getCurrentUser()?.sub
   if (owner) {
-    import('./competitive.js?v=166').then(({ saveHistoryWord }) => {
+    import('./competitive.js?v=167').then(({ saveHistoryWord }) => {
       if (getCurrentUser()?.sub !== owner || clearingHistory) return
       for (const entry of entries) if (entry?.word) saveHistoryWord(entry, { owner })
     }).catch(() => {})
@@ -541,7 +586,7 @@ async function syncCloudHistory() {
   const owner = getCurrentUser().sub
   const revision = historyRevision
   try {
-    const { fetchHistory } = await import('./competitive.js?v=166')
+    const { fetchHistory } = await import('./competitive.js?v=167')
     const remote = await fetchHistory()
     if (!remote.ok || revision !== historyRevision || getCurrentUser()?.sub !== owner) return
     mergeHistory(remote.history)
@@ -592,15 +637,19 @@ function showPanel(name) {
   document.body.classList.toggle('game-split', boardSplit())
 }
 
+// "Combiner" in the address: the filters travel with the link.
+const MULTI_PARAMS = { start: 'start', has: 'has', end: 'end', n: 'length', inf: 'infinitives', flex: 'hideInflections' }
+
 function writeUrl() {
   const p = new URLSearchParams()
   p.set('lang', getLang())
   p.set('dict', getDict())
   // On the rack, a Spanish separator (L·L is two tiles) is part of the letters.
-  const word = normalize(q.value, { rack: nav === 'rack' })
+  const word = nav === 'check' ? checkedText() : normalize(q.value, { rack: nav === 'rack' })
   if (nav !== 'game' && word) p.set('w', word)
   else if (nav === 'check') p.set('vue', 'check')
-  if (getLang() === 'es' && getEsEdition() === 'na') p.set('ed', 'na')
+  // The same word can be playable with one Spanish set and not with the other.
+  if (getLang() === 'es') p.set('ed', getEsEdition())
   if (inApp) p.set('app', '1')
   if (nav === 'game') {
     p.set('vue', 'jeu')
@@ -615,7 +664,12 @@ function writeUrl() {
     if (findMode === 'multi') p.delete('w')
     else if (!word) p.set('len', listKind)
     if (findMode !== 'prefix') p.set('t', findMode)
+    if (findMode === 'multi') {
+      const filters = multiFilters()
+      for (const [name, key] of Object.entries(MULTI_PARAMS)) if (filters[key]) p.set(name, filters[key] === true ? '1' : filters[key])
+    }
   }
+  if (nav === 'rack' && boardLetters()) p.set('b', boardLetters())
   if (nav === 'rack' && rackLen !== 'all') p.set('len', rackLen)
   const next = p.toString() ? `?${p}` : location.pathname
   const now = location.pathname + location.search
@@ -659,8 +713,40 @@ function readUrl() {
   const len = p.get('len') || ''
   if (nav === 'lists') listKind = ['2', '3', 'values'].includes(len) ? len : '2'
   else if (nav === 'rack') rackLen = /^(?:[2-9]|1[0-5])$/.test(len) ? len : 'all'
-  if (word) q.value = word
+  if (word) q.value = nav === 'check' ? splitPlay(p.get('w') || p.get('mot')).text.trim() : word
+  if (nav === 'rack') setBoardLetters(p.get('b') || '')
+  if (findMode === 'multi' && nav === 'lists') {
+    multiStart.value = normalize(p.get('start') || '')
+    multiHas.value = normalize(p.get('has') || '')
+    multiEnd.value = normalize(p.get('end') || '')
+    multiLength.value = /^(?:[2-9]|1[0-5])$/.test(p.get('n') || '') ? p.get('n') : ''
+    multiInfinitives.checked = p.get('inf') === '1'
+    multiHideInflections.checked = p.get('flex') === '1'
+  }
   return word
+}
+
+/** Letters side by side on the board: known tiles only, at least one square left free. */
+function boardLetters() {
+  const codes = encodeTiles(normalize(boardQ?.value || '', { rack: true }).replace(/[?.*]/g, ''), getLang(), getEsEdition())
+  return decodeRack(codes.slice(0, 14), getLang(), getEsEdition())
+}
+
+function setBoardLetters(value) {
+  if (boardQ) boardQ.value = value
+}
+
+/** The board letters go under the rack, once there is a rack to play with. */
+function paintBoardField(raw) {
+  if (!onBoardBox) return
+  const typed = boardQ.value
+  const run = boardLetters()
+  onBoardBox.hidden = nav !== 'rack' || (!raw && !typed)
+  boardClear.hidden = !typed
+  const blank = /[?.*]/.test(typed.toUpperCase().replace(/L\.(?=L)/g, ''))
+  if (blank || document.activeElement !== boardQ || typed.toUpperCase() !== run) boardHelp.textContent = t(blank ? 'onboard_blank' : 'onboard_help')
+  boardHelp.classList.toggle('is-note', blank)
+  if (typed !== run) boardQ.value = run + halfTile(typed)
 }
 
 function syncChrome() {
@@ -721,12 +807,17 @@ function syncChrome() {
   q.placeholder = placeholders[nav] || placeholders.check
   // Multi-character tiles need room: the longest 15-tile Catalan word runs to
   // 19 characters, and eight L·L tiles in a rack to 24.
-  q.maxLength = getLang() === 'es'
-    ? (nav === 'rack' ? 26 : 17)
-    : getLang() === 'ca'
-      ? (nav === 'rack' ? 26 : 21)
-      : nav === 'rack' ? 16 : 15
+  // A word to check is never cut short: the start of a longer word is another word.
+  q.maxLength = nav === 'check'
+    ? 40
+    : getLang() === 'es'
+      ? (nav === 'rack' ? 26 : 17)
+      : getLang() === 'ca'
+        ? (nav === 'rack' ? 26 : 21)
+        : nav === 'rack' ? 16 : 15
   if (qJoker) qJoker.hidden = nav !== 'rack'
+  if (qUnknown) qUnknown.hidden = nav !== 'check'
+  if (onBoardBox && nav !== 'rack') onBoardBox.hidden = true
   if (qGem) qGem.hidden = getLang() !== 'ca' || (nav !== 'rack' && nav !== 'check' && nav !== 'lists')
   if (multiTools) multiTools.hidden = findMode !== 'multi'
   if (multiInfinitives) {
@@ -930,7 +1021,8 @@ function addBlankToRack() {
 function addGeminateTile() {
   const raw = normalize(q.value, { rack: nav === 'rack' })
   if (tlen(raw) >= 16) return
-  q.value = raw + 'L·L'
+  // The words before it stay apart.
+  q.value = (nav === 'check' ? splitPlay(q.value).text : raw) + 'L·L'
   q.focus()
   run()
 }
@@ -946,7 +1038,7 @@ function renderRackPreview() {
   const blanks = blankCount(raw)
   const n = tlen(raw)
   const tiles = raw
-    ? tilesHtml(raw, [], { tap: true })
+    ? tilesHtml(raw, [], { remove: true })
     : `<div class="tiles"></div>`
   rackPreview.innerHTML = `${tiles}
     <p class="preview-cap">${raw ? escapeHtml(t('tiles_n', n)) : escapeHtml(t('rack_empty_hint'))}${blanks ? ` · ${escapeHtml(t('blanks_n', blanks))}` : ''}</p>`
@@ -1087,6 +1179,7 @@ relatedEl?.addEventListener('click', (e) => {
 function renderCheck(word, result) {
   findOut.hidden = true
   if (!word || !ready) renderRelated('', null)
+  if (!word || !ready || !result.ok || result.unplayable) wordScore.end()
   if (!word) {
     announce('')
     verdict.hidden = true
@@ -1116,18 +1209,26 @@ function renderCheck(word, result) {
   if (result.definition && verdict.dataset.shown === shown) {
     const defs = document.getElementById('defs')
     if (defs) defs.outerHTML = defsHtml(result.definition)
+    shareCount()
     verdict.querySelector('.wa-mini')?.setAttribute('href', waHref(lastShare))
     if (result.definition.url) verdict.querySelector('[data-wiki]')?.setAttribute('href', result.definition.url)
     return
   }
   verdict.dataset.shown = shown
+  const counted = lastShare.ok && !lastShare.unplayable
+  if (counted) {
+    const play = openedPlay?.word === lastShare.word && openedPlay.tiles === tileSet() ? openedPlay.play : null
+    wordScore.begin(encodeTiles(lastShare.word, getLang(), getEsEdition()), tileTokens(lastShare.word, getLang(), getEsEdition()), letterValues(), play, tileSpec(getLang(), getEsEdition()).bag)
+    shareCount()
+  }
+  const points = counted ? wordScore.total() : 0
   announce(`${lastShare.word} · ${lastShare.unplayable
     ? t('listed_unplayable', dictLabel())
-    : lastShare.ok ? `${t('playable', dictLabel())} · ${t('letters_pts', result.tiles ?? tlen(lastShare.word), lastShare.score)}` : t('not_in_list', dictLabel())}`)
+    : lastShare.ok ? `${t('playable', dictLabel())} · ${t('letters_pts', result.tiles ?? tlen(lastShare.word), points)}` : t('not_in_list', dictLabel())}`)
   const back = wordStack.length
     ? backBtn(wordStack[wordStack.length - 1], escapeHtml)
     : rackReturn
-      ? backBtn(rackReturn.letters || t('nav_lists'), escapeHtml).replace('data-def-back=', `aria-label="${escapeHtml(rackReturn.letters ? t('rack_back', rackReturn.letters) : t('lists_back'))}" data-rack-back data-def-back=`)
+      ? backBtn(rackReturn.letters ? rackReturn.letters + (rackReturn.board ? ` + ${rackReturn.board}` : '') : t('nav_lists'), escapeHtml).replace('data-def-back=', `aria-label="${escapeHtml(rackReturn.letters ? t('rack_back', rackReturn.letters) : t('lists_back'))}" data-rack-back data-def-back=`)
       : ''
   // Tiles already spell the word — no duplicate headline. Star sits top-right,
   // share is a small round WhatsApp icon like in the games.
@@ -1140,15 +1241,17 @@ function renderCheck(word, result) {
         <div class="status">${t(result.unplayable ? 'listed_unplayable' : 'playable', dictLabel())}</div>
         ${favButtonHtml(result.word, result.score, escapeHtml)}
       </div>
-      ${tilesHtml(result.word)}
+      ${counted ? wordScore.tilesHtml() : tilesHtml(result.word)}
       <div class="meta-line">
-        <span>${result.unplayable ? t('unplayable_kw') : t('letters_pts', result.tiles ?? tlen(result.word), result.score)}</span>
+        ${counted ? wordScore.buttonHtml() : `<span>${t('unplayable_kw')}</span>`}
         <span class="meta-actions">
           ${waMini}
           <a data-wiki href="${escapeHtml(result.definition?.url || wikiUrl(result.word, result.definition?.lemma))}" target="_blank" rel="noopener noreferrer">${t('wiki')}</a>
         </span>
       </div>
+      ${counted ? wordScore.panelHtml() : ''}
       ${defsHtml(result.definition)}`
+    if (counted) wordScore.paint()
   } else {
     verdict.className = 'verdict no'
     verdict.innerHTML = `
@@ -1157,9 +1260,27 @@ function renderCheck(word, result) {
         <div class="status">${t('not_in_list', dictLabel())}</div>
         ${waMini}
       </div>
-      <p class="word">${escapeHtml((result && result.word) || word)}</p>`
+      <p class="word">${escapeHtml((result && result.word) || word)}</p>${tlen(word) > 15 ? `
+      <p class="too-long">${escapeHtml(t('too_long', tlen(word)))}</p>` : ''}`
   }
 }
+
+/** The message says what the card says: the blanks of the rack, the bonus, the player's own count. */
+function shareCount() {
+  if (!lastShare?.ok || lastShare.unplayable) return
+  lastShare.score = wordScore.total()
+  lastShare.count = wordScore.shared()
+}
+
+// Points as they lie on the board, opened from the word's own tiles.
+const wordScore = createWordScore(verdict, {
+  t, escapeHtml, announce,
+  onTotal() {
+    if (!lastShare) return
+    shareCount()
+    verdict.querySelector('.wa-mini')?.setAttribute('href', waHref(lastShare))
+  },
+})
 
 // A rack with two jokers makes thousands of words: each length opens with the
 // best few, and the rest on request.
@@ -1170,10 +1291,18 @@ function groupChips(words) {
   return words.map((entry) => {
     const w = typeof entry === 'string' ? { word: entry, score: '', jokers: [] } : entry
     const jokers = new Set(w.jokers || [])
-    const letters = tileTokens(w.word, getLang(), getEsEdition())
-      .map((glyph, i) => (jokers.has(i) ? `<span class="jk">${escapeHtml(glyph)}</span>` : escapeHtml(glyph)))
+    const glyphs = tileTokens(w.word, getLang(), getEsEdition())
+    // Words written around the board's letters: those, underlined, and their own bonus.
+    const from = w.used ? w.at : -1
+    const to = w.used ? w.at + glyphs.length - w.used : -1
+    const letters = glyphs
+      .map((glyph, i) => (jokers.has(i) ? `<span class="jk">${escapeHtml(glyph)}</span>` : i >= from && i < to ? `<span class="bd">${escapeHtml(glyph)}</span>` : escapeHtml(glyph)))
       .join('')
-    return `<button type="button" class="chip" data-word="${escapeHtml(w.word)}">${letters}${w.score !== '' ? `<span class="pts">${playPoints(w.word, w.score)}</span>` : ''}</button>`
+    const pts = w.score === '' ? '' : w.used ? w.score : playPoints(w.word, w.score)
+    const spoken = jokers.size || w.used
+      ? ` aria-label="${escapeHtml(t('play_spoken', w.word, pts, [...jokers].map((i) => glyphs[i]).join(', '), glyphs.slice(Math.max(0, from), Math.max(0, to)).join('')))}"`
+      : ''
+    return `<button type="button" class="chip" data-word="${escapeHtml(w.word)}"${spoken}>${letters}${pts !== '' ? `<span class="pts">${pts}</span>` : ''}</button>`
   }).join('')
 }
 function moreButton(group, i, shown) {
@@ -1210,7 +1339,7 @@ function renderGroups(target, groups, emptyText, summary, open = {}) {
   const total = groups.reduce((n, g) => n + groupTotal(g), 0)
   target.innerHTML = `<p class="result-sum">${summary || escapeHtml(t('words_n', total))}</p>` +
     groups.map((g, i) => {
-      const bonus = g.len === 7 && typeof g.words[0] === 'object' ? ` · ${escapeHtml(t('bonus_incl'))}` : ''
+      const bonus = (g.words[0]?.used ? g.words[0].bonus : g.len === 7 && typeof g.words[0] === 'object') ? ` · ${escapeHtml(t('bonus_incl'))}` : ''
       // Back from a word, a group is as open as the player left it.
       const shown = Math.max(GROUP_LIMIT, open[g.len] || 0)
       return `
@@ -1247,11 +1376,17 @@ function dictPopOpen() {
   return Boolean(dictPop && !dictPop.hidden)
 }
 
-function setDictOpen(on) {
-  if (!dictPop || !brandSub) return
+// It opens under the button that asked for it: in Options, or beside the word checked.
+let dictButton = brandSub
+function setDictOpen(on, button = dictButton) {
+  if (!dictPop || !button) return
+  dictButton?.setAttribute('aria-expanded', 'false')
+  dictButton?.classList.remove('is-open')
+  dictButton = button
+  if (on) button.after(dictPop)
   dictPop.hidden = !on
-  brandSub.classList.toggle('is-open', on)
-  brandSub.setAttribute('aria-expanded', on ? 'true' : 'false')
+  button.classList.toggle('is-open', on)
+  button.setAttribute('aria-expanded', on ? 'true' : 'false')
   if (on) {
     paintDictPop()
     dictPop.querySelector('[aria-selected="true"]')?.focus()
@@ -1325,9 +1460,16 @@ function waStudyHref(text) {
   return `https://wa.me/?text=${encodeURIComponent(text)}`
 }
 
+/** Points with the tiles of one game, as in the checker. */
+function tableScore(word) {
+  const { values, bag } = tileSpec(getLang(), getEsEdition())
+  const codes = encodeTiles(word, getLang(), getEsEdition())
+  return boardScore(codes, values, [], bagBlanks(codes, bag))
+}
+
 function studyChips(words) {
   return (words || []).map((w) => {
-    const pts = letterScore(w)
+    const pts = tableScore(w)
     return `<button type="button" class="study-tile${pts >= 8 ? ' study-tile-hot' : ''}" data-study-word="${escapeHtml(w)}">
       <span class="study-tile-word">${escapeHtml(w)}</span>
       <span class="study-tile-pts">${pts}</span>
@@ -1462,7 +1604,7 @@ async function showStudyDef(word, tile) {
   if (favBtn) {
     favBtn.hidden = false
     favBtn.dataset.favWord = word
-    favBtn.dataset.favPts = String(letterScore(word))
+    favBtn.dataset.favPts = String(tableScore(word))
     paintFavStar(favBtn)
   }
   textEl.innerHTML = defBody(null, escapeHtml)
@@ -1655,7 +1797,7 @@ async function run() {
   const requestQuery = q.value
   try { await runQuery() }
   catch {
-    if (nav !== requestView || q.value !== normalize(requestQuery, { rack: nav === 'rack' })) return
+    if (nav !== requestView || normalize(q.value, { rack: nav === 'rack' }) !== normalize(requestQuery, { rack: nav === 'rack' })) return
     setLive(t('lex_fail'))
     const target = nav === 'rack' ? rackOut : nav === 'lists' ? listsFind : verdict
     target.hidden = false
@@ -1665,9 +1807,10 @@ async function run() {
 
 async function runQuery() {
   clearTimeout(checkActivityTimer)
+  const play = nav === 'check' ? splitPlay(q.value) : null
   const typed = normalize(q.value, { rack: nav === 'rack' })
-  const raw = nav === 'rack' ? capBlanks(typed) : typed
-  q.value = raw
+  const raw = nav === 'rack' ? capBlanks(typed) : play ? checkedText() : typed
+  q.value = play ? play.text : raw + halfTile(q.value)
   // The previous answer is no longer on screen: it must not be read out.
   announce()
   clearBtn.hidden = raw.length === 0
@@ -1675,6 +1818,7 @@ async function runQuery() {
   if (addJoker) addJoker.disabled = blankCount(raw) >= 2 || tlen(raw) >= 16
   if (qJoker) qJoker.disabled = blankCount(raw) >= 2 || tlen(raw) >= 16
   if (qGem) qGem.disabled = tlen(raw) >= 16
+  paintBoardField(raw)
   writeUrl()
 
   if (nav === 'info' || nav === 'game') return
@@ -1691,28 +1835,35 @@ async function runQuery() {
       renderCheck('', null)
       return
     }
+    if (play.words.length > 1) {
+      lastCountedCheck = ''
+      await runSeveral(play.words, raw)
+      return
+    }
     if (!ready) {
       renderCheck(raw, { ok: false })
       return
     }
     const result = await ask('check', { word: raw })
     if (staleResult(result)) return
-    if (normalize(q.value) !== raw || nav !== 'check') return
+    if (checkedText() !== raw || nav !== 'check') return
     renderCheck(raw, result)
-    void showRelated(raw)
+    if (tlen(raw) > 15) renderRelated('', null)
+    else void showRelated(raw)
     if (!result.ok) lastCountedCheck = ''
     if (result.ok) {
       const checkLang = getLang()
       const checkDict = getDict()
-      const checkKey = `${checkLang}:${checkDict}:${raw}`
+      const checkTiles = tileSet()
+      const checkKey = `${checkLang}:${checkTiles}:${raw}`
       checkActivityTimer = setTimeout(() => {
-        if (nav !== 'check' || normalize(q.value) !== raw || getDict() !== checkDict || checkKey === lastCountedCheck) return
+        if (nav !== 'check' || checkedText() !== raw || tileSet() !== checkTiles || checkKey === lastCountedCheck) return
         lastCountedCheck = checkKey
         recordWords([{word: result.word || raw, pts: result.score || 0, src: 'dico'}])
         void recordActivity({id: activityId(), category: 'checks', lang: checkLang, dict: checkDict, word: result.word || raw})
       }, 900)
       const definition = await loadDefinition(raw)
-      if (definition && !staleResult(result) && normalize(q.value) === raw && nav === 'check') {
+      if (definition && !staleResult(result) && checkedText() === raw && nav === 'check') {
         renderCheck(raw, { ...result, definition })
       }
     }
@@ -1742,6 +1893,7 @@ async function runQuery() {
     }
     const result = await ask('find', { mode, q: raw, filters })
     if (staleResult(result) || normalize(q.value) !== raw || nav !== 'lists' || findMode !== mode) return
+    if (filters && JSON.stringify(filters) !== JSON.stringify(multiFilters())) return
     const summary = filters
       ? [filters.start, filters.has, filters.end, filters.length || ''].filter(Boolean).join(' · ')
       : raw
@@ -1751,18 +1903,28 @@ async function runQuery() {
   }
 
   if (nav === 'rack') {
-    // As many lengths as the letters allow, seven at least.
-    const longest = Math.max(7, tlen(raw))
-    if (Number(rackLen) > longest) {
+    const board = boardLetters()
+    const onBoard = tlen(board)
+    // The lengths these letters can reach; the next ones, up to a full rack, wait greyed.
+    const reach = onBoard ? lengthsAround(tlen(raw), onBoard) : { min: 2, max: Math.min(15, tlen(raw)) }
+    const shown = { min: reach.min, max: onBoard ? lengthsAround(7, onBoard).max : Math.max(7, reach.max) }
+    if (raw && rackLen !== 'all' && (Number(rackLen) > reach.max || Number(rackLen) < reach.min)) {
       rackLen = 'all'
       writeUrl()
     }
+    document.querySelector('.len-chips').classList.toggle('is-around', onBoard > 0)
     document.querySelectorAll('.len-chips [data-len]').forEach((b) => {
-      b.hidden = Number(b.dataset.len) > longest
+      const len = Number(b.dataset.len)
+      b.hidden = len < shown.min || len > shown.max
+      b.disabled = !!raw && len > reach.max
       b.setAttribute('aria-pressed', b.dataset.len === rackLen ? 'true' : 'false')
     })
-    if (tlen(raw) < 2) {
+    if (tlen(raw) < (onBoard ? 1 : 2)) {
       renderRackEmpty()
+      if (onBoard) {
+        rackHelp.hidden = true
+        rackOut.innerHTML = `<p class="empty">${escapeHtml(t('rack_need'))}</p>`
+      }
       return
     }
     rackHelp.hidden = true
@@ -1770,21 +1932,17 @@ async function runQuery() {
       rackOut.innerHTML = `<p class="pending">${escapeHtml(t('loading_lex'))}</p>`
       return
     }
-    const max = rackLen === 'all' ? tlen(raw) : Number(rackLen)
-    const min = rackLen === 'all' ? 2 : Number(rackLen)
-    const result = await ask('anagram', { rack: raw, min, max })
+    const max = rackLen === 'all' ? reach.max : Number(rackLen)
+    const min = rackLen === 'all' ? reach.min : Number(rackLen)
+    const result = await ask('anagram', { rack: raw, board, min, max, table: true })
     if (staleResult(result)) return
-    if (normalize(q.value, { rack: true }) !== raw || nav !== 'rack') return
+    if (normalize(q.value, { rack: true }) !== raw || boardLetters() !== board || nav !== 'rack') return
     const n = (result.groups || []).reduce((c, g) => c + g.words.length, 0)
-    renderGroups(
-      rackOut,
-      result.groups,
-      t('rack_none'),
-      t('rack_summary', n),
-      rackBack?.open
-    )
+    const none = board ? t('rack_board_none', board) : t('rack_none')
+    const some = board ? t('rack_board_summary', n, board) : t('rack_summary', n)
+    renderGroups(rackOut, result.groups, escapeHtml(none), escapeHtml(some), rackBack?.open)
     if (lettersFrom) rackOut.insertAdjacentHTML('afterbegin', backBtn(lettersFrom, escapeHtml).replace('data-def-back=', `aria-label="${escapeHtml(t('rack_back', lettersFrom))}" data-letters-back=`))
-    announce(n ? t('rack_summary', n) : t('rack_none'))
+    announce(n ? some : none)
     comeBack(rackOut)
   }
 }
@@ -1795,15 +1953,48 @@ function comeBack(target) {
   rackBack = null
   if (!back) return
   window.scrollTo(0, back.y)
-  target.querySelector(`.chip[data-word="${CSS.escape(back.word)}"]`)?.focus({ preventScroll: true })
+  target.querySelector(`[data-word="${CSS.escape(back.word)}"]`)?.focus({ preventScroll: true })
 }
 
 // The follow-up to a verdict, unless the field has moved on meanwhile.
 async function showRelated(raw) {
-  const current = () => nav === 'check' && normalize(q.value) === raw
+  const current = () => nav === 'check' && checkedText() === raw
   let related = null
   try { related = await ask('related', { word: raw }) } catch { /* The verdict stands on its own. */ }
   if (current() && !(related && staleResult(related))) renderRelated(raw, related)
+}
+
+const YES = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+const OPEN = '<svg class="play-open" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m9 5.5 6.5 6.5L9 18.5"/></svg>'
+const NO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="m6.5 6.5 11 11m0-11-11 11"/></svg>'
+
+// Every word one play makes: a single verdict, then each word, a tap away from its page.
+async function runSeveral(words, raw) {
+  renderRelated('', null)
+  wordScore.end()
+  if (dailyEl) dailyEl.hidden = true
+  verdict.hidden = false
+  delete verdict.dataset.shown
+  lastShare = null
+  if (!ready) {
+    verdict.className = 'verdict idle'
+    verdict.innerHTML = `<p class="pending">${escapeHtml(t('loading_lex'))}</p>`
+    return
+  }
+  const results = await Promise.all(words.map((word) => ask('check', { word })))
+  if (results.some((result) => staleResult(result)) || checkedText() !== raw || nav !== 'check') return
+  const fine = results.map((result) => Boolean(result.ok && !result.unplayable))
+  const refused = words.filter((_, i) => !fine[i])
+  const status = refused.length ? t('several_no', refused.length, dictLabel()) : t('several_ok', dictLabel())
+  announce(refused.length ? `${status}: ${refused.join(', ')}` : status)
+  verdict.className = `verdict ${refused.length ? 'no' : 'ok'}`
+  verdict.innerHTML = `
+    <div class="verdict-head"><div class="status">${escapeHtml(status)}</div></div>
+    <div class="play-words">${words.map((word, i) => `
+      <button type="button" class="play-word ${fine[i] ? 'is-ok' : 'is-no'}" data-word="${escapeHtml(word)}">${fine[i] ? YES : NO}<b>${escapeHtml(word)}</b>
+        <span>${escapeHtml(fine[i] ? t('calc_sum', results[i].score, results[i].score) : t(results[i].ok ? 'listed_unplayable' : 'not_in_list', dictLabel()))}</span>${OPEN}</button>`).join('')}
+    </div>`
+  comeBack(verdict)
 }
 
 // "JUKEBO?": each ? is one letter at that place. In any order is the rack's job.
@@ -1825,9 +2016,10 @@ async function runPattern(raw) {
   if (staleResult(result) || normalize(q.value) !== raw || nav !== 'check') return
   const n = result.total
   announce(n ? t('pattern_sum', n) : t('pattern_none'))
-  if (n) renderGroups(findOut, [{ len: tlen(raw), words: result.words, total: n }], '', escapeHtml(t('pattern_sum', n)))
+  if (n) renderGroups(findOut, [{ len: tlen(raw), words: result.words, total: n }], '', escapeHtml(t('pattern_sum', n)), rackBack?.open)
   else findOut.innerHTML = `<p class="empty">${escapeHtml(t('pattern_none'))}</p>`
   if (letters) findOut.insertAdjacentHTML('beforeend', lettersButton(raw))
+  comeBack(findOut)
 }
 
 function schedule() {
@@ -1836,22 +2028,27 @@ function schedule() {
 }
 
 async function showCompoundDef(lemma) {
-  const current = normalize(q.value)
+  const current = checkedText()
   setHistOpen(false)
   setNav('check')
   const definition = await loadDefinition(lemma, { stable: true })
+  // Back to the definition this one was opened from, whatever the card shows above it.
+  const home = current && backBtn(current, escapeHtml).replace('data-def-back=', `aria-label="${escapeHtml(t('rack_back', current))}" data-def-home=`)
   if (current && ready) {
     const result = await ask('check', { word: current })
     if (staleResult(result)) return
-    if (normalize(q.value) !== current || nav !== 'check') return
+    if (checkedText() !== current || nav !== 'check') return
     if (result.ok) {
       renderCheck(current, { ...result, definition })
+      document.getElementById('defs')?.insertAdjacentHTML('afterbegin', home)
       return
     }
   }
   verdict.hidden = false
   verdict.className = 'verdict ok'
-  const back = current ? backBtn(current, escapeHtml) : wordStack.length ? backBtn(wordStack.at(-1), escapeHtml) : ''
+  delete verdict.dataset.shown
+  wordScore.end()
+  const back = current ? home : wordStack.length ? backBtn(wordStack.at(-1), escapeHtml) : ''
   verdict.innerHTML = `
     ${back}
     <div class="status">${t('def_heading')}</div>
@@ -1866,14 +2063,22 @@ function openWord(word, opts = {}) {
     return
   }
   const next = normalize(original)
-  const current = normalize(q.value)
-  if (nav === 'rack' || nav === 'lists') {
-    const open = Object.fromEntries([...(nav === 'rack' ? rackOut : listsFind).querySelectorAll('.words[data-len]')].map((box) => [box.dataset.len, box.children.length]))
-    rackReturn = { nav, letters: normalize(q.value, { rack: nav === 'rack' }), len: rackLen, y: window.scrollY, open, word: next, from: lettersFrom }
+  const current = checkedText()
+  // Results come from the rack, a list, a word with letters left open, or the words of a play.
+  const source = nav === 'rack' ? rackOut : nav === 'lists' ? listsFind : opts.fromDef ? null : /[?.*]/.test(current) ? findOut : current.includes(' ') ? verdict : null
+  const board = nav === 'rack' ? boardLetters() : ''
+  if (source) {
+    const open = Object.fromEntries([...source.querySelectorAll('.words[data-len]')].map((box) => [box.dataset.len, box.children.length]))
+    const entry = nav === 'rack' && (shownGroups.get(rackOut) || []).flatMap((group) => group.words).find((play) => play.word === original)
+    // Combined filters have fields of their own: the hidden one says nothing about them.
+    const letters = nav === 'check' ? current : nav === 'lists' && findMode === 'multi' ? '' : normalize(q.value, { rack: nav === 'rack' })
+    rackReturn = { nav, letters, board, len: rackLen, y: window.scrollY, open, word: next, from: lettersFrom }
+    startAfresh()
+    if (entry) openedPlay = { word: original, tiles: tileSet(), play: playOf(encodeTiles(original, getLang(), getEsEdition()), entry, encodeTiles(rackReturn.letters, getLang(), getEsEdition()), encodeTiles(board, getLang(), getEsEdition()), letterValues(), tileSpec(getLang(), getEsEdition()).bag) }
   }
   else if (!opts.fromDef) rackReturn = null
   if (opts.fromDef && current && current !== next) wordStack.push(current)
-  else if (!opts.fromDef) startAfresh()
+  else if (!opts.fromDef && !source) startAfresh()
   q.value = next
   setHistOpen(false)
   setNav('check')
@@ -1884,7 +2089,9 @@ function backToRack() {
   rackBack = rackReturn
   rackReturn = null
   wordStack = []
+  openedPlay = null
   q.value = rackBack.letters
+  if (rackBack.nav === 'rack') setBoardLetters(rackBack.board)
   rackLen = rackBack.len
   lettersFrom = rackBack.from
   setNav(rackBack.nav)
@@ -1893,6 +2100,7 @@ function backToRack() {
 /** Another lookup: no way back, and nothing left unfolded. */
 function startAfresh() {
   wordStack = []
+  openedPlay = null
   lettersFrom = ''
   relatedOpened.clear()
 }
@@ -2044,7 +2252,7 @@ document.getElementById('hist-clear')?.addEventListener('click', async () => {
   if (error) error.hidden = true
   try {
     if (owner) {
-      const { clearCloudHistory } = await import('./competitive.js?v=166')
+      const { clearCloudHistory } = await import('./competitive.js?v=167')
       if (getCurrentUser()?.sub !== owner) return
       const result = await clearCloudHistory({ owner })
       if (!result?.ok || getCurrentUser()?.sub !== owner) throw new Error('clear_failed')
@@ -2070,7 +2278,7 @@ histOut?.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && dictPopOpen()) {
     setDictOpen(false)
-    brandSub?.focus()
+    dictButton?.focus()
     return
   }
   if (e.key === 'Escape' && histSheet && !histSheet.hidden) setHistOpen(false)
@@ -2078,7 +2286,7 @@ document.addEventListener('keydown', (e) => {
 })
 document.addEventListener('click', (e) => {
   if (!dictPopOpen()) return
-  if (e.target.closest('.dict-wrap')) return
+  if (e.target.closest('#dict-pop')) return
   setDictOpen(false)
 })
 
@@ -2106,6 +2314,7 @@ dictPop?.addEventListener('click', (e) => {
   if (!btn) return
   const next = btn.dataset.dict
   setDictOpen(false)
+  dictButton?.focus()
   if (dictSpec(next).id !== next) return
   const edition = btn.dataset.esEdition
   if (edition && next === getDict()) {
@@ -2198,6 +2407,18 @@ document.body.addEventListener('click', (e) => {
     backToRack()
     return
   }
+  const home = e.target.closest('[data-def-home]')
+  if (home && nav === 'check') {
+    const word = home.dataset.defHome
+    if (!verdict.dataset.shown) run()
+    else void loadDefinition(word).then((definition) => {
+      const defs = document.getElementById('defs')
+      if (!defs || nav !== 'check' || checkedText() !== word) return
+      defs.outerHTML = defsHtml(definition)
+      verdict.querySelector('[data-form-of]')?.focus({ preventScroll: true })
+    })
+    return
+  }
   const back = e.target.closest('[data-def-back]')
   if (back && nav === 'check') {
     popWord()
@@ -2224,6 +2445,7 @@ document.body.addEventListener('click', (e) => {
     wordStack = []
     lettersFrom = nav === 'check' ? normalize(q.value) : ''
     q.value = letters.dataset.letters
+    setBoardLetters('')
     rackLen = 'all'
     setNav('rack')
     window.scrollTo(0, 0)
@@ -2232,6 +2454,7 @@ document.body.addEventListener('click', (e) => {
   const ex = e.target.closest('[data-example]')
   if (ex) {
     q.value = ex.dataset.example
+    setBoardLetters('')
     setNav('rack')
     return
   }
@@ -2246,9 +2469,9 @@ document.body.addEventListener('click', (e) => {
   openWord(chip.dataset.word, { fromDef: !!chip.closest('#related') })
 })
 
-document.getElementById('dict-line')?.addEventListener('click', () => {
-  setNav('info')
-  brandSub?.focus()
+document.getElementById('dict-line')?.addEventListener('click', (e) => {
+  e.stopPropagation()
+  setDictOpen(!dictPopOpen(), e.currentTarget)
 })
 clearBtn.addEventListener('click', () => {
   startAfresh()
@@ -2266,7 +2489,48 @@ q.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault()
     run()
+    putKeyboardAway(q)
   }
+})
+// The answer is under the keyboard on a phone: a word sent puts it away.
+function putKeyboardAway(field) {
+  if (matchMedia('(pointer: coarse)').matches) field.blur()
+}
+// Back to the field after a verdict: the word is selected, ready to be replaced.
+// A second tap puts the cursor where it lands.
+let entering = false
+q.addEventListener('pointerdown', () => { entering = document.activeElement !== q })
+q.addEventListener('click', () => {
+  if (entering && nav === 'check' && !/[?.*]/.test(q.value) && q.selectionStart === q.selectionEnd) q.setSelectionRange(0, q.value.length)
+  entering = false
+})
+// "CHA?": a letter the player does not know, where the cursor is.
+qUnknown?.addEventListener('pointerdown', (e) => e.preventDefault())
+qUnknown?.addEventListener('click', () => {
+  const at = document.activeElement === q ? [q.selectionStart, q.selectionEnd] : [q.value.length, q.value.length]
+  q.focus()
+  q.setRangeText('?', at[0], at[1], 'end')
+  const caret = q.selectionStart
+  startAfresh()
+  rackReturn = null
+  run()
+  q.setSelectionRange(caret, caret)
+})
+boardQ?.addEventListener('input', () => {
+  startAfresh()
+  rackReturn = null
+  schedule()
+})
+boardQ?.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return
+  e.preventDefault()
+  run()
+  putKeyboardAway(boardQ)
+})
+boardClear?.addEventListener('click', () => {
+  setBoardLetters('')
+  boardQ.focus()
+  run()
 })
 window.addEventListener('popstate', () => {
   if (writingUrl) return
@@ -2413,7 +2677,7 @@ async function boot() {
   }
   brandSub?.addEventListener('click', (e) => {
     e.stopPropagation()
-    setDictOpen(!dictPopOpen())
+    setDictOpen(!dictPopOpen(), brandSub)
   })
   readUrl()
   syncChrome()
@@ -2433,6 +2697,8 @@ async function boot() {
     })
   }
   void refreshAccount()
+  // A word in the link, a slow network: say that the list is on its way.
+  if (q.value && (nav === 'check' || nav === 'rack' || nav === 'lists')) run()
   try {
     await loadMeta()
     renderLists()
@@ -2459,7 +2725,7 @@ async function boot() {
 }
 
 if ('serviceWorker' in navigator && !inApp) {
-  navigator.serviceWorker.register('sw.js?v=20261222-v1').catch(() => {})
+  navigator.serviceWorker.register('sw.js?v=20261223-v1').catch(() => {})
   // Once the app is idle, complete the word lists for playing offline, the one
   // in use first. A data-saving connection keeps only the lists it opens.
   navigator.serviceWorker.ready.then((registration) => {

@@ -65,6 +65,11 @@ final class Lang {
         return n > 1 ? "s" : "";
     }
 
+    /** The plural of "pt": French says "0 pt", the other languages "0 pts". */
+    static String pointsEnd(Context c, int n) {
+        return n == 1 || n == 0 && FR.equals(get(c)) ? "" : "s";
+    }
+
     static void set(Context c, String lang) {
         String selected = supported(lang) ? lang : FR;
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -31,6 +31,16 @@
         <item name="android:padding">12dp</item><item name="android:background">@drawable/bg_icon_action</item>
         <item name="android:focusable">true</item>
     </style>
+    <!-- One choice of the word's score: the square of a letter, a blank, the bonus -->
+    <style name="CalcChoice">
+        <item name="android:layout_width">0dp</item><item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item><item name="android:focusable">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item><item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item><item name="android:gravity">center</item>
+        <item name="android:maxLines">2</item><item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">10sp</item><item name="android:autoSizeMaxTextSize">14sp</item>
+        <item name="android:paddingHorizontal">6dp</item>
+    </style>
     <style name="PrimaryAction">
         <item name="android:minHeight">48dp</item><item name="android:background">@drawable/bg_gold_btn</item>
         <item name="android:gravity">center</item><item name="android:textColor">@color/tile_ink</item>

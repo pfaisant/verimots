@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same texts as web/i18n.js -->
+<resources>
+    <string name="calc_title">Punts de la paraula</string>
+    <string name="calc_square">Casella sota la lletra</string>
+    <string name="calc_blank">Escarràs</string>
+    <string name="calc_bonus">7 fitxes posades</string>
+    <string name="calc_reset">Torna a començar</string>
+    <string name="calc_note">Toca una lletra i després la seva casella. Les altres paraules formades se sumen a part. A la primera jugada, la casella central dobla la paraula.</string>
+    <string name="calc_on_board">Ja és al tauler: la seva casella ja ha comptat.</string>
+    <string name="calc_spot">Un altre lloc</string>
+    <string name="onboard_label">Al tauler</string>
+    <string name="onboard_help">fitxes seguides</string>
+    <string name="onboard_ph">E o CIÓ</string>
+    <string name="onboard_clear">Esborra les lletres del tauler</string>
+    <string name="onboard_blank">Un escarràs ja posat: escriu la lletra que representa.</string>
+    <string name="rack_need">Afegeix almenys una de les teves lletres.</string>
+    <string name="unknown_letter">lletra desconeguda</string>
+    <string name="calc_l2">L×2</string>
+    <string name="calc_l2_name">lletra doble</string>
+    <string name="calc_l3">L×3</string>
+    <string name="calc_l3_name">lletra triple</string>
+    <string name="calc_w2">P×2</string>
+    <string name="calc_w2_name">paraula doble</string>
+    <string name="calc_w3">P×3</string>
+    <string name="calc_w3_name">paraula triple</string>
+    <string name="calc_tile">%1$s, fitxa %2$d de %3$d, %4$s</string>
+    <string name="rack_board_one">1 paraula possible amb %1$s, segons l’espai</string>
+    <string name="rack_board_n">%1$d paraules possibles amb %2$s, segons l’espai</string>
+    <string name="rack_board_none">Cap paraula de la llista amb les teves lletres al voltant de %1$s.</string>
+    <string name="rack_remove">Treu %1$s</string>
+    <string name="play_blank">escarràs: %1$s</string>
+    <string name="play_board">%1$s al tauler</string>
+    <string name="too_long">%1$d fitxes: una línia del tauler només té 15 caselles.</string>
+    <string name="calc_bag">Amb escarràs: no hi ha prou %1$s al joc.</string>
+    <string name="several_ok">Totes vàlides · %1$s</string>
+    <string name="several_no_one">1 paraula no vàlida · %1$s</string>
+    <string name="several_no_n">%1$d paraules no vàlides · %2$s</string>
+    <string name="shortcut_word">Comprova una paraula</string>
+</resources>

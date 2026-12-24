@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Verimots</string>
     <string name="brand_sub">Lista comunitaria</string>
-    <string name="word_hint">Escribe una palabra</string>
+    <string name="word_hint">Una o más palabras</string>
     <string name="play_hint">Tu palabra</string>
     <string name="validate">Jugar</string>
     <string name="tab_check">Ver</string>
@@ -133,7 +133,7 @@
     <string name="google_bad_token">Token de Google no válido</string>
     <string name="score_ranked">Puntuación clasificada</string>
     <string name="already_ranked">Ya estás en la clasificación de esta semana</string>
-    <string name="share_check_ok">Verimots · %5$s\n\n*%1$s* está en %5$s\n%2$d letras · %3$d ptos\n%4$s%6$s</string>
+    <string name="share_check_ok">Verimots · %4$s\n\n*%1$s* está en %4$s\n%2$s\n%3$s%5$s</string>
     <string name="share_check_no">Verimots · %2$s\n\n*%1$s* no está en %2$s\n%3$s</string>
     <string name="share_game">Verimots — Reto\n\nEncuentra la palabra de mayor valor con:\n%1$s\n%2$s%3$s</string>
     <string name="share_game_score">He conseguido %1$d %%.\n</string>

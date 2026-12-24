@@ -11,15 +11,15 @@
   <meta name="apple-mobile-web-app-title" content="Verimots" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="canonical" href="https://s.hackdict.com/" />
-  <link rel="icon" href="favicon.svg?v=166" type="image/svg+xml" />
+  <link rel="icon" href="favicon.svg?v=167" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="manifest" href="manifest.webmanifest?v=166" />
+  <link rel="manifest" href="manifest.webmanifest?v=167" />
   <meta property="og:title" content="Verimots — Vérificateur de mots" />
   <meta property="og:description" content="Liste de mots maintenue par la communauté. Vérifiez un mot, trouvez quoi jouer avec vos lettres, lancez un défi." />
   <meta property="og:url" content="https://s.hackdict.com/" />
   <meta property="og:type" content="website" />
-  <link rel="stylesheet" href="app.css?v=20261222-v1" />
-  <link rel="stylesheet" href="board.css?v=20261222-v1" />
+  <link rel="stylesheet" href="app.css?v=20261223-v1" />
+  <link rel="stylesheet" href="board.css?v=20261223-v1" />
 </head>
 <body class="simple view-game">
   <a class="skip" href="#main" data-i18n="skip">Aller au contenu</a>
@@ -27,7 +27,7 @@
   <header class="top">
     <div class="brand">
       <a class="brand-home" id="brand-home" href="https://verimots.hackdict.com/?lang=fr" data-i18n-aria="home" aria-label="Accueil">
-        <img class="mark" src="favicon.svg?v=166" width="44" height="44" alt="" />
+        <img class="mark" src="favicon.svg?v=167" width="44" height="44" alt="" />
         <h1>Verimots</h1>
       </a>
     </div>
@@ -95,8 +95,15 @@
         <button type="button" class="joker-key gem-key" id="q-gem" hidden data-i18n-aria="add_gem" aria-label="Ajouter une tuile L·L">L·L</button>
         <button type="button" class="clear" id="clear" hidden data-i18n-aria="clear" aria-label="Effacer">×</button>
       </div>
-      <p class="search-help"><button type="button" class="dict-line" id="dict-line"></button> <span class="search-hint" data-i18n="hint_exact">Les accents sont facultatifs.</span></p>
+      <p class="search-help"><button type="button" class="dict-line" id="dict-line" aria-expanded="false" aria-haspopup="listbox" aria-controls="dict-pop"></button> <span class="search-hint" data-i18n="hint_exact">Les accents sont facultatifs.</span><button type="button" class="unknown-key" id="q-unknown" hidden><kbd>?</kbd><span data-i18n="unknown_letter">lettre inconnue</span></button></p>
       <div id="rack-preview" class="rack-preview" hidden></div>
+      <div id="on-board" class="on-board" hidden>
+        <label for="q-board"><span data-i18n="onboard_label">Sur le plateau</span><small id="board-help" aria-live="polite">lettres qui se suivent</small></label>
+        <div class="field">
+          <input id="q-board" type="text" enterkeyhint="search" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="30" aria-describedby="board-help" placeholder="E ou TION" data-i18n-placeholder="onboard_ph" />
+          <button type="button" class="clear" id="board-clear" hidden data-i18n-aria="onboard_clear" aria-label="Effacer les lettres du plateau">×</button>
+        </div>
+      </div>
     </section>
 
     <section class="panel" id="panel-check" data-panel="check" hidden>
@@ -641,7 +648,7 @@
   <!-- Visitors for this site, same shape as games.pfa87.cc (site-status.js). -->
   <footer class="site-status" id="site-status" aria-label="Visites de Verimots">
     <div class="site-status-inner">
-      <span class="site-status-brand"><img src="favicon.svg?v=166" alt="" width="16" height="16" />Verimots</span>
+      <span class="site-status-brand"><img src="favicon.svg?v=167" alt="" width="16" height="16" />Verimots</span>
       <div class="site-status-periods" role="group" aria-label="Période">
         <button type="button" data-period="1d" aria-pressed="true">1J</button>
         <button type="button" data-period="7d" aria-pressed="false">7J</button>
@@ -666,8 +673,8 @@
     </div>
   </aside>
 
-  <script src="analytics.js?v=166"></script>
+  <script src="analytics.js?v=167"></script>
   <script src="site-status.js?v=3" defer></script>
-  <script src="app.js?v=20261222-v1" type="module"></script>
+  <script src="app.js?v=20261223-v1" type="module"></script>
 </body>
 </html>

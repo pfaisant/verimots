@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { tileSpec, encodeTiles, decodeWord, unplayableWord } from '../web/tiles.js?v=166'
+import { tileSpec, encodeTiles, decodeWord, unplayableWord } from '../web/tiles.js?v=167'
 import { hooks, anagramsOf, nearWords, NEAR_LIMIT } from '../web/related.js'
 
 const FILES = { fr: 'ods9', en: 'wow24', es: 'rla-es', ca: 'disc-ca' }

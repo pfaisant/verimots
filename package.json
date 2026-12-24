@@ -1,6 +1,6 @@
 {
   "name": "verimots",
-  "version": "5.4.0",
+  "version": "5.5.0",
   "private": true,
   "type": "module",
   "description": "Offline word checker and letter games in French, English, Spanish and Catalan.",

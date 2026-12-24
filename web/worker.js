@@ -5,8 +5,9 @@
  * each, so lengths, joker indexes and shuffles are tile-correct. Messages
  * come in and go out in display form.
  */
-import { dealKids, kidsAnagrams } from './kids.js?v=166'
-import { hooks, anagramsOf, nearWords } from './related.js?v=166'
+import { dealKids, kidsAnagrams } from './kids.js?v=167'
+import { hooks, anagramsOf, nearWords } from './related.js?v=167'
+import { playsAround, bagBlanks } from './board-play.js?v=167'
 import {
   tileSpec,
   encodeTiles,
@@ -17,7 +18,7 @@ import {
   usesHardTiles,
   unplayableWord,
   normalizeEsEdition,
-} from './tiles.js?v=166'
+} from './tiles.js?v=167'
 
 const LANGS = ['fr', 'en', 'es', 'ca']
 
@@ -40,6 +41,12 @@ function enc(value) {
 
 function scoreWord(word, jokerAt) {
   return scoreTiles(word, VALUES, jokerAt)
+}
+
+// What the word is worth with the tiles of one game, blanks for the letters it runs out of.
+// The pools above all keep scoreWord: the day's word must stay the same everywhere.
+function tableScore(word) {
+  return scoreWord(word, bagBlanks(word, TILE_COUNTS))
 }
 
 function isBlank(ch) {
@@ -282,11 +289,13 @@ function dailyWord(random = false, skip = 0) {
   const key = `${parisDayKey()}|${poolKey}`
   const step = Math.max(0, Math.floor(Number(skip) || 0))
   const word = random ? pickWord(dailyPool) : dailyPool[(hash32(key) + step) % dailyPool.length]
-  return { word: decodeWord(word), tiles: word.length, score: scoreWord(word), day: parisDayKey(), random }
+  return { word: decodeWord(word), tiles: word.length, score: tableScore(word), day: parisDayKey(), random }
 }
 
-function anagrams(rack, minLen, maxLen) {
+/** With `table`, letters written more often than the bag holds them count as blanks. */
+function anagrams(rack, minLen, maxLen, table = false) {
   const { counts, blanks, tiles } = rackCounts(rack)
+  const over = table && Object.keys(counts).some((ch) => counts[ch] > (TILE_COUNTS[ch] || 0))
   const hi = Math.min(maxLen, tiles)
   const lo = Math.max(2, minLen)
   const groups = []
@@ -295,8 +304,9 @@ function anagrams(rack, minLen, maxLen) {
     const found = []
     for (let i = 0; i < list.length; i++) {
       const word = list[i]
-      const jokers = formable(word, counts, blanks)
-      if (!jokers) continue
+      const own = formable(word, counts, blanks)
+      if (!own) continue
+      const jokers = over ? bagBlanks(word, TILE_COUNTS, own) : own
       const jset = new Set(jokers)
       found.push({
         word,
@@ -383,7 +393,8 @@ function matchFind(mode, q, options) {
     if (has && !word.includes(has)) continue
     if (end && !word.endsWith(end)) continue
     const tiles = tileCount(word, currentLang, currentEdition)
-    if (length && tiles !== length) continue
+    // No line of the board holds more than 15 tiles.
+    if (tiles < 2 || tiles > 15 || (length && tiles !== length)) continue
     if (infinitives && !likelyInfinitive(word, currentLang)) continue
     if (hideInflections && likelyInflection(word, currentLang)) continue
     keep(tiles, () => word)
@@ -491,7 +502,7 @@ async function handle(msg) {
       tiles: word.length,
       ok,
       unplayable,
-      score: ok && !unplayable ? scoreWord(word) : 0,
+      score: ok && !unplayable ? tableScore(word) : 0,
       ...base,
     })
     return
@@ -523,7 +534,12 @@ async function handle(msg) {
   }
   if (msg.type === 'anagram') {
     const rack = enc(msg.rack)
-    const groups = anagrams(rack, Number(msg.min) || 2, Number(msg.max) || rack.length || 15)
+    // Letters already on the board: only the words written around them.
+    const board = enc(msg.board).replace(/[?.*]/g, '')
+    const max = Number(msg.max) || rack.length + board.length || 15
+    const groups = board
+      ? playsAround(rack.replace(/[.*]/g, '?'), board, byLen, VALUES, Number(msg.min) || 2, max, TILE_COUNTS)
+      : anagrams(rack, Number(msg.min) || 2, max, Boolean(msg.table))
     self.postMessage({ type: 'anagram', id: msg.id, groups: displayGroups(groups), ...base })
     return
   }

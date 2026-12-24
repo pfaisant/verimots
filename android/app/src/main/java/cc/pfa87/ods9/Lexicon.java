@@ -92,15 +92,25 @@ public final class Lexicon {
         public final String word;
         public final int score;
         public final int[] jokers;
+        /** Tiles that leave the rack: all of them, but for a word written around the board's. */
+        final int used;
+        /** Where the board's letters start in the word; -1 when they are all from the rack. */
+        final int at;
 
         Play(String word, int score, int[] jokers) {
+            this(word, score, jokers, word.length(), -1);
+        }
+
+        Play(String word, int score, int[] jokers, int used, int at) {
             this.word = word;
             this.score = score;
             this.jokers = jokers;
+            this.used = used;
+            this.at = used < word.length() ? at : -1;
         }
 
         public int pts() {
-            return score + (word.length() == 7 ? 50 : 0);
+            return score + (used == BoardPlay.RACK_SIZE ? BoardPlay.RACK_BONUS : 0);
         }
     }
 
@@ -524,6 +534,50 @@ public final class Lexicon {
         return points(word, jokers);
     }
 
+    /** The tiles of one game: what each is worth, and how many there are. */
+    final BoardPlay.Values table = new BoardPlay.Values() {
+        @Override
+        public int of(char tile) {
+            return value(tile);
+        }
+
+        @Override
+        public int inBag(char tile) {
+            int index = letterIndex(tile);
+            return index < 0 ? 0 : bag[index];
+        }
+    };
+
+    /** What a word is worth with the tiles of one game: PIZZA has a blank in French. Nothing when they
+     *  cannot write it. The pools keep the count without it, so the day's word stays the same everywhere. */
+    public int tableScore(String word) {
+        return unplayable(word) ? 0 : points(word, places(bagBlanks(word)));
+    }
+
+    /** The same with the list in use. */
+    static int worth(String word) {
+        return instance != null ? instance.tableScore(word) : scoreWord(word, null);
+    }
+
+    /** The letters of a word the bag has no tile left for (bits): only a blank can write them. */
+    int bagBlanks(String word) {
+        return BoardPlay.bagBlanks(word, table, 0, -1, 0);
+    }
+
+    private static Set<Integer> places(int bits) {
+        Set<Integer> places = new HashSet<>();
+        for (int i = 0; i < 32; i++) if ((bits & (1 << i)) != 0) places.add(i);
+        return places;
+    }
+
+    /** A play of a rack that holds more of a letter than one game does. */
+    private Play withBag(Play play) {
+        int own = 0;
+        for (int i : play.jokers) own |= 1 << i;
+        int all = BoardPlay.bagBlanks(play.word, table, own, -1, 0);
+        return all == own ? play : new Play(play.word, points(play.word, places(all)), places(all).stream().mapToInt(i -> i).sorted().toArray());
+    }
+
     /** A random word to discover (5–8 letters, ≥ 9 points). */
     public String randomWord() {
         return discoverPool.isEmpty() ? null : pick(discoverPool);
@@ -556,6 +610,19 @@ public final class Lexicon {
         return normalize(raw, false, instance);
     }
 
+    /** "CHEVAL EX AI": every word of a play, checked at once. A lone letter at the end is a word
+     *  being typed; anywhere else it means one word written in pieces, and the list is empty. */
+    static List<String> several(String typed) {
+        List<String> words = new ArrayList<>();
+        String[] parts = String.valueOf(typed).trim().split("[\\s,;/+]+");
+        for (int i = 0; i < parts.length && parts.length > 1; i++) {
+            String word = normalize(parts[i]);
+            if (word.length() >= 2) words.add(word);
+            else if (i < parts.length - 1) return new ArrayList<>();
+        }
+        return words;
+    }
+
     /** A rack holds two blanks at most, like the bag. */
     public static String normalizeRack(String raw) {
         String rack = normalize(raw, true, instance);
@@ -578,6 +645,8 @@ public final class Lexicon {
         String composed = java.text.Normalizer.normalize(
                 String.valueOf(raw == null ? "" : raw),
                 java.text.Normalizer.Form.NFC);
+        // Few phones offer the '·': L.L and L-L are the same Catalan tile written in haste.
+        if (ca) composed = composed.replaceAll("([Ll])[.-](?=[Ll])", "$1·");
         // Ç is a Catalan tile of its own, so protect it from the accent fold
         // that turns "français" into FRANCAIS in every other language.
         String protectedRaw = composed
@@ -736,10 +805,29 @@ public final class Lexicon {
     }
 
     Matches rackMatches(String rack, int minLen, int maxLen, int limit) {
+        int[] counts = new Rack(rack).counts;
+        boolean over = false;
+        for (int i = 0; i < counts.length; i++) over |= counts[i] > bag[i];
+        boolean most = over;
+        return keepBest(limit, accept -> scanRack(rack, minLen, maxLen, most ? play -> accept.accept(withBag(play)) : accept));
+    }
+
+    /** The words a rack makes around {@code run}, letters side by side on the board. */
+    Matches boardMatches(String rack, String run, int minLen, int maxLen, int limit) {
+        return keepBest(limit, accept -> BoardPlay.scan(rack, run, minLen, maxLen, len -> byLen[len], table, accept));
+    }
+
+    /** Points of a tile in this list, whichever list is on screen. */
+    int value(char tile) {
+        int index = letterIndex(tile);
+        return index < 0 ? 0 : val[index];
+    }
+
+    private static Matches keepBest(int limit, java.util.function.Consumer<java.util.function.Consumer<Play>> scan) {
         Matches result = new Matches();
         List<PriorityQueue<Play>> groups = new ArrayList<>(16);
         for (int i = 0; i < 16; i++) groups.add(new PriorityQueue<>(BEST_FIRST.reversed()));
-        scanRack(rack, minLen, maxLen, p -> {
+        scan.accept(p -> {
             int len = p.word.length();
             result.counts[len]++;
             result.total++;

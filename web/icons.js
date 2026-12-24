@@ -28,5 +28,5 @@ export function polishIcons() {
     const old = el.querySelector('svg')
     if (old) old.outerHTML = icon(name)
   })
-  document.querySelectorAll('.hist-close, .game-clear, #clear').forEach(el => { el.innerHTML = icon('close') })
+  document.querySelectorAll('.hist-close, .game-clear, .clear').forEach(el => { el.innerHTML = icon('close') })
 }
