@@ -301,7 +301,7 @@ main { flex: 1 0 auto; width: 100%; max-width: 1080px; margin: 0 auto; }
 .play-badge { display: block; width: auto; height: 52px; border-radius: 8px; }
 .get-app-phone {
   align-self: end;
-  height: 290px;
+  height: 330px;
   margin-top: 32px;
   padding: 9px 9px 0;
   border: 1px solid rgba(244, 239, 228, 0.16);
