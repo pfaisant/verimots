@@ -17,7 +17,7 @@ Polish and complete the Verimots store listing in Play Console: texts, graphics,
 ## The app
 - Package cc.pfa87.verimots, version 5.1.1 (code 89), minSdk 26, targetSdk 36.
 - AAB https://s.pfa87.cc/verimots-5.1.1-89.aab (SHA-256 d90c9fb78a5a1fb953f6d4668057c9ab5609790d2e711bed59172cf308b35ef4). Upload key SHA-256 8f41eabd2c423d061abcc8e8545ce656094fd6d76745e64d0cd00e68208e25b2.
-- Category Games › Word. Contact pfanokif@gmail.com. Website https://verimots.pfa87.cc/. Privacy https://s.pfa87.cc/privacy.html (FR https://s.pfa87.cc/confidentialite.html). Account deletion https://s.pfa87.cc/privacy.html#delete-account.
+- Category Games › Word. Contact pfanokif@gmail.com. Website https://verimots.pfa87.cc/. Privacy https://s.hackdict.com/privacy.html (FR https://s.hackdict.com/confidentialite.html). Account deletion https://s.hackdict.com/privacy.html#delete-account.
 
 ## Store listing (limits: title 30, short 80, full 4000, release notes 500 characters)
 - fr-FR (default): title 8, short 75, full 2340, notes 352 · metadata/android/fr-FR/ · 6 phone, 6 7-inch, 6 10-inch screenshots
@@ -33,7 +33,7 @@ Polish and complete the Verimots store listing in Play Console: texts, graphics,
 - Promo video: [decision] Paul uploads it to YouTube (public or unlisted, no ads, not "made for kids" unless the audience answer changes) and pastes the URL into each locale's video field. Leave the field empty until then.
 
 ## App content answers (see play-store.json → console for every field and its source)
-- privacyPolicy: [answer] https://s.pfa87.cc/privacy.html
+- privacyPolicy: [answer] https://s.hackdict.com/privacy.html
 - appAccess: [answer] All functionality is available without special access.
 - ads: [answer] No, the app does not contain ads.
 - inAppPurchases: [answer] None (free app, no billing library).

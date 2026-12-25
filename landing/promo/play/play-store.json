@@ -20,10 +20,10 @@
     "email": "pfanokif@gmail.com",
     "website": "https://verimots.pfa87.cc/",
     "privacy": {
-      "fr": "https://s.pfa87.cc/confidentialite.html",
-      "en": "https://s.pfa87.cc/privacy.html"
+      "fr": "https://s.hackdict.com/confidentialite.html",
+      "en": "https://s.hackdict.com/privacy.html"
     },
-    "deletion": "https://s.pfa87.cc/privacy.html#delete-account",
+    "deletion": "https://s.hackdict.com/privacy.html#delete-account",
     "support": "https://s.pfa87.cc/support.html",
     "defaultLocale": "fr-FR",
     "build": {
@@ -1448,9 +1448,9 @@
   "console": {
     "privacyPolicy": {
       "status": "answer",
-      "value": "https://s.pfa87.cc/privacy.html",
+      "value": "https://s.hackdict.com/privacy.html",
       "alt": {
-        "fr": "https://s.pfa87.cc/confidentialite.html"
+        "fr": "https://s.hackdict.com/confidentialite.html"
       }
     },
     "appAccess": {
@@ -1532,7 +1532,7 @@
       "encryptedInTransit": true,
       "deletionRequest": {
         "how": "By email to pfanokif@gmail.com (guest and Google accounts)",
-        "url": "https://s.pfa87.cc/privacy.html#delete-account"
+        "url": "https://s.hackdict.com/privacy.html#delete-account"
       },
       "sold": false,
       "types": [

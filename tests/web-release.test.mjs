@@ -360,3 +360,13 @@ test('service worker serves cached pages on server errors and tolerates cache wr
   await saved.dispatch('fetch', request)
   assert.deepEqual(saved.writes, ['https://example.test/'], 'navigation queries do not create unbounded copies')
 })
+
+// Google Play rejected 5.5.0 on 25/12/2026: the policy's first heading said "Verimots".
+test('every privacy page is labelled as one, in its title and its first heading', async () => {
+  const pages = { 'privacy.html': 'Privacy Policy', 'confidentialite.html': 'Politique de confidentialité', 'privacidad.html': 'Política de privacidad', 'privadesa.html': 'Política de privadesa' }
+  for (const [page, label] of Object.entries(pages)) {
+    const html = await source(page)
+    assert.equal(html.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/)?.[1], label, page)
+    assert.match(html.match(/<title>(.*?)<\/title>/)[1], /Privacy Policy/, page)
+  }
+})
