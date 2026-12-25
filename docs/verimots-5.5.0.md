@@ -60,8 +60,10 @@ The web part is tested in a local browser, the app on an Android 15 emulator.
 - **Web:** v179 deployed on 24 December 2026 from the M6 (`dashboard/s`, 33 files, two
   new). The previous files are in
   `~/Dev/_agent_work/verimots-web-v178-backup-20261224` on the M6.
-- **Google Play:** 5.5.0 (96) is built and signed, not submitted. 5.4.0 (95) was still in
-  review on 24 December 2026, and 5.5.0 goes after it.
+- **Google Play:** 5.4.0 (95) went live on 24 December 2026. 5.5.0 (96) was sent for
+  review on 25 December 2026, full rollout in the existing countries, notes in French,
+  Catalan, English (UK) and Spanish. Google Play publishes it after approval. No
+  supported device was lost.
 
 | File | SHA-256 |
 | --- | --- |
@@ -74,9 +76,7 @@ Built on Windows without a key, signed on the M1, where both files are kept in
 
 ## Release steps
 
-1. Done: merge, web deployment, signed build, upgrade test.
-2. Once 5.4.0 is live on Google Play: submit 5.5.0 (96), full rollout in the existing
-   countries, notes in French, Catalan, English (UK) and Spanish.
+Done: merge, web deployment, signed build, upgrade test, submission to Google Play.
 
 ## Verification
 

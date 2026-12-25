@@ -11,9 +11,9 @@ English has two lists in Settings: a community list following CSW (YAWL, the clo
 ## Source synchronization
 
 Canonical Windows checkout: `D:\Perso\verimots`, branch `main`.
-[Android 5.4.0 (95)](docs/verimots-5.4.0.md) was submitted to Google Play
-on 23 December 2026. [5.5.0 (96)](docs/verimots-5.5.0.md) is signed and follows
-once 5.4.0 is live; its web part, v179, is online. The [5.3.1 APK](https://s.hackdict.com/verimots-5.3.1.apk)
+[Android 5.4.0 (95)](docs/verimots-5.4.0.md) is live on Google Play since
+24 December 2026. [5.5.0 (96)](docs/verimots-5.5.0.md) was submitted on
+25 December 2026; its web part, v179, is online. The [5.3.1 APK](https://s.hackdict.com/verimots-5.3.1.apk)
 updates direct installs of 5.1.1 and 5.3.0 in place. Google Play installations
 receive updates from the store. The default direct download is still 5.1.1 (89).
 The preview installs separately. Keep local release artifacts in ignored `.local/`.
