@@ -64,6 +64,13 @@ The web part is tested in a local browser, the app on an Android 15 emulator.
   review on 25 December 2026, full rollout in the existing countries, notes in French,
   Catalan, English (UK) and Spanish. Google Play publishes it after approval. No
   supported device was lost.
+- **Google's first answer:** rejected the same day, "Privacy Policy is not clearly
+  labeled". The first heading of the page said "Verimots", and the Play Console still
+  held `s.pfa87.cc/confidentialite.html`. The policy's name is now the main heading in
+  the four languages, with a data security section, and the Play Console holds
+  https://s.hackdict.com/privacy.html. Same build, sent again on 25 December 2026.
+  The previous pages are in `~/Dev/_agent_work/verimots-web-v179-backup-20261225` on
+  the M6.
 
 | File | SHA-256 |
 | --- | --- |

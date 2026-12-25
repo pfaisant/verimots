@@ -12,7 +12,7 @@ English has two lists in Settings: a community list following CSW (YAWL, the clo
 
 Canonical Windows checkout: `D:\Perso\verimots`, branch `main`.
 [Android 5.4.0 (95)](docs/verimots-5.4.0.md) is live on Google Play since
-24 December 2026. [5.5.0 (96)](docs/verimots-5.5.0.md) was submitted on
+24 December 2026. [5.5.0 (96)](docs/verimots-5.5.0.md) is in Google review since
 25 December 2026; its web part, v179, is online. The [5.3.1 APK](https://s.hackdict.com/verimots-5.3.1.apk)
 updates direct installs of 5.1.1 and 5.3.0 in place. Google Play installations
 receive updates from the store. The default direct download is still 5.1.1 (89).
@@ -178,9 +178,10 @@ See `THIRD_PARTY_NOTICES.md` for attribution and transformation details.
 
 ## Legal pages
 
-- https://s.pfa87.cc/confidentialite.html
-- https://s.pfa87.cc/privacy.html
-- https://s.pfa87.cc/privacidad.html
+- https://s.hackdict.com/privacy.html (the address given to Google Play)
+- https://s.hackdict.com/confidentialite.html
+- https://s.hackdict.com/privacidad.html
+- https://s.hackdict.com/privadesa.html
 - https://s.pfa87.cc/support.html
 - https://verimots.pfa87.cc/dictionnaires.html
 - https://verimots.pfa87.cc/dictionaries.html
